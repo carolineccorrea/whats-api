@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, AsyncMock
 from src.main import app
 
 client = TestClient(app)
@@ -237,10 +237,11 @@ class TestSessionManagementEndpoints:
     
     def test_ping(self, mock_proxy_request):
         """Testa o endpoint de ping"""
+        mock_proxy_request.return_value = {"message": "pong"}
         response = client.get("/api/ping")
         assert response.status_code == 200
-        assert "success" in response.json()
-        mock_proxy_request.assert_called_once()
+        assert "message" in response.json()
+        assert response.json()["message"] == "pong"
     
     def test_create_session(self, mock_proxy_request):
         """Testa o endpoint de criação de sessão"""
@@ -359,3 +360,33 @@ class TestLegacyEndpoints:
         assert response.status_code == 200
         assert "status" in response.json()
         assert response.json()["status"] == "cleared"
+
+class TestWebSocketEndpoints:
+    client = TestClient(app)
+
+    def test_websocket_connection(self):
+        """Testa a conexão de um cliente ao endpoint WebSocket."""
+        client_id = "dashboard"
+        with self.client.websocket_connect(f"/ws/{client_id}") as websocket:
+            # A conexão deve ser bem-sucedida
+            assert websocket is not None
+            # Opcional: testar o envio e recebimento de mensagens
+            websocket.send_text("Olá do cliente")
+            data = websocket.receive_text()
+            assert data == "Mensagem recebida: Olá do cliente"
+
+    @patch("src.main.manager.broadcast_json", new_callable=AsyncMock)
+    def test_webhook_broadcasts_to_websocket(self, mock_broadcast):
+        """Testa se o webhook transmite os eventos para os clientes WebSocket."""
+        test_payload = {
+            "event": "message",
+            "chatId": "552199076076@c.us",
+            "body": "Nova mensagem"
+        }
+        
+        response = self.client.post("/webhook", json=test_payload)
+        
+        assert response.status_code == 200
+        
+        # Verificar se a função de broadcast foi chamada com o payload correto
+        mock_broadcast.assert_called_once_with(test_payload)

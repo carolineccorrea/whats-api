@@ -1,10 +1,11 @@
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 from src import config
 import httpx
 import json
 import logging
 from typing import Optional, Dict, Any
+from src.websocket import manager
 
 # Configurar logging
 logging.basicConfig(level=logging.INFO)
@@ -424,60 +425,61 @@ async def proxy_ping():
 
 @app.post("/webhook")
 async def receive_message(request: Request):
-    """Webhook para receber mensagens do WhatsApp via WAHA"""
+    """
+    Webhook para receber eventos do WhatsApp via WAHA (ex: novas mensagens).
+    Os eventos recebidos são transmitidos para todos os clientes WebSocket conectados.
+    """
     try:
         data = await request.json()
-        logger.info(f"Mensagem recebida: {data}")
+        logger.info(f"Evento recebido no webhook: {data}")
 
-        # Extrair dados da mensagem (formato WAHA)
-        chat_id = data.get("chat", {}).get("id")
-        sender = data.get("from")
-        body = data.get("message", {}).get("text", "").strip().lower()
+        # Transmitir o evento para todos os clientes WebSocket conectados
+        await manager.broadcast_json(data)
 
-        if not chat_id or not sender:
-            return JSONResponse(content={"status": "invalid_data"})
+        # Lógica de chatbot legada (pode ser removida ou adaptada)
+        event_type = data.get("event")
+        if event_type == "message":
+            chat_id = data.get("chatId")
+            sender = data.get("from")
+            body = data.get("body", "").strip().lower()
 
-        etapa = user_sessions.get(chat_id, "inicio")
+            if not chat_id or not sender:
+                return JSONResponse(content={"status": "invalid_data"})
 
-        if etapa == "inicio":
-            # Envia mensagem inicial
-            await send_waha_message(
-                chat_id,
-                "Olá! Como você está se sentindo hoje?\n\nResponda com 'bem' ou 'mal'"
-            )
-            user_sessions[chat_id] = "sentimento"
-            return JSONResponse(content={"status": "sent_initial"})
+            etapa = user_sessions.get(chat_id, "inicio")
 
-        elif etapa == "sentimento":
-            if body == "bem":
-                resposta = "Ótimo! Estamos felizes que esteja bem.\nDe 1 a 10, como avalia o atendimento?"
-                user_sessions[chat_id] = "avaliacao"
-            elif body == "mal":
-                resposta = "Poxa que pena! Irei te encaminhar agora.\nDe 1 a 10, como avalia o atendimento?"
-                user_sessions[chat_id] = "avaliacao"
-            else:
-                resposta = "Por favor, responda apenas com 'bem' ou 'mal'."
+            if etapa == "inicio":
+                await send_waha_message(
+                    chat_id,
+                    "Olá! Como você está se sentindo hoje?\n\nResponda com 'bem' ou 'mal'"
+                )
+                user_sessions[chat_id] = "sentimento"
+            
+            elif etapa == "sentimento":
+                if body == "bem":
+                    resposta = "Ótimo! Estamos felizes que esteja bem.\nDe 1 a 10, como avalia o atendimento?"
+                    user_sessions[chat_id] = "avaliacao"
+                elif body == "mal":
+                    resposta = "Poxa que pena! Irei te encaminhar agora.\nDe 1 a 10, como avalia o atendimento?"
+                    user_sessions[chat_id] = "avaliacao"
+                else:
+                    resposta = "Por favor, responda apenas com 'bem' ou 'mal'."
+                await send_waha_message(chat_id, resposta)
 
-            await send_waha_message(chat_id, resposta)
+            elif etapa == "avaliacao":
+                if body.isdigit() and 1 <= int(body) <= 10:
+                    resposta = "Chat finalizado. Obrigado pela sua resposta!"
+                    user_sessions.pop(chat_id, None)
+                else:
+                    resposta = "Por favor, envie um número de 1 a 10."
+                await send_waha_message(chat_id, resposta)
 
-        elif etapa == "avaliacao":
-            if body.isdigit() and 1 <= int(body) <= 10:
-                resposta = "Chat finalizado. Obrigado pela sua resposta!"
-                user_sessions.pop(chat_id, None)
-            else:
-                resposta = "Por favor, envie um número de 1 a 10."
-
-            await send_waha_message(chat_id, resposta)
-
-        else:
-            resposta = "Vamos começar de novo.\nOlá, como você está se sentindo hoje?"
-            user_sessions[chat_id] = "sentimento"
-            await send_waha_message(chat_id, resposta)
-
-        return JSONResponse(content={"status": "ok"})
+        return JSONResponse(content={"status": "ok", "message": "Event received and broadcasted"})
 
     except Exception as e:
         logger.error(f"Erro no webhook: {e}")
+        import traceback
+        logger.error(f"Traceback: {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -501,7 +503,25 @@ async def clear_session(chat_id: str):
     return {"status": "cleared"}
 
 
-@app.on_event("shutdown")
 async def shutdown_event():
     """Função de limpeza ao encerrar a aplicação"""
     logger.info("Aplicação sendo encerrada")
+
+
+# ========== ENDPOINT DE WEBSOCKET ==========
+
+@app.websocket("/ws/{client_id}")
+async def websocket_endpoint(websocket: WebSocket, client_id: str):
+    await manager.connect(websocket, client_id)
+    logger.info(f"Cliente WebSocket '{client_id}' conectado.")
+    try:
+        while True:
+            # Manter a conexão aberta para receber mensagens, se necessário
+            data = await websocket.receive_text()
+            # Lógica para tratar mensagens recebidas do cliente (chatbot-api, dashboard)
+            logger.info(f"Mensagem recebida do cliente '{client_id}': {data}")
+            # Exemplo: ecoar a mensagem de volta para o cliente
+            await manager.send_personal_message(f"Mensagem recebida: {data}", websocket)
+    except WebSocketDisconnect:
+        manager.disconnect(client_id)
+        logger.info(f"Cliente WebSocket '{client_id}' desconectado.")
