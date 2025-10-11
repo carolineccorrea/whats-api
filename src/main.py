@@ -4,7 +4,9 @@ from src import config
 import httpx
 import json
 import logging
+import os
 from typing import Optional, Dict, Any
+import re
 from src.websocket import manager
 
 # Configurar logging
@@ -16,6 +18,17 @@ app = FastAPI(
     description="Proxy API para WhatsApp via WAHA (WhatsApp HTTP API) - Expondo principais endpoints do WAHA",
     version="0.1.0"
 )
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Logar todas as variáveis de ambiente na inicialização (valores completos)."""
+    logger.info("Aplicação iniciando. Registrando todas as variáveis de ambiente (valores completos).")
+
+    for k in sorted(os.environ.keys()):
+        v = os.environ.get(k, "")
+        logger.info(f"ENV {k}={v}")
+
 
 # Sessão simples por usuário
 user_sessions = {}
@@ -305,14 +318,28 @@ async def proxy_stop_typing(request: Request):
 # ========== ENDPOINTS DE GESTÃO DE CHATS ==========
 
 @app.get("/api/chats")
-async def proxy_get_chats(limit: Optional[int] = None, offset: Optional[int] = None):
+async def proxy_get_chats(session: str = "default", limit: Optional[int] = None, offset: Optional[int] = None):
     """Listar chats"""
     params = {}
     if limit:
         params["limit"] = limit
     if offset:
         params["offset"] = offset
-    return await proxy_request("GET", "/api/chats", params=params)
+    # Encaminhar para o WAHA incluindo o session no path (ex: /api/default/chats)
+    return await proxy_request("GET", f"/api/{session}/chats", params=params)
+
+
+@app.get("/api/{session}/chats")
+async def proxy_get_chats_alias(session: str, limit: Optional[int] = None, offset: Optional[int] = None):
+    """Alias compatível com WAHA: /api/{session}/chats"""
+    return await proxy_get_chats(session=session, limit=limit, offset=offset)
+
+
+@app.get("/api/{session}/chats/{chat_id}/messages")
+async def proxy_get_chat_messages_alias(session: str, chat_id: str, limit: Optional[int] = None, offset: Optional[int] = None):
+    """Alias compatível com WAHA: /api/{session}/chats/{chatId}/messages -> usa /api/messages?chat_id=..."""
+    # Reutiliza a função existente que espera chat_id como query param
+    return await proxy_get_messages(chat_id=chat_id, limit=limit, offset=offset)
 
 
 @app.get("/api/messages")
