@@ -30,3 +30,18 @@ async def get_all_chat_pictures_endpoint(
     except Exception as e:
         logger.error(f"Error in get_all_chat_pictures_endpoint: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/api/{session}/chats/{chat_id}/picture")
+async def get_single_chat_picture_endpoint(
+    session: str,
+    chat_id: str
+) -> Dict[str, Any]:
+    """
+    Get picture for a specific chat - for debugging purposes.
+    """
+    try:
+        result = await whatsapp_service.get_chat_picture(session, chat_id)
+        return result
+    except Exception as e:
+        logger.error(f"Error in get_single_chat_picture_endpoint: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

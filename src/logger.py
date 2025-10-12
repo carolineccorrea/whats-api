@@ -17,11 +17,11 @@ def get_logger(name: Optional[str] = None) -> logging.Logger:
     # Avoid adding handlers if they already exist
     if not logger.handlers:
         # Set default log level
-        logger.setLevel(logging.INFO)
+        logger.setLevel(logging.DEBUG)
         
         # Create console handler
         console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setLevel(logging.INFO)
+        console_handler.setLevel(logging.DEBUG)
         
         # Create formatter
         formatter = logging.Formatter(

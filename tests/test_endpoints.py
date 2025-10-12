@@ -181,34 +181,54 @@ class TestSendEndpoints:
 
 # Testes para os endpoints de gestão de chats
 class TestChatManagementEndpoints:
-    
+
     def test_get_chats(self, mock_proxy_request):
         """Testa o endpoint de listagem de chats"""
         response = client.get("/api/chats")
         assert response.status_code == 200
         assert "success" in response.json()
         mock_proxy_request.assert_called_once()
-    
+
     def test_get_messages(self, mock_proxy_request):
         """Testa o endpoint de obtenção de mensagens de um chat"""
         response = client.get(f"/api/messages?chat_id={RECEIVER_NUMBER}@c.us")
         assert response.status_code == 200
         assert "success" in response.json()
         mock_proxy_request.assert_called_once()
-    
+
     def test_check_number_status(self, mock_proxy_request):
         """Testa o endpoint de verificação de status de número"""
         response = client.get(f"/api/checkNumberStatus?phone={RECEIVER_NUMBER}")
         assert response.status_code == 200
         assert "success" in response.json()
         mock_proxy_request.assert_called_once()
-    
+
     def test_get_screenshot(self, mock_proxy_request):
         """Testa o endpoint de captura de tela"""
         response = client.get("/api/screenshot")
         assert response.status_code == 200
         assert "success" in response.json()
         mock_proxy_request.assert_called_once()
+
+    @patch("src.presentation.controllers.chat_controller.get_all_chat_pictures")
+    def test_get_all_chat_pictures(self, mock_get_pictures_instance):
+        """Testa o endpoint de obtenção de pictures de todos os chats"""
+        # Mock da resposta do use case
+        mock_get_pictures_instance.execute = AsyncMock(return_value=[
+            {"chatId": "120363419869654736@g.us", "picture": "base64encodedimage"},
+            {"chatId": "552199076076@c.us", "error": "No picture available"}
+        ])
+
+        response = client.get("/api/default/chats/pictures?concurrency=5")
+
+        assert response.status_code == 200
+        result = response.json()
+        assert len(result) == 2
+        assert result[0]["chatId"] == "120363419869654736@g.us"
+        assert "picture" in result[0]
+        assert result[1]["chatId"] == "552199076076@c.us"
+        assert "error" in result[1]
+        mock_get_pictures_instance.execute.assert_called_once_with("default", 5)
 
 # Testes para os endpoints de gestão de sessão
 class TestSessionManagementEndpoints:
