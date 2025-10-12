@@ -13,19 +13,35 @@ class WAHAService(IWhatsAppService):
         self.client = WAHAClient()
 
     async def get_chats(self, session: str) -> List[Chat]:
-        response = await self.client.request("GET", f"/api/{session}/chats")
-        
-        if not isinstance(response, list):
-            raise ValueError(f"Unexpected response type: {type(response)}")
-        
-        return [
-            Chat(
-                id=str(chat["id"]),
-                name=chat.get("name"),
-            )
-            for chat in response
-            if isinstance(chat, dict) and "id" in chat
-        ]
+        try:
+            # Log para facilitar a depuração
+            logger.info(f"Buscando chats para sessão: {session}")
+            
+            response = await self.client.request("GET", f"/api/{session}/chats")
+            
+            # Validar e processar o resultado
+            if not isinstance(response, list):
+                logger.warning(f"Resposta inesperada ao buscar chats: {type(response)}")
+                if isinstance(response, dict) and "error" in response:
+                    logger.error(f"Erro da API WAHA: {response['error']}")
+                    raise ValueError(f"API WAHA error: {response['error']}")
+                return []
+            
+            # Log para mostrar quantos chats foram retornados
+            logger.info(f"Encontrados {len(response)} chats para sessão {session}")
+            
+            return [
+                Chat(
+                    id=str(chat["id"]),
+                    name=chat.get("name"),
+                )
+                for chat in response
+                if isinstance(chat, dict) and "id" in chat
+            ]
+        except Exception as e:
+            logger.error(f"Erro ao buscar chats: {str(e)}")
+            # Re-lançar a exceção para ser tratada pelo controlador
+            raise
 
     async def get_chat_picture(self, session: str, chat_id: str) -> Dict[str, Any]:
         try:

@@ -2,7 +2,14 @@
 
 ![Arquitetura da API](https://i.imgur.com/your-image-url.png) <!-- Adicionar URL de uma imagem da arquitetura -->
 
-**WPP API** é uma camada de proxy construída com **FastAPI** que simplifica a comunicação com a **WAHA (WhatsApp HTTP API)**. Ela foi projetada para expor os endpoints mais comuns da WAHA de forma clara e organizada, facilitando a integração com outros sistemas.
+# 🚀 WPP API
+
+API proxy para WhatsApp com suporte a caching, comunicação em tempo real via WebSocket e broker de mensagens.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+![Python](https://img.shields.io/badge/python-v3.11-blue.svg)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.95.0-green.svg)
+![Redis](https://img.shields.io/badge/redis-7.0-red.svg) Ela foi projetada para expor os endpoints mais comuns da WAHA de forma clara e organizada, facilitando a integração com outros sistemas.
 
 ## Arquitetura
 
@@ -19,9 +26,9 @@ Antes de começar, certifique-se de que você tem as seguintes ferramentas insta
 -   **Poetry** (para gerenciamento de dependências e ambiente virtual)
 -   **Docker e Docker Compose**
 
-## Configuração do Ambiente
+## 🔧 Configuração
 
-Siga os passos abaixo para configurar o ambiente de desenvolvimento.
+### 📝 Variáveis de Ambiente
 
 ### 1. Clonar o Repositório
 
@@ -188,6 +195,114 @@ A API também expõe um endpoint WebSocket para comunicação em tempo real. Ser
   // ... outros campos
 }
 ```
+
+## 📚 Documentação
+
+### 🌐 Swagger / OpenAPI
+Acesse a documentação interativa em [http://localhost:8000/docs](http://localhost:8000/docs)
+
+## ✨ Funcionalidades Principais
+
+### 📡 WebSocket em Tempo Real
+- **Endpoint:** `/ws`
+- **Propósito:** Receber mensagens e eventos automaticamente, sem polling
+- **Eventos suportados:**
+  - `message`: Novas mensagens
+  - `message.status`: Status de entrega/leitura
+  - `session.status`: Status da sessão WhatsApp
+  - `group.join`: Entrada em grupos
+  - `group.leave`: Saída de grupos
+
+```javascript
+// Exemplo de cliente WebSocket
+const ws = new WebSocket('ws://localhost:8000/ws');
+
+ws.onopen = () => {
+    console.log('🔌 Conectado ao WebSocket');
+};
+
+ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    
+    switch(data.event) {
+        case 'message':
+            console.log('💬 Nova mensagem:', data.body);
+            console.log('👤 De:', data.from);
+            console.log('📱 Chat:', data.chatId);
+            break;
+        case 'message.status':
+            console.log('📊 Status:', data.status);
+            break;
+        case 'session.status':
+            console.log('🔄 Sessão:', data.status);
+            break;
+    }
+};
+
+ws.onclose = () => {
+    console.log('❌ Desconectado do WebSocket');
+};
+```
+
+### 🔄 Sistema de Webhook
+- **Endpoint:** `/webhook`
+- **Método:** POST
+- **Fluxo:** WAHA → Webhook → WebSocket → Clientes
+- **Formato:**
+```json
+{
+    "event": "message",
+    "chatId": "5521999999999@c.us",
+    "from": "5521999999999@c.us",
+    "body": "Olá!",
+    "type": "text",
+    "timestamp": 1760308500
+}
+```
+
+### ⚡ Sistema de Cache
+- **Suporte:** In-memory e Redis
+- **Endpoints:**
+  - `/api/cache/health`: Status do cache
+  - `/api/cache/stats`: Estatísticas detalhadas
+- **Métricas:**
+  - Taxa de acertos (hit ratio)
+  - Itens armazenados
+  - Tempo de resposta
+
+### 💬 API de Chat
+- **Endpoints:**
+  - `/api/chats`: Lista todos os chats
+  - `/api/{session}/chats`: Lista por sessão
+  - `/api/{session}/chats/pictures`: Fotos dos chats
+- **Recursos:**
+  - Paginação
+  - Filtros
+  - Cache de imagens
+
+## 🎯 Benefícios
+
+- ✅ **Tempo Real:**
+  - Recebimento instantâneo de mensagens
+  - Sem necessidade de polling
+  - Economia de recursos
+
+- ✅ **Cache Otimizado:**
+  - Menor latência
+  - Redução de chamadas à API WAHA
+  - Suporte a Redis para ambientes distribuídos
+
+- ✅ **Arquitetura Robusta:**
+  - WebSocket para comunicação em tempo real
+  - Webhook para integração com WAHA
+  - Cache distribuído com Redis
+
+## 🛠️ Tecnologias
+
+- **FastAPI:** Framework web assíncrono
+- **Redis:** Cache distribuído
+- **WebSocket:** Comunicação em tempo real
+- **WAHA:** Interface WhatsApp
 
 ## Testes
 

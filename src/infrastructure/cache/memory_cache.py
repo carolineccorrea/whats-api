@@ -1,3 +1,13 @@
+"""
+Módulo de cache em memória para a WPP API.
+
+Este módulo implementa as funcionalidades de cache em memória, integrado com o sistema de monitoramento via endpoints:
+- /api/cache/health: Verifica a saúde do cache.
+- /api/cache/stats: Exibe estatísticas do cache.
+
+Atualizado em 12/10/2025 para refletir as melhorias implementadas com a integração do Redis e atualizações no Swagger.
+"""
+
 import time
 import asyncio
 import json

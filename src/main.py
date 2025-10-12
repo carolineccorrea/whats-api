@@ -16,11 +16,57 @@ from src.config import settings
 logger = get_logger(__name__)
 
 app = FastAPI(
-    title="WPP API - WAHA Proxy",
-    description="Proxy API for WhatsApp via WAHA (WhatsApp HTTP API) - Exposing main WAHA endpoints",
-    version="0.1.0",
+    title="WPP API",
+    version="2.1.0",
+    description="""
+🚀 API para proxy do WhatsApp com suporte a caching e comunicação em tempo real.
+
+## 📡 WebSocket em Tempo Real
+- **Endpoint:** `/ws`
+- **Funcionalidade:** Recebe mensagens e eventos automaticamente
+- **Como usar:** 
+```javascript
+const ws = new WebSocket('ws://localhost:8000/ws');
+ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    console.log('Nova mensagem:', data);
+};
+```
+
+## 🔄 Webhook do WAHA
+- **Endpoint:** `/webhook`
+- **Método:** POST
+- **Eventos suportados:** `message`, `message.status`, `session.status`, `group.join`, `group.leave`
+
+## 💬 Endpoints de Chat
+- `/api/chats`: Lista todos os chats
+- `/api/{session}/chats`: Lista chats por sessão
+- `/api/{session}/chats/pictures`: Obtém fotos dos chats
+
+## ⚡ Cache System
+- `/api/cache/health`: Verifica saúde do cache
+- `/api/cache/stats`: Estatísticas do cache
+- **Suporte:** In-memory e Redis
+
+## 🎯 Benefícios
+- ✅ Mensagens em tempo real via WebSocket
+- ✅ Sem necessidade de polling
+- ✅ Cache otimizado para imagens
+- ✅ Suporte a múltiplas sessões
+
+Atualizado em 12/10/2025 com WebSocket e sistema de cache implementados.
+    """,
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
+    version="2.1.0",
+    contact={
+        "name": "API Support",
+        "email": "support@wpp-api.com"
+    },
+    license_info={
+        "name": "MIT",
+        "url": "https://opensource.org/licenses/MIT"
+    }
 )
 
 # Add CORS middleware
