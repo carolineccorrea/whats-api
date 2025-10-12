@@ -4,7 +4,8 @@ from src.presentation.controllers import (
     chat_controller,
     message_controller,
     session_controller,
-    webhook_controller
+    webhook_controller,
+    cache_controller
 )
 from src.middleware.error_handler import error_handler
 from src.middleware.request_logger import request_logger
@@ -45,6 +46,7 @@ app.include_router(chat_controller.router)
 app.include_router(message_controller.router)
 app.include_router(session_controller.router)
 app.include_router(webhook_controller.router)
+app.include_router(cache_controller.router)
 
 @app.on_event("startup")
 async def startup_event():

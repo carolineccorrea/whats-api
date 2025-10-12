@@ -2,16 +2,16 @@ from typing import List, Dict, Any
 from fastapi import APIRouter, HTTPException
 from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
 from src.infrastructure.adapters.waha_service import WAHAService
-from src.infrastructure.cache.memory_cache import InMemoryCache
-import logging
+from src.infrastructure.cache.cache_factory import get_cache_service
+from src.logger import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger("chat_controller")
 
 router = APIRouter()
 
 # Initialize services
 whatsapp_service = WAHAService()
-cache_service = InMemoryCache()
+cache_service = get_cache_service()
 
 # Initialize use cases
 get_all_chat_pictures = GetAllChatPicturesUseCase(whatsapp_service, cache_service)
