@@ -12,7 +12,7 @@ class WAHAService(IWhatsAppService):
     def __init__(self):
         self.client = WAHAClient()
 
-    async def get_chats(self, session: str) -> List[Chat]:
+    async def get_chats(self, session: str, sort_by: str = None, order: str = "desc") -> List[Chat]:
         try:
             # Log para facilitar a depuração
             logger.info(f"Buscando chats para sessão: {session}")
@@ -30,18 +30,89 @@ class WAHAService(IWhatsAppService):
             # Log para mostrar quantos chats foram retornados
             logger.info(f"Encontrados {len(response)} chats para sessão {session}")
             
+            # Criar lista de chats com dados completos para ordenação
+            chats_data = []
+            for chat in response:
+                if isinstance(chat, dict) and "id" in chat:
+                    chat_obj = {
+                        "id": str(chat["id"]),
+                        "name": chat.get("name"),
+                        "timestamp": chat.get("timestamp", 0),
+                        "unreadCount": chat.get("unreadCount", 0),
+                        "pinned": chat.get("pinned", False),
+                        "archived": chat.get("archived", False),
+                        "isGroup": chat.get("isGroup", False),
+                        "lastMessage": chat.get("lastMessage", {}),
+                        "raw_data": chat  # Manter dados originais para referência
+                    }
+                    chats_data.append(chat_obj)
+            
+            # Aplicar ordenação se especificada
+            if sort_by:
+                chats_data = self._sort_chats(chats_data, sort_by, order)
+            
+            # Converter para objetos Chat
             return [
                 Chat(
-                    id=str(chat["id"]),
-                    name=chat.get("name"),
+                    id=chat_data["id"],
+                    name=chat_data["name"],
                 )
-                for chat in response
-                if isinstance(chat, dict) and "id" in chat
+                for chat_data in chats_data
             ]
+            
         except Exception as e:
             logger.error(f"Erro ao buscar chats: {str(e)}")
             # Re-lançar a exceção para ser tratada pelo controlador
             raise
+    
+    def _sort_chats(self, chats_data: List[Dict], sort_by: str, order: str) -> List[Dict]:
+        """
+        Ordena os chats com base nos critérios especificados.
+        
+        Opções de ordenação:
+        - timestamp: Por último timestamp (padrão - mais recente primeiro)  
+        - unread: Por mensagens não lidas (mais não lidas primeiro)
+        - name: Por nome alfabético
+        - pinned: Por chats fixados primeiro
+        - smart: Ordenação inteligente (fixados, não lidos, timestamp)
+        """
+        try:
+            reverse = order.lower() == "desc"
+            
+            if sort_by == "timestamp":
+                # Ordena por timestamp da última mensagem
+                return sorted(chats_data, key=lambda x: x.get("timestamp", 0), reverse=reverse)
+                
+            elif sort_by == "unread":
+                # Ordena por quantidade de mensagens não lidas
+                return sorted(chats_data, key=lambda x: x.get("unreadCount", 0), reverse=reverse)
+                
+            elif sort_by == "name":
+                # Ordena por nome alfabético
+                return sorted(chats_data, key=lambda x: (x.get("name") or "").lower(), reverse=reverse)
+                
+            elif sort_by == "pinned":
+                # Ordena por chats fixados primeiro
+                return sorted(chats_data, key=lambda x: (x.get("pinned", False), x.get("timestamp", 0)), reverse=reverse)
+                
+            elif sort_by == "smart":
+                # Ordenação inteligente: fixados primeiro, depois não lidos, depois por timestamp
+                def smart_sort_key(chat):
+                    return (
+                        not chat.get("pinned", False),  # Fixados primeiro (False vem antes de True)
+                        not chat.get("archived", False),  # Não arquivados primeiro
+                        -chat.get("unreadCount", 0),  # Mais não lidas primeiro
+                        -chat.get("timestamp", 0)  # Mais recentes primeiro
+                    )
+                return sorted(chats_data, key=smart_sort_key)
+                
+            else:
+                logger.warning(f"Critério de ordenação desconhecido: {sort_by}")
+                return chats_data
+                
+        except Exception as e:
+            logger.error(f"Erro ao ordenar chats: {e}")
+            return chats_data
 
     async def get_messages(self, session: str, chat_id: str, limit: int = 100) -> List[Dict[str, Any]]:
         try:
@@ -60,6 +131,113 @@ class WAHAService(IWhatsAppService):
         except Exception as e:
             logger.error(f"Erro ao buscar mensagens: {str(e)}")
             raise
+
+    async def get_chats_detailed(self, session: str, sort_by: str = None, order: str = "desc") -> List[Dict[str, Any]]:
+        """
+        Retorna chats com dados completos e ordenação.
+        
+        Args:
+            session: Nome da sessão
+            sort_by: Critério de ordenação (timestamp, unread, name, pinned, smart)
+            order: Ordem (asc, desc)
+            
+        Returns:
+            Lista de chats com dados completos
+        """
+        try:
+            logger.info(f"Buscando chats detalhados para sessão: {session} (ordenação: {sort_by} {order})")
+            
+            response = await self.client.request("GET", f"/api/{session}/chats")
+            
+            # Validar e processar o resultado
+            if not isinstance(response, list):
+                logger.warning(f"Resposta inesperada ao buscar chats: {type(response)}")
+                if isinstance(response, dict) and "error" in response:
+                    logger.error(f"Erro da API WAHA: {response['error']}")
+                    raise ValueError(f"API WAHA error: {response['error']}")
+                return []
+            
+            logger.info(f"Encontrados {len(response)} chats para sessão {session}")
+            
+            # Processar e enriquecer dados dos chats
+            chats_data = []
+            for chat in response:
+                if isinstance(chat, dict) and "id" in chat:
+                    # Extrair ID serializado
+                    chat_id = chat.get("id", {})
+                    if isinstance(chat_id, dict):
+                        serialized_id = chat_id.get("_serialized", str(chat_id))
+                    else:
+                        serialized_id = str(chat_id)
+                    
+                    # Extrair dados da última mensagem
+                    last_message = chat.get("lastMessage", {})
+                    last_message_timestamp = last_message.get("timestamp", 0) if last_message else 0
+                    
+                    chat_data = {
+                        "id": serialized_id,
+                        "name": chat.get("name", "Unknown"),
+                        "isGroup": chat.get("isGroup", False),
+                        "unreadCount": chat.get("unreadCount", 0),
+                        "timestamp": chat.get("timestamp", last_message_timestamp),
+                        "archived": chat.get("archived", False),
+                        "pinned": chat.get("pinned", False),
+                        "isMuted": chat.get("isMuted", False),
+                        "lastMessage": {
+                            "body": last_message.get("body", "") if last_message else "",
+                            "timestamp": last_message_timestamp,
+                            "fromMe": last_message.get("fromMe", False) if last_message else False,
+                            "hasMedia": last_message.get("hasMedia", False) if last_message else False,
+                            "type": last_message.get("type", "chat") if last_message else "chat"
+                        }
+                    }
+                    chats_data.append(chat_data)
+            
+            # Aplicar ordenação se especificada
+            if sort_by:
+                chats_data = self._sort_chats_detailed(chats_data, sort_by, order)
+                logger.info(f"Chats ordenados por: {sort_by} ({order})")
+            
+            return chats_data
+            
+        except Exception as e:
+            logger.error(f"Erro ao buscar chats detalhados: {str(e)}")
+            raise
+    
+    def _sort_chats_detailed(self, chats_data: List[Dict], sort_by: str, order: str) -> List[Dict]:
+        """Versão detalhada da ordenação de chats"""
+        try:
+            reverse = order.lower() == "desc"
+            
+            if sort_by == "timestamp":
+                return sorted(chats_data, key=lambda x: x.get("timestamp", 0), reverse=reverse)
+                
+            elif sort_by == "unread":
+                return sorted(chats_data, key=lambda x: x.get("unreadCount", 0), reverse=reverse)
+                
+            elif sort_by == "name":
+                return sorted(chats_data, key=lambda x: (x.get("name") or "").lower(), reverse=reverse)
+                
+            elif sort_by == "pinned":
+                return sorted(chats_data, key=lambda x: (x.get("pinned", False), x.get("timestamp", 0)), reverse=reverse)
+                
+            elif sort_by == "smart":
+                def smart_sort_key(chat):
+                    return (
+                        not chat.get("pinned", False),  # Fixados primeiro
+                        chat.get("archived", False),    # Não arquivados primeiro  
+                        -chat.get("unreadCount", 0),    # Mais não lidas primeiro
+                        -chat.get("timestamp", 0)       # Mais recentes primeiro
+                    )
+                return sorted(chats_data, key=smart_sort_key)
+                
+            else:
+                logger.warning(f"Critério de ordenação desconhecido: {sort_by}")
+                return chats_data
+                
+        except Exception as e:
+            logger.error(f"Erro ao ordenar chats detalhados: {e}")
+            return chats_data
 
     async def get_chat_picture(self, session: str, chat_id: str) -> Dict[str, Any]:
         try:
