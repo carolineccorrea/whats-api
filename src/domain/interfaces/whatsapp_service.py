@@ -1,0 +1,19 @@
+from abc import ABC, abstractmethod
+from typing import List, Dict, Any
+from src.domain.entities.chat import Chat
+
+class IWhatsAppService(ABC):
+    @abstractmethod
+    async def get_chats(self, session: str) -> List[Chat]:
+        """Get list of all chats"""
+        pass
+
+    @abstractmethod
+    async def get_chat_picture(self, session: str, chat_id: str) -> Dict[str, Any]:
+        """Get picture for a specific chat"""
+        pass
+
+    @abstractmethod
+    async def send_message(self, session: str, chat_id: str, message: str) -> Dict[str, Any]:
+        """Send message to a chat"""
+        pass

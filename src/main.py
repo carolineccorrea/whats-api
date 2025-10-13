@@ -1,507 +1,144 @@
-from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse
-from src import config
-import httpx
-import json
-import logging
-from typing import Optional, Dict, Any
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from src.presentation.controllers import (
+    chat_controller,
+    message_controller,
+    session_controller,
+    webhook_controller,
+    cache_controller
+)
+from src.middleware.error_handler import error_handler
+from src.middleware.request_logger import request_logger
+from src.logger import get_logger
+from src.config import settings
 
-# Configurar logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+# Configure logger
+logger = get_logger(__name__)
 
 app = FastAPI(
-    title="WPP API - WAHA Proxy",
-    description="Proxy API para WhatsApp via WAHA (WhatsApp HTTP API) - Expondo principais endpoints do WAHA",
-    version="0.1.0"
+    title="WPP API - WhatsApp Proxy",
+    version="2.2.0",
+    description="""
+🚀 **API Proxy para WhatsApp** com suporte completo a caching, WebSocket em tempo real e endpoints simplificados.
+
+## 📩 **NOVO! Endpoint de Mensagens Simplificado**
+- **GET** `/api/{session}/messages/{phone_number}` - Obtém mensagens de um chat
+- **Formato simplificado:** Use apenas o número (ex: `5521990760676`) 
+- **Compatível:** Ainda aceita o formato antigo com `@c.us`
+- **Parâmetros:** `?limit=100` (padrão: 100 mensagens)
+
+### Exemplo de Uso:
+```bash
+# Novo formato (recomendado)
+GET /api/default/messages/5521990760676?limit=50
+
+# Formato antigo (ainda funciona)
+GET /api/default/messages/5521990760676@c.us?limit=50
+```
+
+## 📤 **Envio de Mensagens**
+- **POST** `/api/sendText` - Envia texto simples
+- **POST** `/api/sendImage` - Envia imagens via URL
+- **POST** `/api/sendFile` - Envia arquivos via URL
+- **POST** `/api/sendButtons` - Envia mensagens com botões interativos
+- **POST** `/api/sendVoice` - Envia mensagens de áudio
+- **POST** `/api/sendVideo` - Envia vídeos
+- **POST** `/api/sendLocation` - Envia localização
+
+## 💬 **Gestão de Chats**
+- **GET** `/api/chats` - Lista todos os chats da sessão padrão
+- **GET** `/api/{session}/chats` - Lista chats de uma sessão específica
+- **GET** `/api/{session}/chats/pictures` - Obtém fotos de perfil dos chats
+- **GET** `/api/{session}/chats/{chat_id}/picture` - Foto de um chat específico
+
+## 📡 **WebSocket Tempo Real**
+- **WebSocket** `/ws/{client_id}` - Conexão para eventos em tempo real
+- **Eventos:** Nova mensagem, status de entrega, mudanças de sessão
+```javascript
+const ws = new WebSocket('ws://localhost:8000/ws/dashboard');
+ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    console.log('Evento recebido:', data.event, data.payload);
+};
+```
+
+## 🔄 **Webhook Integration**
+- **POST** `/webhook` - Recebe eventos do WAHA
+- **Eventos suportados:** `message`, `message.status`, `session.status`, `group.join`, `group.leave`
+- **Automaticamente repassado via WebSocket**
+
+## ⚡ **Sistema de Cache Avançado**
+- **GET** `/api/cache/health` - Status de saúde do cache
+- **GET** `/api/cache/stats` - Estatísticas e métricas de uso
+- **Suporte:** In-Memory (desenvolvimento) e Redis (produção)
+- **Otimizado para:** Fotos de perfil, dados de chat, status de sessão
+
+## 🎯 **Principais Benefícios**
+- ✅ **URLs Simplificadas** - Não precisa mais do `@c.us`
+- ✅ **Tempo Real** - WebSocket para eventos instantâneos  
+- ✅ **Cache Inteligente** - Performance otimizada
+- ✅ **Multi-sessão** - Suporte a múltiplas sessões WhatsApp
+- ✅ **Retrocompatível** - Formatos antigos ainda funcionam
+- ✅ **Documentação Completa** - Swagger/OpenAPI detalhado
+
+**Versão 2.2.0** - Atualizado em 13/10/2025 com endpoints simplificados e documentação melhorada.
+    """,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    contact={
+        "name": "API Support",
+        "email": "support@wpp-api.com"
+    },
+    license_info={
+        "name": "MIT",
+        "url": "https://opensource.org/licenses/MIT"
+    }
 )
 
-# Sessão simples por usuário
-user_sessions = {}
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,  # Configured via environment variables
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
 
-# Cliente HTTP para WAHA
-# Criamos uma função para obter um cliente HTTP fresco para cada requisição
-# para evitar problemas com event loop closed
-async def get_waha_client():
-    return httpx.AsyncClient(
-        base_url=config.WAHA_BASE_URL,
-        headers={"X-Api-Key": config.WAHA_API_KEY} if config.WAHA_API_KEY else {},
-        timeout=30.0
-    )
+# Add custom middlewares
+@app.middleware("http")
+async def add_error_handler(request: Request, call_next):
+    return await error_handler(request, call_next)
 
+@app.middleware("http")
+async def add_request_logger(request: Request, call_next):
+    return await request_logger(request, call_next)
 
-async def proxy_request(method: str, endpoint: str, data: Optional[Dict[str, Any]] = None, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Função genérica para fazer proxy de requisições para o WAHA"""
-    try:
-        # A API WAHA requer um nome de sessão para endpoints específicos
-        # De acordo com a documentação, o parâmetro session deve ser enviado no corpo da requisição
-        if data is None:
-            data = {}
-            
-        # Adicionar o parâmetro session ao payload se não estiver presente
-        # e se não for um endpoint de gerenciamento de sessões
-        if (endpoint.startswith("/api/") and 
-            not endpoint.startswith("/api/sessions") and 
-            "session" not in data):
-            data["session"] = "default"
-            logger.info(f"Adicionado parâmetro session=default ao payload")
-            
-        # Para endpoints GET, adicionar session como parâmetro de query se não estiver presente
-        if method.upper() == "GET" and params is None:
-            params = {}
-        
-        if method.upper() == "GET" and params is not None and "session" not in params:
-            if not endpoint.startswith("/api/sessions") and not endpoint == "/api/ping":
-                params["session"] = "default"
-                logger.info(f"Adicionado parâmetro session=default aos query params")
-            
-        logger.info(f"Endpoint: {endpoint}")
-        logger.info(f"Payload: {data}")
-        logger.info(f"Params: {params}")
-            
-        url = f"{config.WAHA_BASE_URL}{endpoint}"
-        logger.info(f"Final URL: {url}")
+# Include routers
+app.include_router(chat_controller.router)
+app.include_router(message_controller.router)
+app.include_router(session_controller.router)
+app.include_router(webhook_controller.router)
+app.include_router(cache_controller.router)
 
-        # Preparar headers
-        headers = {"X-Api-Key": config.WAHA_API_KEY} if config.WAHA_API_KEY else {}
-        
-        # Obter um cliente HTTP fresco para cada requisição
-        client = await get_waha_client()
-
-        if method.upper() == "GET":
-            response = await client.get(url, params=params, headers=headers)
-        elif method.upper() == "POST":
-            response = await client.post(url, json=data, params=params, headers=headers)
-        elif method.upper() == "PUT":
-            response = await client.put(url, json=data, params=params, headers=headers)
-        elif method.upper() == "DELETE":
-            response = await client.delete(url, params=params, headers=headers)
-        else:
-            await client.aclose()
-            raise HTTPException(status_code=405, detail=f"Método {method} não suportado")
-
-        # Verificar se a resposta é bem-sucedida
-        response.raise_for_status()
-
-        # Tentar parsear como JSON, se não conseguir, retornar como texto
-        try:
-            result = response.json()
-        except:
-            result = {"result": response.text}
-        
-        # Fechar o cliente HTTP
-        await client.aclose()
-        return result
-
-    except httpx.HTTPStatusError as e:
-        logger.error(f"Erro HTTP no proxy {method} {endpoint}: {e.response.status_code} - {e.response.text}")
-        if 'client' in locals():
-            await client.aclose()
-        raise HTTPException(status_code=e.response.status_code, detail=e.response.text)
-    except Exception as e:
-        import traceback
-        error_traceback = traceback.format_exc()
-        logger.error(f"Erro no proxy {method} {endpoint}: {e}")
-        logger.error(f"Traceback: {error_traceback}")
-        if 'client' in locals():
-            await client.aclose()
-        raise HTTPException(status_code=500, detail=f"Erro interno: {str(e)}")
-
-
-async def send_waha_message(chat_id: str, message: str) -> dict:
-    """Envia mensagem via WAHA"""
-    try:
-        payload = {
-            "chatId": chat_id,
-            "text": message,
-            "session": "default"
-        }
-
-        # Usar a função proxy_request para enviar a mensagem
-        return await proxy_request("POST", "/api/sendText", payload)
-    except Exception as e:
-        logger.error(f"Erro ao enviar mensagem WAHA: {e}")
-        raise HTTPException(status_code=500, detail=f"Erro ao enviar mensagem: {str(e)}")
-
-
-# ========== ENDPOINTS DE ENVIO (PROXY PARA WAHA) ==========
-
-@app.post("/api/sendText")
-async def proxy_send_text(request: Request):
-    """Enviar mensagem de texto"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendText", data)
-
-
-@app.post("/api/sendImage")
-async def proxy_send_image(request: Request):
-    """Enviar imagem"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendImage", data)
-
-
-@app.post("/api/sendFile")
-async def proxy_send_file(request: Request):
-    """Enviar arquivo"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendFile", data)
-
-
-@app.post("/api/sendVoice")
-async def proxy_send_voice(request: Request):
-    """Enviar mensagem de voz"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendVoice", data)
-
-
-@app.post("/api/sendVideo")
-async def proxy_send_video(request: Request):
-    """Enviar vídeo"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendVideo", data)
-
-
-@app.post("/api/sendLocation")
-async def proxy_send_location(request: Request):
-    """Enviar localização"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendLocation", data)
-
-
-@app.post("/api/sendContact")
-async def proxy_send_contact(request: Request):
-    """Enviar contato"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendContact", data)
-
-
-@app.post("/api/sendLink")
-async def proxy_send_link(request: Request):
-    """Enviar link"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendLink", data)
-
-
-@app.post("/api/sendButtons")
-async def proxy_send_buttons(request: Request):
-    """Enviar mensagem com botões (interativa)"""
-    try:
-        data = await request.json()
-        logger.info(f"Payload original recebido: {data}")
-        
-        # Verifique se o formato do payload está correto
-        if not data.get("chatId"):
-            return JSONResponse(status_code=400, content={"error": "chatId é obrigatório"})
-        
-        if not data.get("body") and not data.get("message"):
-            return JSONResponse(status_code=400, content={"error": "body ou message é obrigatório"})
-            
-        # Criar uma mensagem simples de texto em vez de usar botões
-        # Isso é uma solução temporária até resolver o problema com os botões
-        text_message = data.get("body", "") or data.get("message", "")
-        
-        # Adicionar os textos dos botões como opções na mensagem
-        buttons_list = data.get("buttons", [])
-        if buttons_list and isinstance(buttons_list, list):
-            text_message += "\n\nOpções disponíveis:"
-            for idx, button in enumerate(buttons_list):
-                button_text = ""
-                if isinstance(button, dict) and "text" in button:
-                    button_text = str(button["text"])
-                elif button is not None:
-                    button_text = str(button)
-                    
-                if button_text:
-                    text_message += f"\n{idx + 1}. {button_text}"
-        
-        # Criar payload para mensagem de texto simples
-        text_payload = {
-            "chatId": data.get("chatId"),
-            "text": text_message
-        }
-        
-        logger.info(f"Enviando como mensagem de texto: {text_payload}")
-        
-        try:
-            # Enviar como mensagem de texto normal em vez de botões
-            result = await proxy_request("POST", "/api/sendText", text_payload)
-            logger.info(f"Resposta do WAHA: {result}")
-            return result
-        except HTTPException as e:
-            logger.error(f"Erro na requisição para o WAHA: {e.detail}")
-            return JSONResponse(status_code=e.status_code, content={"error": e.detail})
-            
-    except Exception as e:
-        logger.error(f"Erro ao processar botões: {e}")
-        import traceback
-        logger.error(f"Traceback: {traceback.format_exc()}")
-        return JSONResponse(status_code=500, content={"error": f"Erro ao processar botões: {str(e)}"})
-
-
-@app.post("/api/sendList")
-async def proxy_send_list(request: Request):
-    """Enviar mensagem com lista (interativa)"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendList", data)
-
-
-@app.post("/api/send/buttons/reply")
-async def proxy_send_buttons_reply(request: Request):
-    """Responder a uma mensagem com botões"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/send/buttons/reply", data)
-
-
-@app.post("/api/sendPoll")
-async def proxy_send_poll(request: Request):
-    """Enviar enquete com opções"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendPoll", data)
-
-
-@app.post("/api/sendPollVote")
-async def proxy_send_poll_vote(request: Request):
-    """Votar em uma enquete"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendPollVote", data)
-
-
-@app.put("/api/reaction")
-async def proxy_reaction(request: Request):
-    """Reagir a uma mensagem com emoji"""
-    data = await request.json()
-    return await proxy_request("PUT", "/api/reaction", data)
-
-
-@app.put("/api/star")
-async def proxy_star_message(request: Request):
-    """Favoritar/desfavoritar uma mensagem"""
-    data = await request.json()
-    return await proxy_request("PUT", "/api/star", data)
-
-
-@app.post("/api/sendSeen")
-async def proxy_send_seen(request: Request):
-    """Marcar mensagem como vista"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sendSeen", data)
-
-
-@app.post("/api/startTyping")
-async def proxy_start_typing(request: Request):
-    """Iniciar digitação"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/startTyping", data)
-
-
-@app.post("/api/stopTyping")
-async def proxy_stop_typing(request: Request):
-    """Parar digitação"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/stopTyping", data)
-
-
-# ========== ENDPOINTS DE GESTÃO DE CHATS ==========
-
-@app.get("/api/chats")
-async def proxy_get_chats(limit: Optional[int] = None, offset: Optional[int] = None):
-    """Listar chats"""
-    params = {}
-    if limit:
-        params["limit"] = limit
-    if offset:
-        params["offset"] = offset
-    return await proxy_request("GET", "/api/chats", params=params)
-
-
-@app.get("/api/messages")
-async def proxy_get_messages(chat_id: str, limit: Optional[int] = None, offset: Optional[int] = None):
-    """Obter mensagens de um chat"""
-    params = {"chatId": chat_id}
-    if limit:
-        params["limit"] = limit
-    if offset:
-        params["offset"] = offset
-    return await proxy_request("GET", "/api/messages", params=params)
-
-
-@app.get("/api/checkNumberStatus")
-async def proxy_check_number_status(phone: str):
-    """Verificar status de um número de telefone"""
-    params = {
-        "phone": phone,
-        "session": "default"
-    }
-    return await proxy_request("GET", "/api/checkNumberStatus", params=params)
-
-
-@app.get("/api/screenshot")
-async def proxy_get_screenshot(chat_id: Optional[str] = None):
-    """Obter screenshot do WhatsApp ou de um chat específico"""
-    params = {}
-    if chat_id:
-        params["chatId"] = chat_id
-    return await proxy_request("GET", "/api/screenshot", params=params)
-
-
-# ========== ENDPOINTS DE GESTÃO DE SESSÃO ==========
-
-@app.post("/api/sessions")
-async def proxy_create_session(request: Request):
-    """Criar uma nova sessão no WAHA"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/sessions", data)
-
-@app.get("/api/sessions")
-async def proxy_get_sessions():
-    """Listar todas as sessões do WAHA"""
-    return await proxy_request("GET", "/api/sessions")
-
-@app.post("/api/sessions/{session_name}/start")
-async def proxy_start_specific_session(session_name: str):
-    """Iniciar uma sessão específica no WAHA"""
-    return await proxy_request("POST", f"/api/sessions/{session_name}/start")
+@app.on_event("startup")
+async def startup_event():
+    """Startup event: Log environment variables and auto-start WAHA session."""
+    import os
+    from src.services.waha_auto_starter import start_waha_session_on_startup
     
-@app.get("/api/sessions/{session_name}/qr")
-async def proxy_get_session_qr(session_name: str):
-    """Obter o código QR para autenticar uma sessão específica"""
-    # Na API WAHA, o QR code está disponível na resposta da API de status da sessão
-    response = await proxy_request("GET", f"/api/sessions/{session_name}")
+    logger.info("🚀 WPP API iniciando...")
     
-    if response.get("status") == "SCAN_QR_CODE":
-        # Verificar se o QR code está disponível na resposta
-        if "qrcode" in response:
-            return {"qrcode": response["qrcode"]}
-        else:
-            return {"message": "QR code não disponível. Verifique o status da sessão."}
-    else:
-        return {"message": f"Sessão não está no estado de escaneamento de QR code. Estado atual: {response.get('status')}"}
+    # Log environment variables
+    logger.info("📋 Registrando variáveis de ambiente...")
+    for k in sorted(os.environ.keys()):
+        v = os.environ.get(k, "")
+        logger.info(f"ENV {k}={v}")
+    
+    # Auto-start WAHA session
+    logger.info("🤖 Iniciando auto-start da sessão WAHA...")
+    await start_waha_session_on_startup()
 
-@app.get("/api/status")
-async def proxy_get_status():
-    """Obter status da sessão WAHA"""
-    return await proxy_request("GET", "/api/status")
-
-
-@app.post("/api/start")
-async def proxy_start_session(request: Request):
-    """Iniciar sessão WAHA"""
-    data = await request.json()
-    return await proxy_request("POST", "/api/start", data)
-
-
-@app.post("/api/stop")
-async def proxy_stop_session():
-    """Parar sessão WAHA"""
-    return await proxy_request("POST", "/api/stop")
-
-
-@app.get("/api/ping")
-async def proxy_ping():
-    """Verificar se WAHA está respondendo"""
-    try:
-        # O endpoint /ping do WAHA não requer session
-        client = await get_waha_client()
-        url = f"{config.WAHA_BASE_URL}/ping"  # Endpoint correto é /ping, não /api/ping
-        headers = {"X-Api-Key": config.WAHA_API_KEY} if config.WAHA_API_KEY else {}
-        
-        response = await client.get(url, headers=headers)
-        response.raise_for_status()
-        
-        try:
-            result = response.json()
-        except:
-            result = {"result": response.text}
-        
-        await client.aclose()
-        return result
-    except Exception as e:
-        logger.error(f"Erro ao fazer ping para WAHA: {e}")
-        raise HTTPException(status_code=500, detail=f"Erro ao fazer ping: {str(e)}")
-
-
-# ========== ENDPOINTS LEGACY DO BROKER ==========
-
-@app.post("/webhook")
-async def receive_message(request: Request):
-    """Webhook para receber mensagens do WhatsApp via WAHA"""
-    try:
-        data = await request.json()
-        logger.info(f"Mensagem recebida: {data}")
-
-        # Extrair dados da mensagem (formato WAHA)
-        chat_id = data.get("chat", {}).get("id")
-        sender = data.get("from")
-        body = data.get("message", {}).get("text", "").strip().lower()
-
-        if not chat_id or not sender:
-            return JSONResponse(content={"status": "invalid_data"})
-
-        etapa = user_sessions.get(chat_id, "inicio")
-
-        if etapa == "inicio":
-            # Envia mensagem inicial
-            await send_waha_message(
-                chat_id,
-                "Olá! Como você está se sentindo hoje?\n\nResponda com 'bem' ou 'mal'"
-            )
-            user_sessions[chat_id] = "sentimento"
-            return JSONResponse(content={"status": "sent_initial"})
-
-        elif etapa == "sentimento":
-            if body == "bem":
-                resposta = "Ótimo! Estamos felizes que esteja bem.\nDe 1 a 10, como avalia o atendimento?"
-                user_sessions[chat_id] = "avaliacao"
-            elif body == "mal":
-                resposta = "Poxa que pena! Irei te encaminhar agora.\nDe 1 a 10, como avalia o atendimento?"
-                user_sessions[chat_id] = "avaliacao"
-            else:
-                resposta = "Por favor, responda apenas com 'bem' ou 'mal'."
-
-            await send_waha_message(chat_id, resposta)
-
-        elif etapa == "avaliacao":
-            if body.isdigit() and 1 <= int(body) <= 10:
-                resposta = "Chat finalizado. Obrigado pela sua resposta!"
-                user_sessions.pop(chat_id, None)
-            else:
-                resposta = "Por favor, envie um número de 1 a 10."
-
-            await send_waha_message(chat_id, resposta)
-
-        else:
-            resposta = "Vamos começar de novo.\nOlá, como você está se sentindo hoje?"
-            user_sessions[chat_id] = "sentimento"
-            await send_waha_message(chat_id, resposta)
-
-        return JSONResponse(content={"status": "ok"})
-
-    except Exception as e:
-        logger.error(f"Erro no webhook: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.post("/send-message")
-async def send_message(chat_id: str, message: str):
-    """Endpoint para enviar mensagens manualmente"""
-    result = await send_waha_message(chat_id, message)
-    return {"status": "sent", "data": result}
-
-
-@app.get("/sessions")
-async def get_sessions():
-    """Retorna sessões ativas"""
-    return {"sessions": user_sessions}
-
-
-@app.delete("/sessions/{chat_id}")
-async def clear_session(chat_id: str):
-    """Limpa sessão de um usuário"""
-    user_sessions.pop(chat_id, None)
-    return {"status": "cleared"}
-
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Função de limpeza ao encerrar a aplicação"""
-    logger.info("Aplicação sendo encerrada")
+@app.get("/health")
+async def health_check():
+    """Simple health check endpoint"""
+    return {"status": "healthy"}

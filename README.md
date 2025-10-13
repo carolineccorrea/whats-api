@@ -1,152 +1,396 @@
 # WPP API - Proxy para WAHA (WhatsApp HTTP API)
 
-API proxy para interagir com o WhatsApp via WAHA (WhatsApp HTTP API).
+![Arquitetura da API](https://i.imgur.com/your-image-url.png) <!-- Adicionar URL de uma imagem da arquitetura -->
 
-## Requisitos
+# 🚀 WPP API
 
-- Python 3.11 ou superior
-- Docker e Docker Compose
+API proxy para WhatsApp com suporte a caching, comunicação em tempo real via WebSocket e broker de mensagens.
 
-## Configuração
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+![Python](https://img.shields.io/badge/python-v3.11-blue.svg)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.95.0-green.svg)
+![Redis](https://img.shields.io/badge/redis-7.0-red.svg) Ela foi projetada para expor os endpoints mais comuns da WAHA de forma clara e organizada, facilitando a integração com outros sistemas.
 
-1. Clone o repositório
-2. Instale as dependências:
+## Arquitetura
+
+A solução utiliza dois serviços principais orquestrados com Docker Compose:
+
+1.  **`wpp-api` (Este repositório)**: O serviço FastAPI que atua como um proxy. Ele recebe as requisições, adiciona a chave de API e o nome da sessão (`default`), e as encaminha para a API WAHA.
+2.  **`waha`**: A imagem Docker oficial da [WAHA (WhatsApp HTTP API)](https://github.com/devlikeapro/waha), que gerencia a conexão com o WhatsApp Web.
+
+## Pré-requisitos
+
+Antes de começar, certifique-se de que você tem as seguintes ferramentas instaladas:
+
+-   **Python 3.11 ou superior**
+-   **Poetry** (para gerenciamento de dependências e ambiente virtual)
+-   **Docker e Docker Compose**
+
+## 🔧 Configuração
+
+### 📝 Variáveis de Ambiente
+
+### 1. Clonar o Repositório
 
 ```bash
-pip install -e .
+git clone https://github.com/seu-usuario/wpp-api.git
+cd wpp-api
 ```
 
-## Execução
+### 2. Configurar Variáveis de Ambiente
 
-Para iniciar a aplicação com Docker Compose:
+A API WAHA requer uma chave de API para autenticação. Esta chave deve ser configurada tanto no serviço `wpp-api` quanto no `waha`.
+
+No arquivo `docker-compose.yml`, localize a variável `WAHA_API_KEY` e defina um valor seguro para ela em ambos os serviços.
+
+```yaml
+services:
+  wpp-api:
+    # ...
+    environment:
+      - WAHA_API_KEY=sua-chave-de-api-segura
+
+  waha:
+    # ...
+    environment:
+      - WAHA_API_KEY=sua-chave-de-api-segura
+```
+
+### 3. Instalar Dependências
+
+Este projeto utiliza Poetry para gerenciar as dependências. Para instalá-las, execute:
 
 ```bash
-docker compose up -d
+poetry install
 ```
 
-A API estará disponível em `http://localhost:8000`.
+Isso criará um ambiente virtual e instalará todas as dependências listadas no `pyproject.toml`.
 
-A documentação da API estará disponível em `http://localhost:8000/docs`.
+## Como Executar
 
-## Autenticação do WhatsApp
+Você pode executar a aplicação de duas formas: com Docker (recomendado para produção) ou localmente (para desenvolvimento).
 
-Ao iniciar a aplicação pela primeira vez, você precisará autenticar o WhatsApp:
+### Com Docker (Recomendado)
 
-1. Verifique os logs do container WAHA para obter o QR code:
+A forma mais simples de iniciar a aplicação é com Docker Compose.
 
    ```bash
-docker compose logs waha
+docker compose up -d --build
 ```
 
-2. Escaneie o QR code com o aplicativo WhatsApp no seu celular
-3. Após a autenticação, a API estará pronta para uso
+-   A API estará disponível em: `http://localhost:8000`
+-   A documentação interativa (Swagger UI) estará em: `http://localhost:8000/docs`
 
-## Endpoints Principais
+### Localmente (Para Desenvolvimento)
 
-### Envio de Mensagens
+Para executar a API localmente, você precisará ter o serviço `waha` rodando via Docker.
 
-- `/api/sendText` - Enviar mensagem de texto
-- `/api/sendImage` - Enviar imagem
-- `/api/sendFile` - Enviar arquivo
-- `/api/sendVoice` - Enviar mensagem de voz
-- `/api/sendVideo` - Enviar vídeo
-- `/api/sendButtons` - Enviar mensagem com botões
-- `/api/sendList` - Enviar lista de opções
+1.  **Inicie apenas o serviço WAHA:**
+   ```bash
+    docker compose up -d waha
+   ```
 
-### Gestão de Chats
+2.  **Ative o ambiente virtual:**
+   ```bash
+    poetry shell
+   ```
 
-- `/api/chats` - Listar chats
-- `/api/messages` - Obter mensagens de um chat
-- `/api/checkNumberStatus` - Verificar status de um número
+3.  **Inicie a aplicação FastAPI:**
+   ```bash
+    uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
+    ```
 
-### Gestão de Sessão
+## Autenticação com o WhatsApp
 
-- `/api/status` - Obter status da sessão
-- `/api/sessions` - Gerenciar sessões
-- `/api/ping` - Verificar se a API está respondendo
+Na primeira vez que você iniciar o serviço `waha`, será necessário autenticar sua conta do WhatsApp escaneando um QR code.
 
-## Exemplo de Uso
-
-### Enviar Mensagem de Texto
-
+1.  **Acompanhe os logs do container `waha`:**
 ```bash
-curl -X POST "http://localhost:8000/api/sendText" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "chatId": "5521990760676@c.us",
-    "text": "Olá, esta é uma mensagem de teste!"
-  }'
+    docker compose logs -f waha
+    ```
+
+2.  **Escaneie o QR Code:** Use o aplicativo do WhatsApp no seu celular para escanear o QR code que aparecerá nos logs.
+
+3.  **Sessão Ativa:** Após a leitura, a sessão será iniciada e o status mudará para `WORKING`. Agora você pode começar a enviar mensagens.
+
+## Documentação da API
+
+Abaixo estão os principais endpoints disponíveis na API. Para uma documentação completa e interativa, acesse `http://localhost:8000/docs`.
+
+### Endpoints HTTP
+
+| Método | Endpoint                              | Descrição                            |
+| :----- | :------------------------------------ | :----------------------------------- |
+| `POST` | `/api/sendText`                       | Envia uma mensagem de texto.         |
+| `POST` | `/api/sendButtons`                    | Envia uma mensagem com botões.       |
+| `POST` | `/api/sendImage`                      | Envia uma imagem a partir de uma URL.|
+| `POST` | `/api/sendFile`                       | Envia um arquivo a partir de uma URL.|
+| `GET`  | `/api/checkNumberStatus`              | Verifica se um número tem WhatsApp.  |
+| `GET`  | `/api/status`                         | Obtém o status da sessão atual.      |
+| `GET`  | `/api/chats`                          | Lista os chats abertos.              |
+| `GET`  | `/api/{session}/messages/{phone}`     | **NOVO!** Obtém mensagens de um chat específico. |
+| `GET`  | `/api/ping`                           | Verifica se a API WAHA está online.  |
+| `POST` | `/webhook`                            | **Webhook** para receber eventos da WAHA. |
+
+#### 📩 Novo Endpoint de Mensagens - Simplificado!
+
+O endpoint de mensagens foi simplificado para facilitar o uso. Agora você pode usar apenas o número de telefone, sem precisar adicionar `@c.us`:
+
+**Antes (ainda funciona para compatibilidade):**
+```
+GET /api/default/messages/5521990760676@c.us?limit=10
 ```
 
-### Enviar Mensagem com Botões
-
-```bash
-curl -X POST "http://localhost:8000/api/sendButtons" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "chatId": "5521990760676@c.us",
-    "body": "Escolha uma opção:",
-    "buttons": [
-      {"text": "Opção 1"},
-      {"text": "Opção 2"},
-      {"text": "Opção 3"}
-    ]
-  }'
+**Agora (formato simplificado):**
 ```
+GET /api/default/messages/5521990760676?limit=10
+```
+
+**Exemplo de resposta:**
+```json
+{
+  "success": true,
+  "messages": [
+    {
+      "id": "true_5521990760676@c.us_3EB0B141C239D106CE068B",
+      "timestamp": 1760308109,
+      "from": "5524998808299@c.us",
+      "fromMe": true,
+      "to": "5521990760676@c.us", 
+      "body": "Olá! Como posso ajudar?",
+      "type": "chat"
+    }
+  ]
+}
+```
+
+### Endpoint WebSocket
+
+A API também expõe um endpoint WebSocket para comunicação em tempo real. Serviços como dashboards ou outros bots podem se conectar para receber eventos instantaneamente.
+
+| Protocolo | Endpoint                 | Descrição                               |
+| :-------- | :----------------------- | :-------------------------------------- |
+| `ws`      | `/ws/{client_id}`        | Conecta um cliente para receber eventos. |
+
+**Como funciona:**
+
+1.  Um cliente (ex: seu dashboard) estabelece uma conexão com `ws://localhost:8000/ws/dashboard`.
+2.  Quando a WAHA envia um evento (ex: nova mensagem) para o endpoint `/webhook`, a `wpp-api` o recebe.
+3.  A `wpp-api` imediatamente transmite esse evento em formato JSON para todos os clientes conectados via WebSocket.
+
+**Exemplo de Evento de Mensagem Recebida (transmitido via WebSocket):**
+
+```json
+{
+  "event": "message",
+  "session": "default",
+  "payload": {
+    "id": {
+      "fromMe": false,
+      "remote": "552199076076@c.us",
+      "id": "ABCDEFG12345",
+      "_serialized": "false_552199076076@c.us_ABCDEFG12345"
+    },
+    "body": "Olá, chatbot!",
+    "type": "chat",
+    "from": "552199076076@c.us",
+    "to": "5524998808299@c.us",
+    // ... outros campos
+  }
+}
+```
+
+### Exemplo de Requisição: Enviar Mensagem de Texto
+
+**Request (`POST /api/sendText`):**
+```json
+{
+  "chatId": "552199076076@c.us",
+  "text": "Olá! Esta é uma mensagem de teste."
+}
+```
+
+**Response (Sucesso):**
+```json
+{
+  "id": {
+    "fromMe": true,
+    "remote": "552199076076@c.us",
+    "id": "3EB0D1B01C2B4F6A7E9C",
+    "_serialized": "true_552199076076@c.us_3EB0D1B01C2B4F6A7E9C"
+  },
+  "ack": 0,
+  "body": "Olá! Esta é uma mensagem de teste.",
+  "type": "chat",
+  "timestamp": 1760139084,
+  "from": "5524998808299@c.us",
+  "to": "552199076076@c.us",
+  // ... outros campos
+}
+```
+
+## 📚 Documentação
+
+### 🌐 Swagger / OpenAPI
+Acesse a documentação interativa em [http://localhost:8000/docs](http://localhost:8000/docs)
+
+## ✨ Funcionalidades Principais
+
+### 📡 WebSocket em Tempo Real
+- **Endpoint:** `/ws`
+- **Propósito:** Receber mensagens e eventos automaticamente, sem polling
+- **Eventos suportados:**
+  - `message`: Novas mensagens
+  - `message.status`: Status de entrega/leitura
+  - `session.status`: Status da sessão WhatsApp
+  - `group.join`: Entrada em grupos
+  - `group.leave`: Saída de grupos
+
+```javascript
+// Exemplo de cliente WebSocket
+const ws = new WebSocket('ws://localhost:8000/ws');
+
+ws.onopen = () => {
+    console.log('🔌 Conectado ao WebSocket');
+};
+
+ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    
+    switch(data.event) {
+        case 'message':
+            console.log('💬 Nova mensagem:', data.body);
+            console.log('👤 De:', data.from);
+            console.log('📱 Chat:', data.chatId);
+            break;
+        case 'message.status':
+            console.log('📊 Status:', data.status);
+            break;
+        case 'session.status':
+            console.log('🔄 Sessão:', data.status);
+            break;
+    }
+};
+
+ws.onclose = () => {
+    console.log('❌ Desconectado do WebSocket');
+};
+```
+
+### 🔄 Sistema de Webhook
+- **Endpoint:** `/webhook`
+- **Método:** POST
+- **Fluxo:** WAHA → Webhook → WebSocket → Clientes
+- **Formato:**
+```json
+{
+    "event": "message",
+    "chatId": "5521999999999@c.us",
+    "from": "5521999999999@c.us",
+    "body": "Olá!",
+    "type": "text",
+    "timestamp": 1760308500
+}
+```
+
+### ⚡ Sistema de Cache
+- **Suporte:** In-memory e Redis
+- **Endpoints:**
+  - `/api/cache/health`: Status do cache
+  - `/api/cache/stats`: Estatísticas detalhadas
+- **Métricas:**
+  - Taxa de acertos (hit ratio)
+  - Itens armazenados
+  - Tempo de resposta
+
+### 💬 API de Chat
+- **Endpoints:**
+  - `/api/chats`: Lista todos os chats
+  - `/api/{session}/chats`: Lista por sessão
+  - `/api/{session}/chats/pictures`: Fotos dos chats
+- **Recursos:**
+  - Paginação
+  - Filtros
+  - Cache de imagens
+
+## 🎯 Benefícios
+
+- ✅ **Tempo Real:**
+  - Recebimento instantâneo de mensagens
+  - Sem necessidade de polling
+  - Economia de recursos
+
+- ✅ **Cache Otimizado:**
+  - Menor latência
+  - Redução de chamadas à API WAHA
+  - Suporte a Redis para ambientes distribuídos
+
+- ✅ **Arquitetura Robusta:**
+  - WebSocket para comunicação em tempo real
+  - Webhook para integração com WAHA
+  - Cache distribuído com Redis
+
+## 🛠️ Tecnologias
+
+- **FastAPI:** Framework web assíncrono
+- **Redis:** Cache distribuído
+- **WebSocket:** Comunicação em tempo real
+- **WAHA:** Interface WhatsApp
 
 ## Testes
 
-Para instalar as dependências de teste:
-
-```bash
-pip install -e ".[test]"
-```
+O projeto conta com testes unitários e de integração.
 
 ### Testes Unitários
 
-Para executar os testes unitários:
+Os testes unitários não fazem requisições reais para a API WAHA. Eles usam mocks para simular as respostas.
 
 ```bash
+# Instalar dependências de teste
+poetry install --with test
+
+# Executar os testes
 pytest
-```
 
-Para verificar a cobertura de testes:
-
-```bash
+# Executar com cobertura de código
 pytest --cov=src
 ```
 
 ### Testes de Integração
 
-Os testes de integração enviam mensagens reais para os números configurados. Execute apenas quando necessário.
-
-Para executar os testes de integração:
+**Atenção:** Os testes de integração enviam **mensagens reais** para os números configurados nos arquivos de teste. Use com cuidado.
 
 ```bash
-python run_integration_tests.py
+# Certifique-se de que a API esteja em execução
+docker compose up -d
+
+# Executar os testes de integração
+pytest -v -m integration
 ```
-
-Ou diretamente com pytest:
-
-```bash
-pytest -v --asyncio-mode=auto -m integration tests/test_integration.py
-```
-
-**ATENÇÃO**: Estes testes enviam mensagens reais para os números configurados.
 
 ## Estrutura do Projeto
 
 ```
-wpp-api/
-├── src/
+.
+├── src/                # Código fonte da aplicação
 │   ├── __init__.py
-│   ├── config.py
-│   └── main.py
-├── tests/
+│   ├── config.py       # Configuração de variáveis de ambiente
+│   └── main.py         # Arquivo principal da API FastAPI
+├── tests/              # Testes da aplicação
 │   ├── __init__.py
-│   └── test_endpoints.py
-├── docker-compose.yml
-├── Dockerfile
-├── pyproject.toml
-└── README.md
+│   ├── run_integration_tests.py  # Script auxiliar para testes
+│   ├── simple_test.py           # Testes simples
+│   ├── test_api.py             # Testes da API
+│   ├── test_cache_api.py       # Testes de cache
+│   ├── test_endpoints.py       # Testes dos endpoints
+│   ├── test_integration.py     # Testes de integração
+│   ├── test_websocket.py      # Testes de WebSocket
+│   └── ... (outros arquivos de teste)
+├── .gitignore
+├── docker-compose.yml  # Orquestração dos containers
+├── Dockerfile          # Definição do container da API
+├── poetry.lock
+├── pyproject.toml      # Dependências e configuração do projeto
+├── README.md           # Documentação
+└── run_integration_tests.py # Script auxiliar para testes
 ```
