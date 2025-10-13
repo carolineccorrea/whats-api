@@ -1,5 +1,5 @@
-from typing import List, Dict, Any
-from fastapi import APIRouter, HTTPException
+from typing import List, Dict, Any, Optional
+from fastapi import APIRouter, HTTPException, Query
 from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
 from src.infrastructure.adapters.waha_service import WAHAService
 from src.infrastructure.cache.cache_factory import get_cache_service
@@ -17,73 +17,160 @@ cache_service = get_cache_service()
 get_all_chat_pictures = GetAllChatPicturesUseCase(whatsapp_service, cache_service)
 
 @router.get("/api/chats", 
-    summary="📱 Listar Todos os Chats",
+    summary="📱 Listar Todos os Chats com Ordenação",
     description="""
-    Obtém a lista completa de chats abertos na sessão padrão do WhatsApp.
+    Obtém a lista completa de chats abertos na sessão padrão do WhatsApp **com opções de ordenação**.
     
-    **Retorna:**
-    - Lista de todos os chats ativos
-    - Informações básicas de cada chat (ID, nome, tipo)
-    - Status de sucesso da operação
+    ## 🔄 **Opções de Ordenação Disponíveis:**
     
-    **Casos de Uso:**
-    - Dashboard principal com lista de conversas
-    - Sincronização inicial de chats
-    - Monitoramento de atividade geral
+    ### `sort_by` - Critério de Ordenação:
+    - **`smart`** ⭐ - Ordenação inteligente (RECOMENDADO):
+      - Chats fixados primeiro
+      - Chats não arquivados
+      - Mais mensagens não lidas
+      - Mais recentes
+    - **`timestamp`** - Por última atividade (mais recente primeiro)
+    - **`unread`** - Por mensagens não lidas (mais não lidas primeiro)  
+    - **`name`** - Por nome alfabético
+    - **`pinned`** - Chats fixados primeiro
+    
+    ### `order` - Direção da Ordenação:
+    - **`desc`** - Decrescente (padrão)
+    - **`asc`** - Crescente
+    
+    ## 📋 **Exemplos de Uso:**
+    ```
+    GET /api/chats?sort_by=smart           # Ordenação inteligente
+    GET /api/chats?sort_by=timestamp       # Mais recentes primeiro  
+    GET /api/chats?sort_by=unread          # Mais não lidas primeiro
+    GET /api/chats?sort_by=name&order=asc  # Alfabético A-Z
+    ```
+    
+    ## 📤 **Resposta Enriquecida:**
+    - Dados completos dos chats (nome, tipo, contadores)
+    - Informações da última mensagem
+    - Status de fixado, arquivado, silenciado
+    - Contagem de mensagens não lidas
     """,
-    response_description="Lista de chats com informações básicas",
-    tags=["💬 Gestão de Chats"])
-async def get_chats_endpoint(session: str = "default") -> Dict[str, Any]:
+    response_description="Lista de chats ordenada com dados completos",
+    tags=["💬 Gestão de Chats", "🆕 Novos Recursos"])
+async def get_chats_endpoint(
+    session: str = "default", 
+    sort_by: Optional[str] = Query(
+        None,
+        description="Critério de ordenação: 'smart', 'timestamp', 'unread', 'name', 'pinned'",
+        example="smart"
+    ), 
+    order: str = Query(
+        "desc",
+        description="Direção da ordenação: 'asc' ou 'desc'",
+        example="desc"
+    )
+) -> Dict[str, Any]:
     """
-    Get all chats for the specified session.
+    Get all chats for the specified session with sorting options.
     """
     try:
-        # Verifica o status da sessão antes de tentar obter os chats
-        try:
+        # Usar método com ordenação se parâmetros fornecidos  
+        if sort_by:
+            chats = await whatsapp_service.get_chats_detailed(session, sort_by, order)
+            logger.info(f"Retrieved {len(chats)} chats for session {session} sorted by {sort_by} ({order})")
+            return {
+                "status": "success",
+                "data": chats,
+                "message": f"Chats retrieved successfully for session {session}",
+                "count": len(chats),
+                "sort_by": sort_by,
+                "order": order
+            }
+        else:
+            # Usar serviço existente para compatibilidade
             chats = await whatsapp_service.get_chats(session)
-            return {"success": True, "chats": [chat.__dict__ for chat in chats]}
-        except Exception as internal_err:
-            logger.error(f"Error fetching chats: {internal_err}")
-            # Retorna uma lista vazia em vez de falhar completamente
-            return {"success": True, "chats": [], "warning": "Could not fetch chats, session may be initializing"}
+            return {
+                "success": True, 
+                "chats": [chat.__dict__ for chat in chats],
+                "sort_by": "default",
+                "order": "none"
+            }
     except Exception as e:
         logger.error(f"Error in get_chats_endpoint: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/api/{session}/chats", 
-    summary="📱 Listar Chats por Sessão",
+    summary="📱 Listar Chats por Sessão com Ordenação",
     description="""
-    Obtém todos os chats ativos de uma sessão específica do WhatsApp.
+    Obtém todos os chats ativos de uma sessão específica do WhatsApp **com opções de ordenação**.
     
     **Parâmetros:**
     - `session`: Nome da sessão WhatsApp (ex: 'default', 'vendas', 'suporte')
     
-    **Retorna:**
-    - Lista de chats da sessão especificada
-    - Informações detalhadas de cada conversa
-    - Metadados da sessão
+    ## 🔄 **Opções de Ordenação Disponíveis:**
+    
+    ### `sort_by` - Critério de Ordenação:
+    - **`smart`** ⭐ - Ordenação inteligente (RECOMENDADO)
+    - **`timestamp`** - Por última atividade  
+    - **`unread`** - Por mensagens não lidas
+    - **`name`** - Por nome alfabético
+    - **`pinned`** - Chats fixados primeiro
+    
+    ### `order` - Direção:
+    - **`desc`** - Decrescente (padrão)
+    - **`asc`** - Crescente
+    
+    ## 📋 **Exemplos:**
+    ```
+    GET /api/vendas/chats?sort_by=smart        # Ordenação inteligente
+    GET /api/suporte/chats?sort_by=unread      # Mais não lidas primeiro
+    GET /api/default/chats?sort_by=name&order=asc  # Alfabético A-Z
+    ```
     
     **Casos de Uso:**
-    - Múltiplas contas WhatsApp Business  
-    - Separação por departamentos
-    - Isolamento de conversas por contexto
+    - Múltiplas contas WhatsApp Business ordenadas
+    - Separação por departamentos com priorização
+    - Isolamento de conversas por contexto com relevância
     """,
-    response_description="Lista de chats da sessão específica",
-    tags=["💬 Gestão de Chats"])
-async def get_session_chats_endpoint(session: str) -> Dict[str, Any]:
+    response_description="Lista de chats da sessão específica ordenada",
+    tags=["💬 Gestão de Chats", "🆕 Novos Recursos"])
+async def get_session_chats_endpoint(
+    session: str, 
+    sort_by: Optional[str] = Query(
+        None,
+        description="Critério de ordenação: 'smart', 'timestamp', 'unread', 'name', 'pinned'",
+        example="smart"
+    ), 
+    order: str = Query(
+        "desc",
+        description="Direção da ordenação: 'asc' ou 'desc'",
+        example="desc"
+    )
+) -> Dict[str, Any]:
     """
     Get all chats for the specified session.
     """
     try:
-        # Verifica o status da sessão antes de tentar obter os chats
-        try:
+        # Usar método com ordenação se parâmetros fornecidos  
+        if sort_by:
+            chats = await whatsapp_service.get_chats_detailed(session, sort_by, order)
+            logger.info(f"Retrieved {len(chats)} chats for session {session} sorted by {sort_by} ({order})")
+            return {
+                "status": "success",
+                "data": chats,
+                "message": f"Chats retrieved successfully for session {session}",
+                "count": len(chats),
+                "session": session,
+                "sort_by": sort_by,
+                "order": order
+            }
+        else:
+            # Usar serviço existente para compatibilidade
             chats = await whatsapp_service.get_chats(session)
-            return {"success": True, "chats": [chat.__dict__ for chat in chats]}
-        except Exception as internal_err:
-            logger.error(f"Error fetching chats: {internal_err}")
-            # Retorna uma lista vazia em vez de falhar completamente
-            return {"success": True, "chats": [], "warning": "Could not fetch chats, session may be initializing"}
-
+            return {
+                "success": True, 
+                "chats": [chat.__dict__ for chat in chats],
+                "session": session,
+                "sort_by": "default",
+                "order": "none"
+            }
     except Exception as e:
         logger.error(f"Error in get_session_chats_endpoint: {e}")
         raise HTTPException(status_code=500, detail=str(e))
