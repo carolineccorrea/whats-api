@@ -1,15 +1,52 @@
-# WPP API - Proxy para WAHA (WhatsApp HTTP API)
+# 🚀 WPP API - WhatsApp HTTP API Proxy
 
-![Arquitetura da API](https://i.imgur.com/your-image-url.png) <!-- Adicionar URL de uma imagem da arquitetura -->
-
-# 🚀 WPP API
-
-API proxy para WhatsApp com suporte a caching, comunicação em tempo real via WebSocket e broker de mensagens.
+API proxy para WhatsApp com funcionalidades avançadas: auto-start automático, ordenação de chats, caching e comunicação em tempo real.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 ![Python](https://img.shields.io/badge/python-v3.11-blue.svg)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.95.0-green.svg)
-![Redis](https://img.shields.io/badge/redis-7.0-red.svg) Ela foi projetada para expor os endpoints mais comuns da WAHA de forma clara e organizada, facilitando a integração com outros sistemas.
+![Redis](https://img.shields.io/badge/redis-7.0-red.svg)
+
+## ✨ Principais Funcionalidades
+
+### 🤖 **Auto-Start Automático**
+- ✅ Sessão WAHA inicia automaticamente ao reiniciar API/container
+- ✅ Health check inteligente com retry automático
+- ✅ Configurável via variáveis de ambiente
+
+### 🔄 **Sistema de Ordenação de Chats**
+- ✅ **5 critérios de ordenação:** `smart`, `timestamp`, `unread`, `name`, `pinned`
+- ✅ Ordenação inteligente (prioriza não lidas + recentes + fixados)
+- ✅ Endpoints: `/api/chats?sort_by=smart&order=desc`
+
+### 🏗️ **Arquitetura Robusta**
+- ✅ Cache em memória/Redis para performance
+- ✅ WebSocket para tempo real
+- ✅ Proxy inteligente para WAHA API
+
+## 📡 Principais Endpoints
+
+### **Chats com Ordenação**
+```bash
+# Ordenação inteligente (recomendado)
+GET /api/chats?sort_by=smart&order=desc
+
+# Mais recentes primeiro
+GET /api/default/chats?sort_by=timestamp&order=desc
+
+# Mais mensagens não lidas
+GET /api/chats?sort_by=unread&order=desc
+
+# Alfabético A-Z
+GET /api/chats?sort_by=name&order=asc
+```
+
+### **Configuração Auto-Start**
+```bash
+# Variáveis de ambiente
+WAHA_AUTO_START=true                 # Habilita auto-start
+WAHA_AUTO_START_SESSION=default      # Nome da sessão
+```
 
 ## Arquitetura
 
@@ -366,6 +403,43 @@ docker compose up -d
 
 # Executar os testes de integração
 pytest -v -m integration
+```
+
+## 🎯 Guia de Uso Rápido
+
+### **1. Auto-Start (Configuração Única)**
+```bash
+# No docker-compose.yml ou .env
+WAHA_AUTO_START=true
+WAHA_AUTO_START_SESSION=default
+
+# Agora toda vez que reiniciar: docker compose up -d
+# A sessão WAHA inicia automaticamente! 🤖
+```
+
+### **2. Listar Chats Ordenados**
+```bash
+# Mais importantes primeiro (mensagens não lidas + recentes)
+curl "http://localhost:8000/api/chats?sort_by=smart&order=desc"
+
+# Mais recentes primeiro  
+curl "http://localhost:8000/api/default/chats?sort_by=timestamp&order=desc"
+
+# Alfabético A-Z
+curl "http://localhost:8000/api/chats?sort_by=name&order=asc"
+```
+
+### **3. Documentação Interativa**
+- Swagger UI: `http://localhost:8000/docs`
+- ReDoc: `http://localhost:8000/redoc`
+
+### **4. Logs e Monitoramento**
+```bash
+# Ver logs em tempo real
+docker compose logs -f wpp-api
+
+# Status dos containers
+docker compose ps
 ```
 
 ## Estrutura do Projeto
