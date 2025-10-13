@@ -58,7 +58,6 @@ Atualizado em 12/10/2025 com WebSocket e sistema de cache implementados.
     """,
     docs_url="/docs",
     redoc_url="/redoc",
-    version="2.1.0",
     contact={
         "name": "API Support",
         "email": "support@wpp-api.com"

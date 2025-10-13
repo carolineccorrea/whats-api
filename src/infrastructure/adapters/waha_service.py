@@ -43,6 +43,24 @@ class WAHAService(IWhatsAppService):
             # Re-lançar a exceção para ser tratada pelo controlador
             raise
 
+    async def get_messages(self, session: str, chat_id: str, limit: int = 100) -> List[Dict[str, Any]]:
+        try:
+            logger.info(f"Buscando mensagens do chat {chat_id} para sessão {session}")
+            response = await self.client.request("GET", f"/api/{session}/chats/{chat_id}/messages", params={"limit": limit})
+            
+            if not isinstance(response, list):
+                logger.warning(f"Resposta inesperada ao buscar mensagens: {type(response)}")
+                if isinstance(response, dict) and "error" in response:
+                    logger.error(f"Erro da API WAHA: {response['error']}")
+                    raise ValueError(f"API WAHA error: {response['error']}")
+                return []
+            
+            logger.info(f"Encontradas {len(response)} mensagens para o chat {chat_id}")
+            return response
+        except Exception as e:
+            logger.error(f"Erro ao buscar mensagens: {str(e)}")
+            raise
+
     async def get_chat_picture(self, session: str, chat_id: str) -> Dict[str, Any]:
         try:
             logger.info("="*50)

@@ -48,8 +48,26 @@ async def get_session_chats_endpoint(session: str) -> Dict[str, Any]:
             logger.error(f"Error fetching chats: {internal_err}")
             # Retorna uma lista vazia em vez de falhar completamente
             return {"success": True, "chats": [], "warning": "Could not fetch chats, session may be initializing"}
+
     except Exception as e:
         logger.error(f"Error in get_session_chats_endpoint: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/api/{session}/messages/{chat_id}")
+async def get_chat_messages_endpoint(session: str, chat_id: str, limit: int = 100) -> Dict[str, Any]:
+    """
+    Get messages from a specific chat.
+    
+    Parameters:
+    - session: WhatsApp session identifier
+    - chat_id: The chat ID to get messages from
+    - limit: Maximum number of messages to return (default: 100)
+    """
+    try:
+        messages = await whatsapp_service.get_messages(session, chat_id, limit)
+        return {"success": True, "messages": messages}
+    except Exception as e:
+        logger.error(f"Error fetching messages: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/api/{session}/chats/pictures")

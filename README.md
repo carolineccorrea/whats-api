@@ -345,8 +345,14 @@ pytest -v -m integration
 │   └── main.py         # Arquivo principal da API FastAPI
 ├── tests/              # Testes da aplicação
 │   ├── __init__.py
-│   ├── test_endpoints.py # Testes unitários
-│   └── test_integration.py # Testes de integração
+│   ├── run_integration_tests.py  # Script auxiliar para testes
+│   ├── simple_test.py           # Testes simples
+│   ├── test_api.py             # Testes da API
+│   ├── test_cache_api.py       # Testes de cache
+│   ├── test_endpoints.py       # Testes dos endpoints
+│   ├── test_integration.py     # Testes de integração
+│   ├── test_websocket.py      # Testes de WebSocket
+│   └── ... (outros arquivos de teste)
 ├── .gitignore
 ├── docker-compose.yml  # Orquestração dos containers
 ├── Dockerfile          # Definição do container da API
