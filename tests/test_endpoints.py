@@ -406,17 +406,14 @@ class TestErrorHandling:
     @patch("src.infrastructure.adapters.waha_service.WAHAService.get_chats")
     def test_service_error_handling(self, mock_get_chats):
         """Testa tratamento de erros do serviço"""
-        # Simula erro no serviço
         mock_get_chats.side_effect = Exception("Service error")
         
         response = client.get("/api/chats")
         
-        # O endpoint trata o erro e retorna 200 com lista vazia e warning
-        assert response.status_code == 200
+        assert response.status_code == 500
         result = response.json()
-        assert result["success"] is True
-        assert result["chats"] == []
-        assert "warning" in result
+        assert "detail" in result
+        assert result["detail"] == "Service error"
         mock_get_chats.assert_called_once()
 
 
