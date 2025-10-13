@@ -12,7 +12,6 @@ from src.middleware.request_logger import request_logger
 from src.logger import get_logger
 from src.config import settings
 
-# Configure logger
 logger = get_logger(__name__)
 
 app = FastAPI(
@@ -29,10 +28,7 @@ app = FastAPI(
 
 ### Exemplo de Uso:
 ```bash
-# Novo formato (recomendado)
 GET /api/default/messages/5521990760676?limit=50
-
-# Formato antigo (ainda funciona)
 GET /api/default/messages/5521990760676@c.us?limit=50
 ```
 
@@ -95,16 +91,14 @@ ws.onmessage = (event) => {
     }
 )
 
-# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,  # Configured via environment variables
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
-# Add custom middlewares
 @app.middleware("http")
 async def add_error_handler(request: Request, call_next):
     return await error_handler(request, call_next)
@@ -113,7 +107,6 @@ async def add_error_handler(request: Request, call_next):
 async def add_request_logger(request: Request, call_next):
     return await request_logger(request, call_next)
 
-# Include routers
 app.include_router(chat_controller.router)
 app.include_router(message_controller.router)
 app.include_router(session_controller.router)
@@ -128,17 +121,14 @@ async def startup_event():
     
     logger.info("🚀 WPP API iniciando...")
     
-    # Log environment variables
     logger.info("📋 Registrando variáveis de ambiente...")
     for k in sorted(os.environ.keys()):
         v = os.environ.get(k, "")
         logger.info(f"ENV {k}={v}")
     
-    # Auto-start WAHA session
     logger.info("🤖 Iniciando auto-start da sessão WAHA...")
     await start_waha_session_on_startup()
 
 @app.get("/health")
 async def health_check():
-    """Simple health check endpoint"""
     return {"status": "healthy"}

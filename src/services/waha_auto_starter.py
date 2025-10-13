@@ -113,14 +113,10 @@ class WAHASessionAutoStarter:
         """
         logger.info("🤖 Iniciando processo de auto-start da sessão WAHA...")
         
-        # 1. Aguarda WAHA ficar disponível
         if not await self.wait_for_waha_availability():
             return False
         
-        # 2. Verifica status atual da sessão
         session_status = await self.get_session_status()
-        
-        # 3. Decide se precisa iniciar a sessão
         if session_status is None:
             logger.info("🆕 Sessão não existe - criando nova sessão...")
             return await self.start_session()
@@ -151,7 +147,6 @@ async def start_waha_session_on_startup():
             return
             
         logger.info(f"🤖 Auto-start habilitado para sessão '{waha_auto_starter.session_name}'")
-        # Executa em background para não bloquear o startup da API
         asyncio.create_task(waha_auto_starter.auto_start_session())
         logger.info("✅ Auto-start da sessão WAHA iniciado em background")
     except Exception as e:

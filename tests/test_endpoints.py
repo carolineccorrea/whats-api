@@ -9,7 +9,6 @@ from src.main import app
 
 client = TestClient(app)
 
-# Números de telefone para testes
 SENDER_NUMBER = "24998808299"
 RECEIVER_NUMBER = "21990760676"
 TEST_SESSION = "default"
@@ -21,7 +20,6 @@ class TestSendEndpoints:
     @patch("src.infrastructure.adapters.waha_message_service.WAHAMessageService.send_text")
     def test_send_text(self, mock_send_text):
         """Testa o endpoint de envio de mensagem de texto"""
-        # Mock da resposta
         mock_send_text.return_value = {
             "success": True, 
             "id": "message_id_123",
@@ -42,7 +40,6 @@ class TestSendEndpoints:
     @patch("src.infrastructure.adapters.waha_message_service.WAHAMessageService.send_image")
     def test_send_image(self, mock_send_image):
         """Testa o endpoint de envio de imagem"""
-        # Mock da resposta
         mock_send_image.return_value = {
             "success": True,
             "id": "image_message_id_123"

@@ -14,12 +14,6 @@ class CacheFactory:
     
     @classmethod
     def create_cache(cls, cache_type: str = "auto") -> ICacheService:
-        """
-        Cria instância de cache baseada no tipo especificado
-        
-        Args:
-            cache_type: "memory", "redis", "hybrid", "auto"
-        """
         
         if cls._instance is not None:
             return cls._instance
@@ -27,7 +21,6 @@ class CacheFactory:
         redis_url = os.getenv("REDIS_URL", "redis://localhost:6379")
         
         if cache_type == "auto":
-            # Auto-detect best cache type
             cache_type = cls._detect_best_cache_type(redis_url)
         
         logger.info(f"Inicializando cache tipo: {cache_type}")

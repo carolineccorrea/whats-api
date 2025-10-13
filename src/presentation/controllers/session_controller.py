@@ -7,10 +7,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["sessions"])
 
-# Initialize services
 session_service = WAHASessionService()
-
-# Initialize use cases
 session_management = SessionManagementUseCase(session_service)
 
 @router.post("/sessions")

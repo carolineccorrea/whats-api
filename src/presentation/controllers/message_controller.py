@@ -8,10 +8,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["📤 Envio de Mensagens"])
 
-# Initialize services
 message_service = WAHAMessageService()
-
-# Initialize use cases
 send_message = SendMessageUseCase(message_service)
 
 @router.post("/sendText",

@@ -34,7 +34,6 @@ async def error_handler(request: Request, call_next):
         )
     
     except Exception as e:
-        # Log unexpected errors with full traceback
         logger.error(f"Unexpected error: {str(e)}")
         logger.error(f"Traceback: {traceback.format_exc()}")
         

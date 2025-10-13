@@ -14,12 +14,10 @@ class WAHAService(IWhatsAppService):
 
     async def get_chats(self, session: str, sort_by: str = None, order: str = "desc") -> List[Chat]:
         try:
-            # Log para facilitar a depuração
             logger.info(f"Buscando chats para sessão: {session}")
             
             response = await self.client.request("GET", f"/api/{session}/chats")
             
-            # Validar e processar o resultado
             if not isinstance(response, list):
                 logger.warning(f"Resposta inesperada ao buscar chats: {type(response)}")
                 if isinstance(response, dict) and "error" in response:
@@ -27,10 +25,8 @@ class WAHAService(IWhatsAppService):
                     raise ValueError(f"API WAHA error: {response['error']}")
                 return []
             
-            # Log para mostrar quantos chats foram retornados
             logger.info(f"Encontrados {len(response)} chats para sessão {session}")
             
-            # Criar lista de chats com dados completos para ordenação
             chats_data = []
             for chat in response:
                 if isinstance(chat, dict) and "id" in chat:
@@ -43,15 +39,12 @@ class WAHAService(IWhatsAppService):
                         "archived": chat.get("archived", False),
                         "isGroup": chat.get("isGroup", False),
                         "lastMessage": chat.get("lastMessage", {}),
-                        "raw_data": chat  # Manter dados originais para referência
+                        "raw_data": chat
                     }
                     chats_data.append(chat_obj)
             
-            # Aplicar ordenação se especificada
             if sort_by:
                 chats_data = self._sort_chats(chats_data, sort_by, order)
-            
-            # Converter para objetos Chat
             return [
                 Chat(
                     id=chat_data["id"],
@@ -62,7 +55,6 @@ class WAHAService(IWhatsAppService):
             
         except Exception as e:
             logger.error(f"Erro ao buscar chats: {str(e)}")
-            # Re-lançar a exceção para ser tratada pelo controlador
             raise
     
     def _sort_chats(self, chats_data: List[Dict], sort_by: str, order: str) -> List[Dict]:
@@ -80,29 +72,24 @@ class WAHAService(IWhatsAppService):
             reverse = order.lower() == "desc"
             
             if sort_by == "timestamp":
-                # Ordena por timestamp da última mensagem
                 return sorted(chats_data, key=lambda x: x.get("timestamp", 0), reverse=reverse)
                 
             elif sort_by == "unread":
-                # Ordena por quantidade de mensagens não lidas
                 return sorted(chats_data, key=lambda x: x.get("unreadCount", 0), reverse=reverse)
                 
             elif sort_by == "name":
-                # Ordena por nome alfabético
                 return sorted(chats_data, key=lambda x: (x.get("name") or "").lower(), reverse=reverse)
                 
             elif sort_by == "pinned":
-                # Ordena por chats fixados primeiro
                 return sorted(chats_data, key=lambda x: (x.get("pinned", False), x.get("timestamp", 0)), reverse=reverse)
                 
             elif sort_by == "smart":
-                # Ordenação inteligente: fixados primeiro, depois não lidos, depois por timestamp
                 def smart_sort_key(chat):
                     return (
-                        not chat.get("pinned", False),  # Fixados primeiro (False vem antes de True)
-                        not chat.get("archived", False),  # Não arquivados primeiro
-                        -chat.get("unreadCount", 0),  # Mais não lidas primeiro
-                        -chat.get("timestamp", 0)  # Mais recentes primeiro
+                        not chat.get("pinned", False),
+                        not chat.get("archived", False),
+                        -chat.get("unreadCount", 0),
+                        -chat.get("timestamp", 0)
                     )
                 return sorted(chats_data, key=smart_sort_key)
                 
@@ -163,14 +150,12 @@ class WAHAService(IWhatsAppService):
             chats_data = []
             for chat in response:
                 if isinstance(chat, dict) and "id" in chat:
-                    # Extrair ID serializado
                     chat_id = chat.get("id", {})
                     if isinstance(chat_id, dict):
                         serialized_id = chat_id.get("_serialized", str(chat_id))
                     else:
                         serialized_id = str(chat_id)
                     
-                    # Extrair dados da última mensagem
                     last_message = chat.get("lastMessage", {})
                     last_message_timestamp = last_message.get("timestamp", 0) if last_message else 0
                     
@@ -193,7 +178,6 @@ class WAHAService(IWhatsAppService):
                     }
                     chats_data.append(chat_data)
             
-            # Aplicar ordenação se especificada
             if sort_by:
                 chats_data = self._sort_chats_detailed(chats_data, sort_by, order)
                 logger.info(f"Chats ordenados por: {sort_by} ({order})")
