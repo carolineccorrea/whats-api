@@ -6,7 +6,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api", tags=["messages"])
+router = APIRouter(prefix="/api", tags=["📤 Envio de Mensagens"])
 
 # Initialize services
 message_service = WAHAMessageService()
@@ -14,7 +14,36 @@ message_service = WAHAMessageService()
 # Initialize use cases
 send_message = SendMessageUseCase(message_service)
 
-@router.post("/sendText")
+@router.post("/sendText",
+    summary="💬 Enviar Mensagem de Texto",
+    description="""
+    Envia uma mensagem de texto simples para um contato específico.
+    
+    ## 📋 **Payload Exemplo**
+    ```json
+    {
+      "session": "default",
+      "chatId": "5521990760676@c.us", 
+      "text": "Olá! Como posso ajudar você hoje?"
+    }
+    ```
+    
+    ## 📤 **Resposta de Sucesso**
+    ```json
+    {
+      "success": true,
+      "id": "message_id_12345",
+      "timestamp": 1697184000
+    }
+    ```
+    
+    ## ⚠️ **Observações Importantes**
+    - O `chatId` deve incluir `@c.us` para contatos individuais
+    - Para grupos, use o formato: `groupId@g.us`  
+    - Mensagens são enviadas de forma assíncrona
+    - Verifique o status via webhook para confirmação de entrega
+    """,
+    response_description="Confirmação do envio com ID da mensagem")
 async def send_text(request: Request):
     """Send text message"""
     data = await request.json()
@@ -27,7 +56,33 @@ async def send_text(request: Request):
 
     return await send_message.send_text(session, chat_id, text)
 
-@router.post("/sendImage")
+@router.post("/sendImage",
+    summary="🖼️ Enviar Imagem",
+    description="""
+    Envia uma imagem para um contato usando URL pública da imagem.
+    
+    ## 📋 **Payload Exemplo**
+    ```json
+    {
+      "session": "default",
+      "chatId": "5521990760676@c.us",
+      "url": "https://example.com/image.jpg",
+      "caption": "Confira esta imagem!"
+    }
+    ```
+    
+    ## 📸 **Formatos Suportados**
+    - JPEG (.jpg, .jpeg)
+    - PNG (.png) 
+    - GIF (.gif)
+    - WebP (.webp)
+    
+    ## ⚠️ **Requisitos**
+    - URL deve ser publicamente acessível
+    - Tamanho máximo: 16MB (recomendado: <5MB)
+    - Resolução máxima: 4096x4096px
+    """,
+    response_description="Confirmação do envio da imagem")
 async def send_image(request: Request):
     """Send image message"""
     data = await request.json()

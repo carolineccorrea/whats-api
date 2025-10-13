@@ -5,9 +5,27 @@ from src.logger import get_logger
 
 logger = get_logger("cache_controller")
 
-router = APIRouter()
+router = APIRouter(tags=["⚡ Sistema de Cache"])
 
-@router.get("/api/cache/stats")
+@router.get("/api/cache/stats",
+    summary="📊 Estatísticas do Cache",
+    description="""
+    Obtém estatísticas detalhadas de uso e performance do sistema de cache.
+    
+    ## 📈 **Informações Retornadas**
+    - **Hits/Miss**: Taxa de acerto e falhas do cache
+    - **Tamanho**: Número de itens armazenados  
+    - **Memória**: Uso de memória (quando aplicável)
+    - **Tempo de Vida**: TTL médio dos itens
+    - **Performance**: Métricas de velocidade
+    
+    ## 🎯 **Casos de Uso**
+    - Monitoramento de performance
+    - Otimização de recursos
+    - Debugging de problemas de cache
+    - Dashboards de sistema
+    """,
+    response_description="Estatísticas completas do sistema de cache")
 async def get_cache_stats() -> Dict[str, Any]:
     """Get comprehensive cache statistics"""
     try:

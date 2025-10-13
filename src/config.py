@@ -20,6 +20,10 @@ class Settings:
     # Logging settings
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    
+    # WAHA Auto-start settings
+    WAHA_AUTO_START: bool = os.getenv("WAHA_AUTO_START", "true").lower() in ("true", "1", "yes", "on")
+    WAHA_AUTO_START_SESSION: str = os.getenv("WAHA_AUTO_START_SESSION", "default")
 
     def __init__(self):
         # Convert string log level to logging constant
@@ -34,6 +38,8 @@ class Settings:
             "CORS_ORIGINS": self.CORS_ORIGINS,
             "LOG_LEVEL": self.LOG_LEVEL,
             "LOG_FORMAT": self.LOG_FORMAT,
+            "WAHA_AUTO_START": self.WAHA_AUTO_START,
+            "WAHA_AUTO_START_SESSION": self.WAHA_AUTO_START_SESSION,
         }
 
 settings = Settings()

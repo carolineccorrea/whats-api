@@ -119,17 +119,50 @@ Abaixo estão os principais endpoints disponíveis na API. Para uma documentaç�
 
 ### Endpoints HTTP
 
-| Método | Endpoint                 | Descrição                            |
-| :----- | :----------------------- | :----------------------------------- |
-| `POST` | `/api/sendText`          | Envia uma mensagem de texto.         |
-| `POST` | `/api/sendButtons`       | Envia uma mensagem com botões.       |
-| `POST` | `/api/sendImage`         | Envia uma imagem a partir de uma URL.|
-| `POST` | `/api/sendFile`          | Envia um arquivo a partir de uma URL.|
-| `GET`  | `/api/checkNumberStatus` | Verifica se um número tem WhatsApp.  |
-| `GET`  | `/api/status`            | Obtém o status da sessão atual.      |
-| `GET`  | `/api/chats`             | Lista os chats abertos.              |
-| `GET`  | `/api/ping`              | Verifica se a API WAHA está online.  |
-| `POST` | `/webhook`               | **Webhook** para receber eventos da WAHA. |
+| Método | Endpoint                              | Descrição                            |
+| :----- | :------------------------------------ | :----------------------------------- |
+| `POST` | `/api/sendText`                       | Envia uma mensagem de texto.         |
+| `POST` | `/api/sendButtons`                    | Envia uma mensagem com botões.       |
+| `POST` | `/api/sendImage`                      | Envia uma imagem a partir de uma URL.|
+| `POST` | `/api/sendFile`                       | Envia um arquivo a partir de uma URL.|
+| `GET`  | `/api/checkNumberStatus`              | Verifica se um número tem WhatsApp.  |
+| `GET`  | `/api/status`                         | Obtém o status da sessão atual.      |
+| `GET`  | `/api/chats`                          | Lista os chats abertos.              |
+| `GET`  | `/api/{session}/messages/{phone}`     | **NOVO!** Obtém mensagens de um chat específico. |
+| `GET`  | `/api/ping`                           | Verifica se a API WAHA está online.  |
+| `POST` | `/webhook`                            | **Webhook** para receber eventos da WAHA. |
+
+#### 📩 Novo Endpoint de Mensagens - Simplificado!
+
+O endpoint de mensagens foi simplificado para facilitar o uso. Agora você pode usar apenas o número de telefone, sem precisar adicionar `@c.us`:
+
+**Antes (ainda funciona para compatibilidade):**
+```
+GET /api/default/messages/5521990760676@c.us?limit=10
+```
+
+**Agora (formato simplificado):**
+```
+GET /api/default/messages/5521990760676?limit=10
+```
+
+**Exemplo de resposta:**
+```json
+{
+  "success": true,
+  "messages": [
+    {
+      "id": "true_5521990760676@c.us_3EB0B141C239D106CE068B",
+      "timestamp": 1760308109,
+      "from": "5524998808299@c.us",
+      "fromMe": true,
+      "to": "5521990760676@c.us", 
+      "body": "Olá! Como posso ajudar?",
+      "type": "chat"
+    }
+  ]
+}
+```
 
 ### Endpoint WebSocket
 

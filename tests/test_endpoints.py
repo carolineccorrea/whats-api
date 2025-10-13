@@ -180,9 +180,8 @@ class TestChatManagementEndpoints:
         ]
         mock_get_messages.return_value = mock_messages
 
-        # Teste do endpoint
-        chat_id = f"{RECEIVER_NUMBER}@c.us"
-        response = client.get(f"/api/default/messages/{chat_id}?limit=10")
+        # Teste do endpoint - agora usando apenas o número de telefone
+        response = client.get(f"/api/default/messages/{RECEIVER_NUMBER}?limit=10")
         
         assert response.status_code == 200
         result = response.json()
@@ -192,8 +191,27 @@ class TestChatManagementEndpoints:
         assert result["messages"][0]["body"] == "Mensagem de teste"
         assert result["messages"][1]["body"] == "Resposta de teste"
         
-        # Verifica se o método foi chamado com os parâmetros corretos
-        mock_get_messages.assert_called_once_with("default", chat_id, 10)
+        # Verifica se o método foi chamado com os parâmetros corretos (com @c.us adicionado automaticamente)
+        expected_chat_id = f"{RECEIVER_NUMBER}@c.us"
+        mock_get_messages.assert_called_once_with("default", expected_chat_id, 10)
+
+    @patch("src.infrastructure.adapters.waha_service.WAHAService.get_messages")
+    def test_get_chat_messages_backwards_compatibility(self, mock_get_messages):
+        """Testa se o endpoint ainda funciona quando o @c.us é enviado explicitamente (backwards compatibility)"""
+        mock_messages = [{"id": "test", "body": "test message"}]
+        mock_get_messages.return_value = mock_messages
+
+        # Teste com @c.us explícito (deve funcionar)
+        chat_id_with_suffix = f"{RECEIVER_NUMBER}@c.us"
+        response = client.get(f"/api/default/messages/{chat_id_with_suffix}?limit=5")
+        
+        assert response.status_code == 200
+        result = response.json()
+        assert result["success"] is True
+        assert "messages" in result
+        
+        # Verifica se o método foi chamado com o ID original (sem duplicar @c.us)
+        mock_get_messages.assert_called_once_with("default", chat_id_with_suffix, 5)
 
     def test_get_session_chats(self):
         """Testa o endpoint de listagem de chats por sessão"""

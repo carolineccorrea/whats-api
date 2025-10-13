@@ -16,7 +16,23 @@ cache_service = get_cache_service()
 # Initialize use cases
 get_all_chat_pictures = GetAllChatPicturesUseCase(whatsapp_service, cache_service)
 
-@router.get("/api/chats")
+@router.get("/api/chats", 
+    summary="📱 Listar Todos os Chats",
+    description="""
+    Obtém a lista completa de chats abertos na sessão padrão do WhatsApp.
+    
+    **Retorna:**
+    - Lista de todos os chats ativos
+    - Informações básicas de cada chat (ID, nome, tipo)
+    - Status de sucesso da operação
+    
+    **Casos de Uso:**
+    - Dashboard principal com lista de conversas
+    - Sincronização inicial de chats
+    - Monitoramento de atividade geral
+    """,
+    response_description="Lista de chats com informações básicas",
+    tags=["💬 Gestão de Chats"])
 async def get_chats_endpoint(session: str = "default") -> Dict[str, Any]:
     """
     Get all chats for the specified session.
@@ -34,7 +50,26 @@ async def get_chats_endpoint(session: str = "default") -> Dict[str, Any]:
         logger.error(f"Error in get_chats_endpoint: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/api/{session}/chats")
+@router.get("/api/{session}/chats", 
+    summary="📱 Listar Chats por Sessão",
+    description="""
+    Obtém todos os chats ativos de uma sessão específica do WhatsApp.
+    
+    **Parâmetros:**
+    - `session`: Nome da sessão WhatsApp (ex: 'default', 'vendas', 'suporte')
+    
+    **Retorna:**
+    - Lista de chats da sessão especificada
+    - Informações detalhadas de cada conversa
+    - Metadados da sessão
+    
+    **Casos de Uso:**
+    - Múltiplas contas WhatsApp Business  
+    - Separação por departamentos
+    - Isolamento de conversas por contexto
+    """,
+    response_description="Lista de chats da sessão específica",
+    tags=["💬 Gestão de Chats"])
 async def get_session_chats_endpoint(session: str) -> Dict[str, Any]:
     """
     Get all chats for the specified session.
@@ -53,17 +88,70 @@ async def get_session_chats_endpoint(session: str) -> Dict[str, Any]:
         logger.error(f"Error in get_session_chats_endpoint: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/api/{session}/messages/{chat_id}")
-async def get_chat_messages_endpoint(session: str, chat_id: str, limit: int = 100) -> Dict[str, Any]:
+@router.get("/api/{session}/messages/{phone_number}", 
+    summary="💬 Obter Mensagens do Chat - SIMPLIFICADO! 🆕", 
+    description="""
+    **🎉 NOVO ENDPOINT SIMPLIFICADO!** Obtém o histórico de mensagens de um chat específico.
+    
+    ## 📲 **Formato Simplificado (Recomendado)**
+    Agora você pode usar apenas o número de telefone, sem precisar adicionar `@c.us`:
+    ```
+    GET /api/default/messages/5521990760676?limit=50
+    ```
+    
+    ## 🔄 **Compatibilidade com Formato Antigo**  
+    O formato antigo ainda funciona para não quebrar integrações existentes:
+    ```
+    GET /api/default/messages/5521990760676@c.us?limit=50
+    ```
+    
+    ## 📋 **Parâmetros**
+    - `session`: Identificador da sessão WhatsApp (ex: 'default', 'vendas')
+    - `phone_number`: Número do telefone (ex: '5521990760676') - **SEM @c.us**
+    - `limit`: Quantidade máxima de mensagens (padrão: 100, máximo recomendado: 1000)
+    
+    ## 📤 **Resposta**
+    ```json
+    {
+      "success": true, 
+      "messages": [
+        {
+          "id": "messageId123",
+          "timestamp": 1697184000,
+          "from": "5521990760676@c.us",
+          "fromMe": false,
+          "body": "Olá! Como posso ajudar?",
+          "type": "chat"
+        }
+      ]
+    }
+    ```
+    
+    ## 🎯 **Casos de Uso**
+    - Histórico completo de conversas
+    - Backup de mensagens importantes  
+    - Análise de conversas para IA/ML
+    - Integração com sistemas de CRM
+    - Auditoria e compliance
+    """,
+    response_description="Lista de mensagens do chat com metadados completos",
+    tags=["💬 Gestão de Chats", "🆕 Novos Recursos"])
+async def get_chat_messages_endpoint(session: str, phone_number: str, limit: int = 100) -> Dict[str, Any]:
     """
-    Get messages from a specific chat.
+    Get messages from a specific chat with simplified phone number format.
     
     Parameters:
     - session: WhatsApp session identifier
-    - chat_id: The chat ID to get messages from
+    - phone_number: The phone number (e.g., 5521990760676) - @c.us will be added automatically
     - limit: Maximum number of messages to return (default: 100)
     """
     try:
+        # Adiciona automaticamente o @c.us ao número de telefone se não estiver presente
+        if not phone_number.endswith("@c.us"):
+            chat_id = f"{phone_number}@c.us"
+        else:
+            chat_id = phone_number
+            
         messages = await whatsapp_service.get_messages(session, chat_id, limit)
         return {"success": True, "messages": messages}
     except Exception as e:
