@@ -167,7 +167,7 @@ class TestSessionEndpoints:
         """Testa obtenção de status da sessão"""
         mock_status.return_value = {"status": "WORKING"}
         
-        response = client.get("/api/sessions/status")
+        response = client.get("/api/status")
         
         assert response.status_code == 200
         mock_status.assert_called_once()

@@ -8,3 +8,48 @@ format:
 	venv\Scripts\python.exe -m pip install black isort
 	venv\Scripts\python.exe -m black src
 	venv\Scripts\python.exe -m isort src
+
+# Docker commands using organized config files
+docker-up:
+	@if not exist config\.env copy .env config\.env
+	cd config && docker-compose up -d
+
+docker-up-memory:
+	@if not exist config\.env copy .env config\.env
+	cd config && docker-compose -f docker-compose.memory.yml up -d
+
+docker-down:
+	cd config && docker-compose down
+
+docker-build:
+	docker build -f config/Dockerfile -t wpp-api .
+
+# Script commands
+check-waha:
+	venv\Scripts\python.exe scripts/check_waha_status.py
+
+start-waha:
+	venv\Scripts\python.exe scripts/auto_start_waha.py
+
+configure-webhook:
+	venv\Scripts\python.exe scripts/configure_waha_webhook.py
+
+# Development tools
+debug-pictures:
+	venv\Scripts\python.exe tools/debug_waha_picture.py
+
+test-sorting:
+	venv\Scripts\python.exe tools/test_sorting_direct.py
+
+websocket-listener:
+	venv\Scripts\python.exe tools/websocket_listener.py
+
+# Code review and quality analysis
+review-code:
+	venv\Scripts\python.exe tools/code_reviewer.py
+
+analyze-quality:
+	venv\Scripts\python.exe tools/quality_analyzer.py
+
+full-check: review-code analyze-quality test-auth
+	@echo "🎉 Verificação completa finalizada!"

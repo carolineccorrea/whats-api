@@ -15,6 +15,15 @@ class Settings:
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     WAHA_AUTO_START: bool = os.getenv("WAHA_AUTO_START", "true").lower() in ("true", "1", "yes", "on")
     WAHA_AUTO_START_SESSION: str = os.getenv("WAHA_AUTO_START_SESSION", "default")
+    
+    # MongoDB settings
+    MONGODB_URL: str = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
+    MONGODB_DATABASE: str = os.getenv("MONGODB_DATABASE", "wpp_api")
+    
+    # JWT settings
+    JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
+    JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 
     def __init__(self):
         self.LOG_LEVEL = getattr(logging, self.LOG_LEVEL.upper(), logging.INFO)
@@ -30,6 +39,11 @@ class Settings:
             "LOG_FORMAT": self.LOG_FORMAT,
             "WAHA_AUTO_START": self.WAHA_AUTO_START,
             "WAHA_AUTO_START_SESSION": self.WAHA_AUTO_START_SESSION,
+            "MONGODB_URL": self.MONGODB_URL,
+            "MONGODB_DATABASE": self.MONGODB_DATABASE,
+            "JWT_SECRET_KEY": self.JWT_SECRET_KEY,
+            "JWT_ALGORITHM": self.JWT_ALGORITHM,
+            "JWT_ACCESS_TOKEN_EXPIRE_MINUTES": self.JWT_ACCESS_TOKEN_EXPIRE_MINUTES,
         }
 
 settings = Settings()

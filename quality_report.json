@@ -1,0 +1,27 @@
+{
+  "timestamp": "2025-10-14T20:53:26.989406",
+  "metrics": {
+    "total_lines": 4162,
+    "code_lines": 3091,
+    "comment_lines": 351,
+    "blank_lines": 720,
+    "comment_ratio": 11.36,
+    "files_count": 43
+  },
+  "tests": {},
+  "coverage": {
+    "error": "Tests failed: ERROR: usage: __main__.py [options] [file_or_dir] [file_or_dir] [...]\n__main__.py: error: unrecognized arguments: --cov=src --cov-report=json\n  inifile: C:\\Users\\Carol\\Desktop\\Projetos\\backend\\wpp-api\\pytest.ini\n  rootdir: C:\\Users\\Carol\\Desktop\\Projetos\\backend\\wpp-api\n\n"
+  },
+  "performance": {
+    "app_startup_time": 2.305,
+    "startup_success": true
+  },
+  "recommendations": [
+    "Tempo de startup alto - otimize imports"
+  ],
+  "dependencies": {
+    "has_pyproject": true,
+    "estimated_deps": 16,
+    "outdated_packages": 5
+  }
+}

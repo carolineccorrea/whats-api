@@ -5,7 +5,9 @@ from src.presentation.controllers import (
     message_controller,
     session_controller,
     webhook_controller,
-    cache_controller
+    cache_controller,
+    auth_controller,
+    user_controller
 )
 from src.middleware.error_handler import error_handler
 from src.middleware.request_logger import request_logger
@@ -112,22 +114,46 @@ app.include_router(message_controller.router)
 app.include_router(session_controller.router)
 app.include_router(webhook_controller.router)
 app.include_router(cache_controller.router)
+app.include_router(auth_controller.router)
+app.include_router(user_controller.router)
 
 @app.on_event("startup")
 async def startup_event():
-    """Startup event: Log environment variables and auto-start WAHA session."""
+    """Startup event: Initialize database, log environment variables and auto-start WAHA session."""
     import os
     from src.services.waha_auto_starter import start_waha_session_on_startup
+    from src.infrastructure.database.mongodb import init_database
     
     logger.info("🚀 WPP API iniciando...")
     
-    logger.info("📋 Registrando variáveis de ambiente...")
+    # Inicializar conexão com MongoDB
+    try:
+        await init_database()
+        logger.info("� MongoDB conectado com sucesso")
+    except Exception as e:
+        logger.error(f"❌ Erro ao conectar MongoDB: {e}")
+    
+    logger.info("�📋 Registrando variáveis de ambiente...")
     for k in sorted(os.environ.keys()):
         v = os.environ.get(k, "")
         logger.info(f"ENV {k}={v}")
     
     logger.info("🤖 Iniciando auto-start da sessão WAHA...")
     await start_waha_session_on_startup()
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Shutdown event: Close database connections"""
+    from src.infrastructure.database.mongodb import close_database
+    
+    logger.info("🛑 WPP API encerrando...")
+    
+    try:
+        await close_database()
+        logger.info("📦 MongoDB desconectado")
+    except Exception as e:
+        logger.error(f"❌ Erro ao desconectar MongoDB: {e}")
 
 @app.get("/health")
 async def health_check():

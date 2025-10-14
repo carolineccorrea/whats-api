@@ -56,12 +56,12 @@ async def get_chats_endpoint(
     sort_by: Optional[str] = Query(
         None,
         description="Critério de ordenação: 'smart', 'timestamp', 'unread', 'name', 'pinned'",
-        example="smart"
+        examples={"default": {"value": "smart"}}
     ), 
     order: str = Query(
         "desc",
         description="Direção da ordenação: 'asc' ou 'desc'",
-        example="desc"
+        examples={"default": {"value": "desc"}}
     )
 ) -> Dict[str, Any]:
     """
@@ -131,12 +131,12 @@ async def get_session_chats_endpoint(
     sort_by: Optional[str] = Query(
         None,
         description="Critério de ordenação: 'smart', 'timestamp', 'unread', 'name', 'pinned'",
-        example="smart"
+        examples={"default": {"value": "smart"}}
     ), 
     order: str = Query(
         "desc",
         description="Direção da ordenação: 'asc' ou 'desc'",
-        example="desc"
+        examples={"default": {"value": "desc"}}
     )
 ) -> Dict[str, Any]:
     """
