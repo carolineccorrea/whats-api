@@ -20,10 +20,10 @@ class MongoDB:
     async def connect_to_mongo(cls):
         """Conecta ao MongoDB"""
         try:
-            logger.info(f"🔗 Conectando ao MongoDB: {settings.MONGODB_URL}")
+            logger.info(f"🔗 Conectando ao MongoDB: {settings.MONGODB_URI}")
             
             cls.client = AsyncIOMotorClient(
-                settings.MONGODB_URL,
+                settings.MONGODB_URI,
                 server_api=ServerApi('1'),
                 maxPoolSize=10,
                 minPoolSize=1,

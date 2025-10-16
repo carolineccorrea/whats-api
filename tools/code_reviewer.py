@@ -120,7 +120,7 @@ class CodeReviewer:
             self.add_issue('ERROR', '.env.example', 0, 'Missing .env.example file')
         else:
             required_vars = [
-                'WAHA_BASE_URL', 'WAHA_API_KEY', 'MONGODB_URL', 
+                'WAHA_BASE_URL', 'WAHA_API_KEY', 'MONGODB_URI', 
                 'JWT_SECRET_KEY', 'JWT_ALGORITHM'
             ]
             

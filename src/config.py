@@ -17,7 +17,7 @@ class Settings:
     WAHA_AUTO_START_SESSION: str = os.getenv("WAHA_AUTO_START_SESSION", "default")
     
     # MongoDB settings
-    MONGODB_URL: str = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
+    MONGODB_URI: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
     MONGODB_DATABASE: str = os.getenv("MONGODB_DATABASE", "wpp_api")
     
     # JWT settings
@@ -39,7 +39,7 @@ class Settings:
             "LOG_FORMAT": self.LOG_FORMAT,
             "WAHA_AUTO_START": self.WAHA_AUTO_START,
             "WAHA_AUTO_START_SESSION": self.WAHA_AUTO_START_SESSION,
-            "MONGODB_URL": self.MONGODB_URL,
+            "MONGODB_URI": self.MONGODB_URI,
             "MONGODB_DATABASE": self.MONGODB_DATABASE,
             "JWT_SECRET_KEY": self.JWT_SECRET_KEY,
             "JWT_ALGORITHM": self.JWT_ALGORITHM,
