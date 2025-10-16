@@ -68,3 +68,19 @@ quality_report.json
 # Arquivos de debug específicos
 *debug*.py
 *temp*.py
+
+# Node.js (caso seja necessário)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Arquivos de backup
+*.bak
+*.backup
+*~
+
+# Arquivos compilados
+*.pyc
+*.pyo
+*.pyd

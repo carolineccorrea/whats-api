@@ -4,18 +4,20 @@ Testes para o sistema de autenticação e usuários
 import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 from fastapi.testclient import TestClient
-from src.main import app
 from src.domain.entities.user import User, UserCreate, UserLogin
-
-client = TestClient(app)
 
 
 class TestAuthEndpoints:
     """Testes para endpoints de autenticação"""
 
+    @patch("src.middleware.auth_middleware.get_user_repository")
     @patch("src.infrastructure.services.auth_service.AuthService.register_user")
-    def test_register_user_success(self, mock_register):
+    def test_register_user_success(self, mock_register, mock_get_repo, test_client):
         """Testa registro de usuário com sucesso"""
+        # Mock do repositório
+        mock_repo = AsyncMock()
+        mock_get_repo.return_value = mock_repo
+        
         # Mock do usuário criado
         mock_user = User(
             id="507f1f77bcf86cd799439011",
@@ -34,7 +36,7 @@ class TestAuthEndpoints:
             "company_id": "empresa_abc"
         }
         
-        response = client.post("/api/auth/register", json=payload)
+        response = test_client.post("/api/auth/register", json=payload)
         
         assert response.status_code == 201
         result = response.json()
@@ -42,9 +44,14 @@ class TestAuthEndpoints:
         assert result["email"] == "joao@test.com"
         assert "password" not in result  # Senha não deve aparecer na resposta
 
+    @patch("src.middleware.auth_middleware.get_user_repository")
     @patch("src.infrastructure.services.auth_service.AuthService.register_user")
-    def test_register_user_email_exists(self, mock_register):
+    def test_register_user_email_exists(self, mock_register, mock_get_repo, test_client):
         """Testa registro com email já existente"""
+        # Mock do repositório
+        mock_repo = AsyncMock()
+        mock_get_repo.return_value = mock_repo
+        
         mock_register.side_effect = ValueError("Email já está em uso")
         
         payload = {
@@ -53,16 +60,21 @@ class TestAuthEndpoints:
             "password": "senha123"
         }
         
-        response = client.post("/api/auth/register", json=payload)
+        response = test_client.post("/api/auth/register", json=payload)
         
         assert response.status_code == 400
         result = response.json()
         assert "Email já está em uso" in result["detail"]
 
+    @patch("src.middleware.auth_middleware.get_user_repository")
     @patch("src.infrastructure.services.auth_service.AuthService.authenticate_user")
     @patch("src.infrastructure.services.auth_service.AuthService.create_access_token")
-    def test_login_success(self, mock_create_token, mock_authenticate):
+    def test_login_success(self, mock_create_token, mock_authenticate, mock_get_repo, test_client):
         """Testa login com sucesso"""
+        # Mock do repositório
+        mock_repo = AsyncMock()
+        mock_get_repo.return_value = mock_repo
+        
         # Mock do usuário autenticado
         mock_user = User(
             id="507f1f77bcf86cd799439011",
@@ -83,16 +95,21 @@ class TestAuthEndpoints:
             "password": "senha123"
         }
         
-        response = client.post("/api/auth/login", json=payload)
+        response = test_client.post("/api/auth/login", json=payload)
         
         assert response.status_code == 200
         result = response.json()
         assert result["access_token"] == "fake_token"
         assert result["token_type"] == "bearer"
 
+    @patch("src.middleware.auth_middleware.get_user_repository")
     @patch("src.infrastructure.services.auth_service.AuthService.authenticate_user")
-    def test_login_invalid_credentials(self, mock_authenticate):
+    def test_login_invalid_credentials(self, mock_authenticate, mock_get_repo, test_client):
         """Testa login com credenciais inválidas"""
+        # Mock do repositório
+        mock_repo = AsyncMock()
+        mock_get_repo.return_value = mock_repo
+        
         mock_authenticate.return_value = None
         
         payload = {
@@ -100,44 +117,59 @@ class TestAuthEndpoints:
             "password": "senha_errada"
         }
         
-        response = client.post("/api/auth/login", json=payload)
+        response = test_client.post("/api/auth/login", json=payload)
         
         assert response.status_code == 401
         result = response.json()
         assert "Email ou senha incorretos" in result["detail"]
 
-    def test_register_invalid_email(self):
+    @patch("src.middleware.auth_middleware.get_user_repository")
+    def test_register_invalid_email(self, mock_get_repo, test_client):
         """Testa registro com email inválido"""
+        # Mock do repositório
+        mock_repo = AsyncMock()
+        mock_get_repo.return_value = mock_repo
+        
         payload = {
             "name": "João Silva",
             "email": "email_invalido",
             "password": "senha123"
         }
         
-        response = client.post("/api/auth/register", json=payload)
+        response = test_client.post("/api/auth/register", json=payload)
         
         assert response.status_code == 422  # Validation error
 
-    def test_register_weak_password(self):
+    @patch("src.middleware.auth_middleware.get_user_repository")
+    def test_register_weak_password(self, mock_get_repo, test_client):
         """Testa registro com senha fraca"""
+        # Mock do repositório
+        mock_repo = AsyncMock()
+        mock_get_repo.return_value = mock_repo
+        
         payload = {
             "name": "João Silva",
             "email": "joao@test.com",
             "password": "123"  # Muito curta
         }
         
-        response = client.post("/api/auth/register", json=payload)
+        response = test_client.post("/api/auth/register", json=payload)
         
         assert response.status_code == 422  # Validation error
 
-    def test_register_missing_name(self):
+    @patch("src.middleware.auth_middleware.get_user_repository")
+    def test_register_missing_name(self, mock_get_repo, test_client):
         """Testa registro sem nome"""
+        # Mock do repositório
+        mock_repo = AsyncMock()
+        mock_get_repo.return_value = mock_repo
+        
         payload = {
             "email": "joao@test.com",
             "password": "senha123"
         }
         
-        response = client.post("/api/auth/register", json=payload)
+        response = test_client.post("/api/auth/register", json=payload)
         
         assert response.status_code == 422  # Validation error
 

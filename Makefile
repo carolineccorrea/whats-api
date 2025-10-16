@@ -13,9 +13,6 @@ format:
 docker-up:
 	docker compose up -d
 
-docker-up-memory:
-	docker compose -f docker-compose.memory.yml up -d
-
 docker-down:
 	docker compose down
 
@@ -40,22 +37,20 @@ start-waha:
 configure-webhook:
 	venv\Scripts\python.exe scripts/configure_waha_webhook.py
 
-# Development tools
-debug-pictures:
-	venv\Scripts\python.exe tools/debug_waha_picture.py
-
-test-sorting:
-	venv\Scripts\python.exe tools/test_sorting_direct.py
-
-websocket-listener:
-	venv\Scripts\python.exe tools/websocket_listener.py
-
+# Development tools  
 # Code review and quality analysis
 review-code:
 	venv\Scripts\python.exe tools/code_reviewer.py
 
 analyze-quality:
 	venv\Scripts\python.exe tools/quality_analyzer.py
+
+# Test commands
+test-auth:
+	venv\Scripts\python.exe -m pytest tests/test_user_auth_system.py -v
+
+test-all:
+	venv\Scripts\python.exe -m pytest tests/ -v
 
 full-check: review-code analyze-quality test-auth
 	@echo "🎉 Verificação completa finalizada!"
