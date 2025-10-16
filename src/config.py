@@ -18,7 +18,7 @@ class Settings:
     
     # MongoDB settings
     MONGODB_URI: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
-    MONGODB_DATABASE: str = os.getenv("MONGODB_DATABASE", "wpp_api")
+    MONGODB_DATABASE: str = os.getenv("MONGODB_DATABASE", "database_chatbot")
     
     # JWT settings
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")

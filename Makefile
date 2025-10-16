@@ -9,20 +9,26 @@ format:
 	venv\Scripts\python.exe -m black src
 	venv\Scripts\python.exe -m isort src
 
-# Docker commands using organized config files
+# Docker commands
 docker-up:
-	@if not exist config\.env copy .env config\.env
-	cd config && docker-compose up -d
+	docker compose up -d
 
 docker-up-memory:
-	@if not exist config\.env copy .env config\.env
-	cd config && docker-compose -f docker-compose.memory.yml up -d
+	docker compose -f docker-compose.memory.yml up -d
 
 docker-down:
-	cd config && docker-compose down
+	docker compose down
 
 docker-build:
 	docker build -f config/Dockerfile -t wpp-api .
+
+docker-rebuild:
+	docker compose down
+	docker build -f config/Dockerfile -t wpp-api . --no-cache
+	docker compose up -d
+
+docker-logs:
+	docker compose logs wpp-api --tail=50
 
 # Script commands
 check-waha:
