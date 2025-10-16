@@ -1,12 +1,14 @@
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, Request, HTTPException, Depends
 from typing import Dict, Any
 from src.application.use_cases.send_message import SendMessageUseCase
 from src.infrastructure.adapters.waha_message_service import WAHAMessageService
 import logging
+from src.middleware.auth_middleware import get_current_active_user
+from src.domain.entities.user import User
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api", tags=["📤 Envio de Mensagens"])
+router = APIRouter(prefix="/api", tags=["📤 Envio de Mensagens"], dependencies=[Depends(get_current_active_user)])
 
 message_service = WAHAMessageService()
 send_message = SendMessageUseCase(message_service)
@@ -41,7 +43,7 @@ send_message = SendMessageUseCase(message_service)
     - Verifique o status via webhook para confirmação de entrega
     """,
     response_description="Confirmação do envio com ID da mensagem")
-async def send_text(request: Request):
+async def send_text(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send text message"""
     data = await request.json()
     session = data.get("session", "default")
@@ -80,7 +82,7 @@ async def send_text(request: Request):
     - Resolução máxima: 4096x4096px
     """,
     response_description="Confirmação do envio da imagem")
-async def send_image(request: Request):
+async def send_image(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send image message"""
     data = await request.json()
     session = data.get("session", "default")
@@ -92,7 +94,7 @@ async def send_image(request: Request):
     return await send_message.send_image(session, chat_id, data)
 
 @router.post("/sendFile")
-async def send_file(request: Request):
+async def send_file(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send file"""
     data = await request.json()
     session = data.get("session", "default")
@@ -104,7 +106,7 @@ async def send_file(request: Request):
     return await send_message.send_file(session, chat_id, data)
 
 @router.post("/sendVoice")
-async def send_voice(request: Request):
+async def send_voice(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send voice message"""
     data = await request.json()
     session = data.get("session", "default")
@@ -116,7 +118,7 @@ async def send_voice(request: Request):
     return await send_message.send_voice(session, chat_id, data)
 
 @router.post("/sendVideo")
-async def send_video(request: Request):
+async def send_video(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send video"""
     data = await request.json()
     session = data.get("session", "default")
@@ -128,7 +130,7 @@ async def send_video(request: Request):
     return await send_message.send_video(session, chat_id, data)
 
 @router.post("/sendLocation")
-async def send_location(request: Request):
+async def send_location(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send location"""
     data = await request.json()
     session = data.get("session", "default")
@@ -136,7 +138,7 @@ async def send_location(request: Request):
     return await send_message.send_location(session, data)
 
 @router.post("/sendContact")
-async def send_contact(request: Request):
+async def send_contact(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send contact"""
     data = await request.json()
     session = data.get("session", "default")
@@ -144,7 +146,7 @@ async def send_contact(request: Request):
     return await send_message.send_contact(session, data)
 
 @router.post("/sendLink")
-async def send_link(request: Request):
+async def send_link(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send link"""
     data = await request.json()
     session = data.get("session", "default")
@@ -152,7 +154,7 @@ async def send_link(request: Request):
     return await send_message.send_link(session, data)
 
 @router.post("/sendButtons")
-async def send_buttons(request: Request):
+async def send_buttons(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send message with buttons (interactive)"""
     data = await request.json()
     session = data.get("session", "default")
@@ -161,7 +163,7 @@ async def send_buttons(request: Request):
     return await send_message.send_buttons(session, data)
 
 @router.post("/sendList")
-async def send_list(request: Request):
+async def send_list(request: Request, current_user: User = Depends(get_current_active_user)):
     """Send message with list (interactive)"""
     data = await request.json()
     session = data.get("session", "default")

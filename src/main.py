@@ -92,13 +92,7 @@ ws.onmessage = (event) => {
     }
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
-)
+ 
 
 @app.middleware("http")
 async def add_error_handler(request: Request, call_next):
@@ -107,6 +101,22 @@ async def add_error_handler(request: Request, call_next):
 @app.middleware("http")
 async def add_request_logger(request: Request, call_next):
     return await request_logger(request, call_next)
+
+# Configuração dinâmica de CORS
+# - Se CORS_ORIGINS contiver "*", usa wildcard sem credenciais
+# - Caso contrário, usa a lista configurada e permite credentials conforme setting
+_cors_all = (len(settings.CORS_ORIGINS) == 1 and settings.CORS_ORIGINS[0] == "*") or ("*" in settings.CORS_ORIGINS)
+_allow_origins = ["*"] if _cors_all else settings.CORS_ORIGINS
+_allow_credentials = False if _cors_all else settings.CORS_ALLOW_CREDENTIALS
+
+# CORS como middleware mais externo
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allow_origins,
+    allow_credentials=_allow_credentials,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(chat_controller.router)
 app.include_router(message_controller.router)

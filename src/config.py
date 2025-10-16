@@ -11,6 +11,7 @@ class Settings:
     BROKER_PORT: int = int(os.getenv("BROKER_PORT", "8000"))
     BROKER_HOST: str = os.getenv("BROKER_HOST", "0.0.0.0")
     CORS_ORIGINS: list = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+    CORS_ALLOW_CREDENTIALS: bool = os.getenv("CORS_ALLOW_CREDENTIALS", "false").lower() in ("true", "1", "yes", "on")
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     WAHA_AUTO_START: bool = os.getenv("WAHA_AUTO_START", "true").lower() in ("true", "1", "yes", "on")
@@ -35,6 +36,7 @@ class Settings:
             "BROKER_PORT": self.BROKER_PORT,
             "BROKER_HOST": self.BROKER_HOST,
             "CORS_ORIGINS": self.CORS_ORIGINS,
+            "CORS_ALLOW_CREDENTIALS": self.CORS_ALLOW_CREDENTIALS,
             "LOG_LEVEL": self.LOG_LEVEL,
             "LOG_FORMAT": self.LOG_FORMAT,
             "WAHA_AUTO_START": self.WAHA_AUTO_START,

@@ -96,6 +96,12 @@ Antes de começar, certifique-se de que você tem as seguintes ferramentas insta
 
 ### 📝 Variáveis de Ambiente
 
+### CORS
+
+Por padrão, a API está configurada para permitir CORS de qualquer origem (allow_origins=["*"], métodos e cabeçalhos liberados). Isso facilita o consumo a partir de aplicações web hospedadas em domínios diferentes durante o desenvolvimento.
+
+Se desejar restringir em produção, defina a variável `CORS_ORIGINS` com uma lista separada por vírgulas (ex.: `https://minhaapp.com,https://admin.minhaapp.com`) e ajuste o middleware para utilizar `settings.CORS_ORIGINS` e `allow_credentials=True` quando apropriado.
+
 ### 1. Clonar o Repositório
 
 ```bash
