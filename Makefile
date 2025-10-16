@@ -49,8 +49,17 @@ analyze-quality:
 test-auth:
 	venv\Scripts\python.exe -m pytest tests/test_user_auth_system.py -v
 
+test-websocket:
+	venv\Scripts\python.exe -m pytest tests/test_websocket_connection.py -v
+
+test-websocket-realtime:
+	venv\Scripts\python.exe tests/test_websocket_realtime.py
+
+test-webhook-integration:
+	venv\Scripts\python.exe tests/test_webhook_websocket_integration.py
+
 test-all:
 	venv\Scripts\python.exe -m pytest tests/ -v
 
-full-check: review-code analyze-quality test-auth
+full-check: review-code analyze-quality test-auth test-websocket
 	@echo "🎉 Verificação completa finalizada!"
