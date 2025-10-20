@@ -48,20 +48,22 @@ async def test_messages_endpoint_integration():
         else:
             print("⚠️ No messages found in this chat")
 
+@pytest.mark.skip(reason="Teste de integração que requer WAHA e sessão ativa")
 def test_messages_endpoint_error_handling():
     """
     Testa o tratamento de erros do endpoint de mensagens.
     """
-    import requests
+    import httpx
     
     # Testa com chat_id inválido
     invalid_chat_id = "invalid_chat_id"
-    response = requests.get(f"{BASE_URL}/api/default/messages/{invalid_chat_id}")
+    with httpx.Client() as client:
+        response = client.get(f"{BASE_URL}/api/default/messages/{invalid_chat_id}")
     
-    # Pode retornar 200 com mensagens vazias ou erro, dependendo da implementação da WAHA
-    assert response.status_code in [200, 400, 404, 500], f"Unexpected status: {response.status_code}"
+        # Pode retornar 200 com mensagens vazias ou erro, dependendo da implementação da WAHA
+        assert response.status_code in [200, 400, 404, 500], f"Unexpected status: {response.status_code}"
     
-    print(f"✅ Error handling test completed with status: {response.status_code}")
+        print(f"✅ Error handling test completed with status: {response.status_code}")
 
 if __name__ == "__main__":
     print("🚀 Executando teste de integração para endpoint de mensagens...")

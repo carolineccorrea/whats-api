@@ -11,10 +11,20 @@ class Settings:
     BROKER_PORT: int = int(os.getenv("BROKER_PORT", "8000"))
     BROKER_HOST: str = os.getenv("BROKER_HOST", "0.0.0.0")
     CORS_ORIGINS: list = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+    CORS_ALLOW_CREDENTIALS: bool = os.getenv("CORS_ALLOW_CREDENTIALS", "false").lower() in ("true", "1", "yes", "on")
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     WAHA_AUTO_START: bool = os.getenv("WAHA_AUTO_START", "true").lower() in ("true", "1", "yes", "on")
     WAHA_AUTO_START_SESSION: str = os.getenv("WAHA_AUTO_START_SESSION", "default")
+    
+    # MongoDB settings
+    MONGODB_URI: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
+    MONGODB_DATABASE: str = os.getenv("MONGODB_DATABASE", "database_chatbot")
+    
+    # JWT settings
+    JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
+    JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 
     def __init__(self):
         self.LOG_LEVEL = getattr(logging, self.LOG_LEVEL.upper(), logging.INFO)
@@ -26,10 +36,16 @@ class Settings:
             "BROKER_PORT": self.BROKER_PORT,
             "BROKER_HOST": self.BROKER_HOST,
             "CORS_ORIGINS": self.CORS_ORIGINS,
+            "CORS_ALLOW_CREDENTIALS": self.CORS_ALLOW_CREDENTIALS,
             "LOG_LEVEL": self.LOG_LEVEL,
             "LOG_FORMAT": self.LOG_FORMAT,
             "WAHA_AUTO_START": self.WAHA_AUTO_START,
             "WAHA_AUTO_START_SESSION": self.WAHA_AUTO_START_SESSION,
+            "MONGODB_URI": self.MONGODB_URI,
+            "MONGODB_DATABASE": self.MONGODB_DATABASE,
+            "JWT_SECRET_KEY": self.JWT_SECRET_KEY,
+            "JWT_ALGORITHM": self.JWT_ALGORITHM,
+            "JWT_ACCESS_TOKEN_EXPIRE_MINUTES": self.JWT_ACCESS_TOKEN_EXPIRE_MINUTES,
         }
 
 settings = Settings()

@@ -54,3 +54,33 @@ docker-compose*.yml
 
 # Dev Container (geralmente não versionado)
 .devcontainer/.vscode/
+
+# Arquivos temporários e de debug
+*.tmp
+qr.png
+coverage.json
+.coverage
+quality_report.json
+
+# Cache do pytest
+.pytest_cache/
+
+# Arquivos de debug específicos
+*debug*.py
+*temp*.py
+
+# Node.js (caso seja necessário)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Arquivos de backup
+*.bak
+*.backup
+*~
+
+# Arquivos compilados
+*.pyc
+*.pyo
+*.pyd
