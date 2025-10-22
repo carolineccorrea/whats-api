@@ -37,14 +37,25 @@ async def error_handler(request: Request, call_next):
         logger.error(f"Unexpected error: {str(e)}")
         logger.error(f"Traceback: {traceback.format_exc()}")
         
+        # Tenta extrair mensagem amigável de erros aninhados
+        msg = str(e)
+        import re, json
+        if re.match(r"^\d{3}: ", msg):
+            msg = msg[msg.find(": ") + 2:]
+        try:
+            err_obj = json.loads(msg)
+            if isinstance(err_obj, dict):
+                if "exception" in err_obj and "message" in err_obj["exception"]:
+                    msg = err_obj["exception"]["message"]
+                elif "message" in err_obj:
+                    msg = err_obj["message"]
+        except:
+            pass
+            
         return JSONResponse(
             status_code=500,
             content={
-                "error": "Internal Server Error",
-                "message": "An unexpected error occurred",
-                "details": {
-                    "type": e.__class__.__name__,
-                    "message": str(e)
-                }
+                "error": "Erro interno do servidor",
+                "message": "Ocorreu um erro inesperado. Por favor, tente novamente mais tarde."
             }
         )

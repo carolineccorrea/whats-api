@@ -1,11 +1,17 @@
-"""
-Testes unitários corrigidos para a WPP API.
-"""
+
 import pytest
+import contextlib
 from fastapi.testclient import TestClient
 from unittest.mock import patch, MagicMock, AsyncMock
 import json
 from src.main import app
+from src.domain.entities.user import User
+
+# Fixture global para mockar autenticação em todos os testes deste arquivo
+from src.middleware.auth_middleware import get_current_active_user
+def fake_user():
+    return User(name="Test", email="test@example.com", password="123456", is_active=True)
+app.dependency_overrides[get_current_active_user] = fake_user
 
 client = TestClient(app)
 

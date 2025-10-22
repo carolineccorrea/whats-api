@@ -1,3 +1,27 @@
+import sys
+import types
+import pytest
+from src.main import app
+from src.domain.entities.user import User
+
+# Fixture global para sobrescrever autenticação em todos os testes
+@pytest.fixture(autouse=True, scope="function")
+def override_auth_dependency():
+    from bson import ObjectId
+    def always_allow():
+        return User(
+            id=str(ObjectId()),
+            name="Test User",
+            email="test@test.com",
+            password="123456",
+            is_active=True
+        )
+    app.dependency_overrides = {}
+    # Sobrescreve todas as dependências de autenticação
+    from src.middleware import auth_middleware
+    app.dependency_overrides[auth_middleware.get_current_active_user] = always_allow
+    yield
+    app.dependency_overrides = {}
 """
 Configurações e fixtures para testes
 """

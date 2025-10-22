@@ -39,7 +39,10 @@ async def get_cache_stats() -> Dict[str, Any]:
         }
     except Exception as e:
         logger.error(f"Erro ao obter estatísticas do cache: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail={
+            "error": "Erro interno do servidor",
+            "message": "Não foi possível obter as estatísticas do cache."
+        })
 
 @router.post("/api/cache/clear")
 async def clear_cache() -> Dict[str, str]:
@@ -52,7 +55,10 @@ async def clear_cache() -> Dict[str, str]:
         return {"status": "success", "message": "Cache cleared successfully"}
     except Exception as e:
         logger.error(f"Erro ao limpar cache: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail={
+            "error": "Erro interno do servidor",
+            "message": "Não foi possível limpar o cache."
+        })
 
 @router.get("/api/cache/health")
 async def cache_health() -> Dict[str, Any]:
@@ -70,7 +76,7 @@ async def cache_health() -> Dict[str, Any]:
         return health
     except Exception as e:
         logger.error(f"Erro na verificação de saúde do cache: {e}")
-        return {"status": "unhealthy", "error": str(e)}
+        return {"status": "unhealthy", "error": "Não foi possível verificar a saúde do cache."}
 
 @router.post("/api/cache/cleanup")
 async def cleanup_expired_cache() -> Dict[str, Any]:
@@ -87,7 +93,10 @@ async def cleanup_expired_cache() -> Dict[str, Any]:
             
     except Exception as e:
         logger.error(f"Erro na limpeza do cache: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail={
+            "error": "Erro interno do servidor",
+            "message": "Não foi possível limpar as entradas expiradas do cache."
+        })
 
 @router.delete("/api/cache/{key}")
 async def delete_cache_key(key: str) -> Dict[str, str]:
@@ -100,7 +109,10 @@ async def delete_cache_key(key: str) -> Dict[str, str]:
         return {"status": "success", "message": f"Key '{key}' deleted"}
     except Exception as e:
         logger.error(f"Erro ao deletar chave do cache {key}: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail={
+            "error": "Erro interno do servidor",
+            "message": f"Não foi possível deletar a chave '{key}'."
+        })
 
 @router.get("/api/cache/{key}")
 async def get_cache_key(key: str) -> Dict[str, Any]:
@@ -118,4 +130,7 @@ async def get_cache_key(key: str) -> Dict[str, Any]:
             
     except Exception as e:
         logger.error(f"Erro ao buscar chave do cache {key}: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail={
+            "error": "Erro interno do servidor",
+            "message": f"Não foi possível buscar a chave '{key}'."
+        })

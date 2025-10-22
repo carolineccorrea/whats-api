@@ -111,15 +111,21 @@ class WAHAClient:
                     elif method.upper() == "DELETE":
                         response = await client.delete(url, params=params)
                     else:
-                        raise HTTPException(status_code=405, detail=f"Method {method} not supported")
+                        raise HTTPException(status_code=405, detail=f"Método não suportado")
                                 
                 except httpx.RequestError as e:
                     logger.error(f"[WAHA] ❌ Erro na requisição: {str(e)}")
-                    raise HTTPException(status_code=502, detail=f"Erro na requisição: {str(e)}")
+                    raise HTTPException(
+                        status_code=502, 
+                        detail="Erro ao conectar com o serviço WhatsApp. Verifique se o serviço está ativo."
+                    )
                 
                 if response is None:
                     logger.error("[WAHA] ❌ Nenhuma resposta recebida")
-                    raise HTTPException(status_code=502, detail="Nenhuma resposta recebida")
+                    raise HTTPException(
+                        status_code=502, 
+                        detail="Não foi possível obter resposta do serviço WhatsApp."
+                    )
 
                 # Log request info
                 logger.debug(f"Making {method} request to: {url}")
@@ -175,7 +181,15 @@ class WAHAClient:
 
         except httpx.HTTPStatusError as e:
             logger.error(f"HTTP error in proxy {method} {endpoint}: {e.response.status_code} - {e.response.text}")
-            raise HTTPException(status_code=e.response.status_code, detail=e.response.text)
+            # Log completo para debug, mas lança exceção limpa
+            raise HTTPException(
+                status_code=e.response.status_code, 
+                detail="Erro ao comunicar com o serviço WhatsApp. Por favor, tente novamente."
+            )
         except Exception as e:
             logger.error(f"Error in proxy {method} {endpoint}: {e}")
-            raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
+            # Log completo para debug, mas lança exceção limpa
+            raise HTTPException(
+                status_code=500, 
+                detail="Erro interno ao processar a requisição. Por favor, tente novamente."
+            )
