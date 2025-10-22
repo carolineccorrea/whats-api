@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from src.domain.errors import WAHAError, ValidationError
 from src.logger import get_logger
 import traceback
+import json as json_module
 
 logger = get_logger(__name__)
 
@@ -30,6 +31,17 @@ async def error_handler(request: Request, call_next):
                 "error": e.__class__.__name__,
                 "message": e.message,
                 "details": e.details
+            }
+        )
+    
+    except json_module.JSONDecodeError as e:
+        logger.warning(f"JSON decode error no webhook: {str(e)}")
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "JSON Inválido",
+                "message": "O corpo da requisição contém JSON mal formatado",
+                "detail": str(e)
             }
         )
     

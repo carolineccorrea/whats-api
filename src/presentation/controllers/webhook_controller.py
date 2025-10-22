@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect, HTTPException
 from src.application.use_cases.webhook_event_handler import WebhookEventHandler
 from src.infrastructure.adapters.waha_message_service import WAHAMessageService
 from src.infrastructure.websocket.websocket_manager import manager
 import logging
+import json
 
 logger = logging.getLogger(__name__)
 
@@ -48,15 +49,35 @@ async def receive_webhook(request: Request):
     Received events are broadcasted to all connected WebSocket clients.
     """
     try:
+        # Verificar se há conteúdo no body
+        body = await request.body()
+        if not body or body.strip() == b'':
+            logger.warning("Webhook recebido com body vazio")
+            raise HTTPException(
+                status_code=400,
+                detail="O corpo da requisição está vazio"
+            )
+        
+        # Tentar fazer parse do JSON - vai lançar json.JSONDecodeError se inválido
         data = await request.json()
         return await webhook_handler.handle_event(data)
-    except ValueError as e:
-        # JSON inválido - retornar erro amigável
+    
+    except json.JSONDecodeError as e:
+        # JSON inválido - será capturado pelo middleware global
         logger.warning(f"JSON inválido recebido no webhook: {str(e)}")
-        return {"status": "error", "message": "JSON inválido", "detail": str(e)}
+        raise
+    
+    except HTTPException:
+        # Re-raise HTTPException para ser tratada normalmente
+        raise
+    
     except Exception as e:
+        # Erro genérico
         logger.error(f"Erro ao processar webhook: {str(e)}", exc_info=True)
-        return {"status": "error", "message": "Erro ao processar webhook", "detail": str(e)}
+        raise HTTPException(
+            status_code=500,
+            detail="Erro ao processar webhook"
+        )
 
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
