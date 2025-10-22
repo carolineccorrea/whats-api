@@ -237,13 +237,22 @@ async def get_chat_messages_endpoint(session: str, phone_number: str, limit: int
     - limit: Maximum number of messages to return (default: 100)
     """
     # Validação do parâmetro phone_number
-    if "-" in phone_number or not phone_number.isdigit():
+    # Aceita ambos os formatos: apenas números (5511999999999) ou com @c.us (5511999999999@c.us)
+    if "@c.us" in phone_number:
+        # Formato completo já enviado
+        chat_id = phone_number
+        phone_part = phone_number.replace("@c.us", "")
+    else:
+        phone_part = phone_number
+        chat_id = f"{phone_number}@c.us"
+    
+    # Validar que a parte do telefone contém apenas dígitos
+    if "-" in phone_part or not phone_part.isdigit():
         logger.warning(f"Formato de chat_id inválido: {phone_number}")
         raise HTTPException(
             status_code=400,
             detail="O formato do número do chat está inválido. Por favor, envie apenas o número do telefone sem hífen ou caracteres extras. Exemplo: 5511999999999."
         )
-    chat_id = f"{phone_number}@c.us"
 
     try:
         # Flag para ativar/desativar cache (query param)

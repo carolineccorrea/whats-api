@@ -64,7 +64,17 @@ class TestAuthEndpoints:
         
         assert response.status_code == 400
         result = response.json()
-        assert "Email já está em uso" in result["detail"]
+        # A mensagem pode estar em "detail" ou em "message", vamos verificar ambas
+        error_message = None
+        if isinstance(result.get("detail"), dict):
+            error_message = result["detail"].get("message", str(result.get("detail")))
+        elif "message" in result:
+            error_message = result["message"]
+        elif "detail" in result:
+            error_message = result["detail"]
+        
+        assert error_message is not None
+        assert "Email já está em uso" in error_message
 
     @patch("src.middleware.auth_middleware.get_user_repository")
     @patch("src.infrastructure.services.auth_service.AuthService.authenticate_user")

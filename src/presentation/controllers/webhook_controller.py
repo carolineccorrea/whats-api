@@ -47,8 +47,16 @@ async def receive_webhook(request: Request):
     Webhook to receive events from WhatsApp via WAHA (e.g., new messages).
     Received events are broadcasted to all connected WebSocket clients.
     """
-    data = await request.json()
-    return await webhook_handler.handle_event(data)
+    try:
+        data = await request.json()
+        return await webhook_handler.handle_event(data)
+    except ValueError as e:
+        # JSON inválido - retornar erro amigável
+        logger.warning(f"JSON inválido recebido no webhook: {str(e)}")
+        return {"status": "error", "message": "JSON inválido", "detail": str(e)}
+    except Exception as e:
+        logger.error(f"Erro ao processar webhook: {str(e)}", exc_info=True)
+        return {"status": "error", "message": "Erro ao processar webhook", "detail": str(e)}
 
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
