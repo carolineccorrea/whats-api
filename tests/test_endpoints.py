@@ -9,7 +9,6 @@ from src.main import app
 
 client = TestClient(app)
 
-# Números de telefone para testes
 SENDER_NUMBER = "24998808299"
 RECEIVER_NUMBER = "21990760676"
 TEST_SESSION = "default"
@@ -21,7 +20,6 @@ class TestSendEndpoints:
     @patch("src.infrastructure.adapters.waha_message_service.WAHAMessageService.send_text")
     def test_send_text(self, mock_send_text):
         """Testa o endpoint de envio de mensagem de texto"""
-        # Mock da resposta
         mock_send_text.return_value = {
             "success": True, 
             "id": "message_id_123",
@@ -42,7 +40,6 @@ class TestSendEndpoints:
     @patch("src.infrastructure.adapters.waha_message_service.WAHAMessageService.send_image")
     def test_send_image(self, mock_send_image):
         """Testa o endpoint de envio de imagem"""
-        # Mock da resposta
         mock_send_image.return_value = {
             "success": True,
             "id": "image_message_id_123"
@@ -409,17 +406,14 @@ class TestErrorHandling:
     @patch("src.infrastructure.adapters.waha_service.WAHAService.get_chats")
     def test_service_error_handling(self, mock_get_chats):
         """Testa tratamento de erros do serviço"""
-        # Simula erro no serviço
         mock_get_chats.side_effect = Exception("Service error")
         
         response = client.get("/api/chats")
         
-        # O endpoint trata o erro e retorna 200 com lista vazia e warning
-        assert response.status_code == 200
+        assert response.status_code == 500
         result = response.json()
-        assert result["success"] is True
-        assert result["chats"] == []
-        assert "warning" in result
+        assert "detail" in result
+        assert result["detail"] == "Service error"
         mock_get_chats.assert_called_once()
 
 

@@ -8,10 +8,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["🔄 Webhook & WebSocket"])
 
-# Initialize services
 message_service = WAHAMessageService()
-
-# Initialize use cases
 webhook_handler = WebhookEventHandler(message_service, manager)
 
 @router.post("/webhook",
@@ -60,9 +57,7 @@ async def websocket_endpoint(websocket: WebSocket):
         await manager.connect(websocket)
         while True:
             try:
-                # Wait for messages from the client
                 data = await websocket.receive_json()
-                # You can handle client messages here if needed
                 logger.info(f"Received message from client: {data}")
             except WebSocketDisconnect:
                 await manager.disconnect(websocket)

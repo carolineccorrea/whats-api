@@ -2,6 +2,12 @@
 
 import asyncio
 import httpx
+import sys
+import os
+
+# Adiciona o diretório raiz ao path para importações
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from src.config import settings
 
 async def configure_waha_webhook():

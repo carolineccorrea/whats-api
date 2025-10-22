@@ -60,10 +60,8 @@ async def cache_health() -> Dict[str, Any]:
     try:
         cache_service = get_cache_service()
         
-        # Basic health check
         health = {"status": "healthy", "type": cache_service.__class__.__name__}
         
-        # Advanced health check for hybrid cache
         if hasattr(cache_service, 'health_check'):
             detailed_health = await cache_service.health_check()
             health.update(detailed_health)

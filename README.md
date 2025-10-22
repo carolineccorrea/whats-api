@@ -48,6 +48,35 @@ WAHA_AUTO_START=true                 # Habilita auto-start
 WAHA_AUTO_START_SESSION=default      # Nome da sessão
 ```
 
+## 📁 Estrutura do Projeto
+
+```
+wpp-api/
+├── 📂 src/                          # Código fonte principal
+│   ├── 📂 application/              # Casos de uso
+│   ├── 📂 domain/                   # Entidades e interfaces
+│   ├── 📂 infrastructure/           # Adaptadores e implementações
+│   ├── 📂 middleware/               # Middlewares
+│   └── 📂 presentation/             # Controllers e rotas
+├── 📂 tests/                        # Testes automatizados
+├── 📂 scripts/                      # Scripts auxiliares
+│   ├── auto_start_waha.py          # Auto inicialização WAHA
+│   ├── check_waha_status.py        # Verificação de status
+│   ├── configure_waha_webhook.py   # Configuração webhooks
+│   └── start_waha_session.py       # Iniciar sessão específica
+├── 📂 tools/                        # Ferramentas de desenvolvimento
+│   ├── debug_waha_picture.py       # Debug de imagens
+│   ├── test_sorting_*.py           # Testes de ordenação
+│   └── websocket_listener.py       # Listener WebSocket
+├── 📂 examples/                     # Exemplos e demos
+│   └── websocket_demo.html         # Demo WebSocket HTML
+├── 📂 config/                       # Configurações Docker
+│   ├── Dockerfile                  # Build da aplicação
+│   ├── docker-compose.yml          # Orquestração principal
+│   └── docker-compose.memory.yml   # Versão otimizada
+└── 📄 README.md                     # Este arquivo
+```
+
 ## Arquitetura
 
 A solução utiliza dois serviços principais orquestrados com Docker Compose:
@@ -66,6 +95,12 @@ Antes de começar, certifique-se de que você tem as seguintes ferramentas insta
 ## 🔧 Configuração
 
 ### 📝 Variáveis de Ambiente
+
+### CORS
+
+Por padrão, a API está configurada para permitir CORS de qualquer origem (allow_origins=["*"], métodos e cabeçalhos liberados). Isso facilita o consumo a partir de aplicações web hospedadas em domínios diferentes durante o desenvolvimento.
+
+Se desejar restringir em produção, defina a variável `CORS_ORIGINS` com uma lista separada por vírgulas (ex.: `https://minhaapp.com,https://admin.minhaapp.com`) e ajuste o middleware para utilizar `settings.CORS_ORIGINS` e `allow_credentials=True` quando apropriado.
 
 ### 1. Clonar o Repositório
 

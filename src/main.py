@@ -5,14 +5,14 @@ from src.presentation.controllers import (
     message_controller,
     session_controller,
     webhook_controller,
-    cache_controller
+    cache_controller,
+    auth_controller
 )
 from src.middleware.error_handler import error_handler
 from src.middleware.request_logger import request_logger
 from src.logger import get_logger
 from src.config import settings
 
-# Configure logger
 logger = get_logger(__name__)
 
 app = FastAPI(
@@ -29,10 +29,7 @@ app = FastAPI(
 
 ### Exemplo de Uso:
 ```bash
-# Novo formato (recomendado)
 GET /api/default/messages/5521990760676?limit=50
-
-# Formato antigo (ainda funciona)
 GET /api/default/messages/5521990760676@c.us?limit=50
 ```
 
@@ -95,16 +92,8 @@ ws.onmessage = (event) => {
     }
 )
 
-# Add CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,  # Configured via environment variables
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
-)
+ 
 
-# Add custom middlewares
 @app.middleware("http")
 async def add_error_handler(request: Request, call_next):
     return await error_handler(request, call_next)
@@ -113,32 +102,67 @@ async def add_error_handler(request: Request, call_next):
 async def add_request_logger(request: Request, call_next):
     return await request_logger(request, call_next)
 
-# Include routers
+# Configuração dinâmica de CORS
+# - Se CORS_ORIGINS contiver "*", usa wildcard sem credenciais
+# - Caso contrário, usa a lista configurada e permite credentials conforme setting
+_cors_all = (len(settings.CORS_ORIGINS) == 1 and settings.CORS_ORIGINS[0] == "*") or ("*" in settings.CORS_ORIGINS)
+_allow_origins = ["*"] if _cors_all else settings.CORS_ORIGINS
+_allow_credentials = False if _cors_all else settings.CORS_ALLOW_CREDENTIALS
+
+# CORS como middleware mais externo
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allow_origins,
+    allow_credentials=_allow_credentials,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(chat_controller.router)
 app.include_router(message_controller.router)
 app.include_router(session_controller.router)
 app.include_router(webhook_controller.router)
 app.include_router(cache_controller.router)
+app.include_router(auth_controller.router)
 
 @app.on_event("startup")
 async def startup_event():
-    """Startup event: Log environment variables and auto-start WAHA session."""
+    """Startup event: Initialize database, log environment variables and auto-start WAHA session."""
     import os
     from src.services.waha_auto_starter import start_waha_session_on_startup
+    from src.infrastructure.database.mongodb import init_database
     
     logger.info("🚀 WPP API iniciando...")
     
-    # Log environment variables
-    logger.info("📋 Registrando variáveis de ambiente...")
+    # Inicializar conexão com MongoDB
+    try:
+        await init_database()
+        logger.info("� MongoDB conectado com sucesso")
+    except Exception as e:
+        logger.error(f"❌ Erro ao conectar MongoDB: {e}")
+    
+    logger.info("�📋 Registrando variáveis de ambiente...")
     for k in sorted(os.environ.keys()):
         v = os.environ.get(k, "")
         logger.info(f"ENV {k}={v}")
     
-    # Auto-start WAHA session
     logger.info("🤖 Iniciando auto-start da sessão WAHA...")
     await start_waha_session_on_startup()
 
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Shutdown event: Close database connections"""
+    from src.infrastructure.database.mongodb import close_database
+    
+    logger.info("🛑 WPP API encerrando...")
+    
+    try:
+        await close_database()
+        logger.info("📦 MongoDB desconectado")
+    except Exception as e:
+        logger.error(f"❌ Erro ao desconectar MongoDB: {e}")
+
 @app.get("/health")
 async def health_check():
-    """Simple health check endpoint"""
     return {"status": "healthy"}

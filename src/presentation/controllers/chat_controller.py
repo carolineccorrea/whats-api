@@ -1,19 +1,18 @@
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends
 from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
 from src.infrastructure.adapters.waha_service import WAHAService
 from src.infrastructure.cache.cache_factory import get_cache_service
 from src.logger import get_logger
+from src.middleware.auth_middleware import get_current_active_user
+from src.domain.entities.user import User
 
 logger = get_logger("chat_controller")
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_active_user)])
 
-# Initialize services
 whatsapp_service = WAHAService()
 cache_service = get_cache_service()
-
-# Initialize use cases
 get_all_chat_pictures = GetAllChatPicturesUseCase(whatsapp_service, cache_service)
 
 @router.get("/api/chats", 
@@ -40,10 +39,10 @@ get_all_chat_pictures = GetAllChatPicturesUseCase(whatsapp_service, cache_servic
     
     ## 📋 **Exemplos de Uso:**
     ```
-    GET /api/chats?sort_by=smart           # Ordenação inteligente
-    GET /api/chats?sort_by=timestamp       # Mais recentes primeiro  
-    GET /api/chats?sort_by=unread          # Mais não lidas primeiro
-    GET /api/chats?sort_by=name&order=asc  # Alfabético A-Z
+    GET /api/chats?sort_by=smart
+    GET /api/chats?sort_by=timestamp
+    GET /api/chats?sort_by=unread
+    GET /api/chats?sort_by=name&order=asc
     ```
     
     ## 📤 **Resposta Enriquecida:**
@@ -59,19 +58,19 @@ async def get_chats_endpoint(
     sort_by: Optional[str] = Query(
         None,
         description="Critério de ordenação: 'smart', 'timestamp', 'unread', 'name', 'pinned'",
-        example="smart"
+        examples={"default": {"value": "smart"}}
     ), 
     order: str = Query(
         "desc",
         description="Direção da ordenação: 'asc' ou 'desc'",
-        example="desc"
-    )
+        examples={"default": {"value": "desc"}}
+    ),
+    current_user: User = Depends(get_current_active_user)
 ) -> Dict[str, Any]:
     """
     Get all chats for the specified session with sorting options.
     """
     try:
-        # Usar método com ordenação se parâmetros fornecidos  
         if sort_by:
             chats = await whatsapp_service.get_chats_detailed(session, sort_by, order)
             logger.info(f"Retrieved {len(chats)} chats for session {session} sorted by {sort_by} ({order})")
@@ -84,7 +83,6 @@ async def get_chats_endpoint(
                 "order": order
             }
         else:
-            # Usar serviço existente para compatibilidade
             chats = await whatsapp_service.get_chats(session)
             return {
                 "success": True, 
@@ -119,9 +117,9 @@ async def get_chats_endpoint(
     
     ## 📋 **Exemplos:**
     ```
-    GET /api/vendas/chats?sort_by=smart        # Ordenação inteligente
-    GET /api/suporte/chats?sort_by=unread      # Mais não lidas primeiro
-    GET /api/default/chats?sort_by=name&order=asc  # Alfabético A-Z
+    GET /api/vendas/chats?sort_by=smart
+    GET /api/suporte/chats?sort_by=unread
+    GET /api/default/chats?sort_by=name&order=asc
     ```
     
     **Casos de Uso:**
@@ -136,19 +134,19 @@ async def get_session_chats_endpoint(
     sort_by: Optional[str] = Query(
         None,
         description="Critério de ordenação: 'smart', 'timestamp', 'unread', 'name', 'pinned'",
-        example="smart"
+        examples={"default": {"value": "smart"}}
     ), 
     order: str = Query(
         "desc",
         description="Direção da ordenação: 'asc' ou 'desc'",
-        example="desc"
-    )
+        examples={"default": {"value": "desc"}}
+    ),
+    current_user: User = Depends(get_current_active_user)
 ) -> Dict[str, Any]:
     """
     Get all chats for the specified session.
     """
     try:
-        # Usar método com ordenação se parâmetros fornecidos  
         if sort_by:
             chats = await whatsapp_service.get_chats_detailed(session, sort_by, order)
             logger.info(f"Retrieved {len(chats)} chats for session {session} sorted by {sort_by} ({order})")
@@ -162,7 +160,6 @@ async def get_session_chats_endpoint(
                 "order": order
             }
         else:
-            # Usar serviço existente para compatibilidade
             chats = await whatsapp_service.get_chats(session)
             return {
                 "success": True, 
@@ -223,7 +220,7 @@ async def get_session_chats_endpoint(
     """,
     response_description="Lista de mensagens do chat com metadados completos",
     tags=["💬 Gestão de Chats", "🆕 Novos Recursos"])
-async def get_chat_messages_endpoint(session: str, phone_number: str, limit: int = 100) -> Dict[str, Any]:
+async def get_chat_messages_endpoint(session: str, phone_number: str, limit: int = 100, current_user: User = Depends(get_current_active_user)) -> Dict[str, Any]:
     """
     Get messages from a specific chat with simplified phone number format.
     
@@ -233,7 +230,6 @@ async def get_chat_messages_endpoint(session: str, phone_number: str, limit: int
     - limit: Maximum number of messages to return (default: 100)
     """
     try:
-        # Adiciona automaticamente o @c.us ao número de telefone se não estiver presente
         if not phone_number.endswith("@c.us"):
             chat_id = f"{phone_number}@c.us"
         else:
@@ -248,7 +244,8 @@ async def get_chat_messages_endpoint(session: str, phone_number: str, limit: int
 @router.get("/api/{session}/chats/pictures")
 async def get_all_chat_pictures_endpoint(
     session: str = "default",
-    concurrency: int = 5
+    concurrency: int = 5,
+    current_user: User = Depends(get_current_active_user)
 ) -> List[Dict[str, Any]]:
     """
     Get pictures for all chats.
@@ -263,7 +260,8 @@ async def get_all_chat_pictures_endpoint(
 @router.get("/api/{session}/chats/{chat_id}/picture")
 async def get_single_chat_picture_endpoint(
     session: str,
-    chat_id: str
+    chat_id: str,
+    current_user: User = Depends(get_current_active_user)
 ) -> Dict[str, Any]:
     """
     Get picture for a specific chat - for debugging purposes.
