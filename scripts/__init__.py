@@ -1,1 +1,0 @@
-# Scripts auxiliares para WPP API

@@ -1,505 +1,444 @@
-# 🚀 WPP API - WhatsApp HTTP API Proxy
+# 🚀 WPP API - WhatsApp Proxy com Webhook
 
-API proxy para WhatsApp com funcionalidades avançadas: auto-start automático, ordenação de chats, caching e comunicação em tempo real.
+API REST poderosa para WhatsApp com suporte a **webhooks em tempo real**, **caching inteligente** e **múltiplas sessões**.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-![Python](https://img.shields.io/badge/python-v3.11-blue.svg)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.95.0-green.svg)
-![Redis](https://img.shields.io/badge/redis-7.0-red.svg)
+## 📋 Índice
 
-## ✨ Principais Funcionalidades
+- [Início Rápido](#início-rápido)
+- [Configuração](#configuração)
+- [Uso](#uso)
+- [Endpoints](#endpoints)
+- [Webhook](#webhook)
+- [Troubleshooting](#troubleshooting)
 
-### 🤖 **Auto-Start Automático**
-- ✅ Sessão WAHA inicia automaticamente ao reiniciar API/container
-- ✅ Health check inteligente com retry automático
-- ✅ Configurável via variáveis de ambiente
+---
 
-### 🔄 **Sistema de Ordenação de Chats**
-- ✅ **5 critérios de ordenação:** `smart`, `timestamp`, `unread`, `name`, `pinned`
-- ✅ Ordenação inteligente (prioriza não lidas + recentes + fixados)
-- ✅ Endpoints: `/api/chats?sort_by=smart&order=desc`
+## 🚀 Início Rápido
 
-### 🏗️ **Arquitetura Robusta**
-- ✅ Cache em memória/Redis para performance
-- ✅ WebSocket para tempo real
-- ✅ Proxy inteligente para WAHA API
+### 1. Pré-requisitos
 
-## 📡 Principais Endpoints
+- Docker e Docker Compose
+- NGROK (para webhooks externos)
+- Python 3.11+ (opcional, para scripts locais)
 
-### **Chats com Ordenação**
+### 2. Iniciar os Containers
+
 ```bash
-# Ordenação inteligente (recomendado)
-GET /api/chats?sort_by=smart&order=desc
+# Iniciar todos os serviços
+docker-compose up -d
 
-# Mais recentes primeiro
-GET /api/default/chats?sort_by=timestamp&order=desc
-
-# Mais mensagens não lidas
-GET /api/chats?sort_by=unread&order=desc
-
-# Alfabético A-Z
-GET /api/chats?sort_by=name&order=asc
+# Verificar status
+docker ps --format "table {{.Names}}\t{{.Status}}"
 ```
 
-### **Configuração Auto-Start**
+### 3. Acessar o QR Code
+
+```
+http://localhost:3000/api/screenshot
+```
+
+Escaneie com seu WhatsApp mobile para autenticar.
+
+### 4. Testar Webhook
+
 ```bash
-# Variáveis de ambiente
-WAHA_AUTO_START=true                 # Habilita auto-start
-WAHA_AUTO_START_SESSION=default      # Nome da sessão
+# Ver mensagens recebidas
+curl http://localhost:8000/get-messages
+
+# Resposta esperada:
+# {"status":"ok","count":1,"messages":[...],"_debug":{...}}
 ```
 
-## 📁 Estrutura do Projeto
-
-```
-wpp-api/
-├── 📂 src/                          # Código fonte principal
-│   ├── 📂 application/              # Casos de uso
-│   ├── 📂 domain/                   # Entidades e interfaces
-│   ├── 📂 infrastructure/           # Adaptadores e implementações
-│   ├── 📂 middleware/               # Middlewares
-│   └── 📂 presentation/             # Controllers e rotas
-├── 📂 tests/                        # Testes automatizados
-├── 📂 scripts/                      # Scripts auxiliares
-│   ├── auto_start_waha.py          # Auto inicialização WAHA
-│   ├── check_waha_status.py        # Verificação de status
-│   ├── configure_waha_webhook.py   # Configuração webhooks
-│   └── start_waha_session.py       # Iniciar sessão específica
-├── 📂 tools/                        # Ferramentas de desenvolvimento
-│   ├── debug_waha_picture.py       # Debug de imagens
-│   ├── test_sorting_*.py           # Testes de ordenação
-│   └── websocket_listener.py       # Listener WebSocket
-├── 📂 examples/                     # Exemplos e demos
-│   └── websocket_demo.html         # Demo WebSocket HTML
-├── 📂 config/                       # Configurações Docker
-│   ├── Dockerfile                  # Build da aplicação
-│   ├── docker-compose.yml          # Orquestração principal
-│   └── docker-compose.memory.yml   # Versão otimizada
-└── 📄 README.md                     # Este arquivo
-```
-
-## Arquitetura
-
-A solução utiliza dois serviços principais orquestrados com Docker Compose:
-
-1.  **`wpp-api` (Este repositório)**: O serviço FastAPI que atua como um proxy. Ele recebe as requisições, adiciona a chave de API e o nome da sessão (`default`), e as encaminha para a API WAHA.
-2.  **`waha`**: A imagem Docker oficial da [WAHA (WhatsApp HTTP API)](https://github.com/devlikeapro/waha), que gerencia a conexão com o WhatsApp Web.
-
-## Pré-requisitos
-
-Antes de começar, certifique-se de que você tem as seguintes ferramentas instaladas:
-
--   **Python 3.11 ou superior**
--   **Poetry** (para gerenciamento de dependências e ambiente virtual)
--   **Docker e Docker Compose**
+---
 
 ## 🔧 Configuração
 
-### 📝 Variáveis de Ambiente
+### Variáveis de Ambiente (`.env`)
 
-### CORS
+```ini
+# WAHA Configuration
+WAHA_BASE_URL=http://localhost:3000
+WAHA_API_KEY=f1415a892fd9406053d34a62424d0e6da189f3e0aab95a27c28b704fb60e1682d423b93e3cd1e3cf804c732226854069f06e14e774a4bcdbe3dfe93e0c0f0297
 
-Por padrão, a API está configurada para permitir CORS de qualquer origem (allow_origins=["*"], métodos e cabeçalhos liberados). Isso facilita o consumo a partir de aplicações web hospedadas em domínios diferentes durante o desenvolvimento.
+# NGROK Configuration
+NGROK_PUBLIC_URL=https://2ac6c49b24e5.ngrok-free.app
+WEBHOOK_PATH=/webhook
+WEBHOOK_URL=https://2ac6c49b24e5.ngrok-free.app/webhook
 
-Se desejar restringir em produção, defina a variável `CORS_ORIGINS` com uma lista separada por vírgulas (ex.: `https://minhaapp.com,https://admin.minhaapp.com`) e ajuste o middleware para utilizar `settings.CORS_ORIGINS` e `allow_credentials=True` quando apropriado.
+# Broker (FastAPI)
+BROKER_PORT=8000
+BROKER_HOST=0.0.0.0
 
-### 1. Clonar o Repositório
+# Database
+MONGODB_URI=mongodb+srv://...
+MONGODB_DATABASE=database_chatbot
 
-```bash
-git clone https://github.com/seu-usuario/wpp-api.git
-cd wpp-api
+# JWT
+JWT_SECRET_KEY=your-super-secret-jwt-key-change-this-in-production-min-32-chars
+JWT_ALGORITHM=HS256
+JWT_ACCESS_TOKEN_EXPIRE_MINUTES=1440
+
+# Cache
+REDIS_URL=redis://localhost:6379
 ```
 
-### 2. Configurar Variáveis de Ambiente
+### Docker Compose
 
-A API WAHA requer uma chave de API para autenticação. Esta chave deve ser configurada tanto no serviço `wpp-api` quanto no `waha`.
+Principais serviços:
 
-No arquivo `docker-compose.yml`, localize a variável `WAHA_API_KEY` e defina um valor seguro para ela em ambos os serviços.
+- **WAHA** (Port 3000) - WhatsApp HTTP API
+- **FastAPI** (Port 8000) - Broker/Proxy API
+- **Redis** (Port 6379) - Cache
 
 ```yaml
-services:
-  wpp-api:
-    # ...
-    environment:
-      - WAHA_API_KEY=sua-chave-de-api-segura
-
-  waha:
-    # ...
-    environment:
-      - WAHA_API_KEY=sua-chave-de-api-segura
+# docker-compose.yml - Webhooks globais (WAHA)
+environment:
+  - WHATSAPP_HOOK_URL=https://2ac6c49b24e5.ngrok-free.app/webhook
+  - WHATSAPP_HOOK_EVENTS=message,message.any
+  - WHATSAPP_HOOK_RETRIES_POLICY=exponential
+  - WHATSAPP_HOOK_RETRIES_ATTEMPTS=15
+  - WHATSAPP_HOOK_RETRIES_DELAY_SECONDS=2
 ```
 
-### 3. Instalar Dependências
-
-Este projeto utiliza Poetry para gerenciar as dependências. Para instalá-las, execute:
+### NGROK Tunnel
 
 ```bash
-poetry install
+# Iniciar tunnel para port 8000
+ngrok http 8000
+
+# Copiar URL pública (ex: https://2ac6c49b24e5.ngrok-free.app)
+# Atualizar em .env: NGROK_PUBLIC_URL=...
+# Reiniciar containers: docker-compose restart waha
 ```
 
-Isso criará um ambiente virtual e instalará todas as dependências listadas no `pyproject.toml`.
+---
 
-## Como Executar
+## 📱 Uso
 
-Você pode executar a aplicação de duas formas: com Docker (recomendado para produção) ou localmente (para desenvolvimento).
+### Autenticação WhatsApp
 
-### Com Docker (Recomendado)
-
-A forma mais simples de iniciar a aplicação é com Docker Compose.
-
-   ```bash
-docker compose up -d --build
-```
-
--   A API estará disponível em: `http://localhost:8000`
--   A documentação interativa (Swagger UI) estará em: `http://localhost:8000/docs`
-
-### Localmente (Para Desenvolvimento)
-
-Para executar a API localmente, você precisará ter o serviço `waha` rodando via Docker.
-
-1.  **Inicie apenas o serviço WAHA:**
-   ```bash
-    docker compose up -d waha
+1. **Obter QR Code**
+   ```
+   GET http://localhost:3000/api/screenshot
    ```
 
-2.  **Ative o ambiente virtual:**
+2. **Escanear com WhatsApp**
+   - Abrir link acima no navegador
+   - Escanear com câmera do celular
+   - Confirmar autenticação
+
+3. **Verificar Status**
    ```bash
-    poetry shell
+   curl -H "X-API-Key: f1415a..." http://localhost:3000/api/sessions/default
+   # Procurar por: "status":"WORKING", "engine":{"state":"CONNECTED"}
    ```
 
-3.  **Inicie a aplicação FastAPI:**
+### Verificar Sessão
+
+```bash
+# Ver todas as sessões
+curl http://localhost:3000/api/sessions?all=true
+
+# Ver sessão específica
+curl -H "X-API-Key: f1415a..." http://localhost:3000/api/sessions/default | jq '.config.webhooks'
+```
+
+---
+
+## 📡 Endpoints
+
+### Health Check
+
+```bash
+GET /health
+# Resposta: {"status":"healthy"}
+```
+
+### Mensagens
+
+```bash
+# Obter mensagens recebidas via webhook
+GET /get-messages
+# Resposta: {"count": 5, "messages": [...], "_debug": {...}}
+
+# Simular mensagem (teste)
+POST /simulate-message
+# Corpo: {"from":"5521999999999@c.us","body":"Teste"}
+```
+
+### Webhook
+
+```bash
+# Receber eventos do WAHA
+POST /webhook
+# Headers: Content-Type: application/json
+# Corpo: {
+#   "id": "msg_123",
+#   "timestamp": 1729782541,
+#   "event": "message",
+#   "session": "default",
+#   "payload": {
+#     "id": "msg_456",
+#     "from": "5524998808299@c.us",
+#     "to": "5521990760676@c.us",
+#     "body": "Olá!",
+#     "timestamp": 1729782541,
+#     "fromMe": false,
+#     "hasMedia": false
+#   }
+# }
+
+# Ver status do webhook
+GET /webhook-status
+# Resposta: {"webhook_cache_size":5,"test_cache_size":0,"total_available":5}
+```
+
+### Cache
+
+```bash
+# Status do cache
+GET /cache/health
+
+# Estatísticas
+GET /cache/stats
+```
+
+---
+
+## 🔔 Webhook
+
+### Como Funciona
+
+```
+WAHA (WhatsApp)
+    ↓ (detecta mensagem)
+    ↓ POST → NGROK
+    ↓ (tunnel redirecionado)
+    ↓ FastAPI (/webhook)
+    ↓ (processa e armazena)
+    ↓ Cache Redis
+    ✅ GET /get-messages (acesso)
+```
+
+### Configuração Manual
+
+Se os webhooks não forem configurados automaticamente:
+
+```bash
+# 1. Deletar sessão antiga
+curl -X DELETE -H "X-API-Key: f1415a..." http://localhost:3000/api/sessions/default
+
+# 2. Criar nova sessão com webhook
+curl -X PUT -H "X-API-Key: f1415a..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name":"default",
+    "config":{
+      "webhooks":[{
+        "url":"https://2ac6c49b24e5.ngrok-free.app/webhook",
+        "events":["message","message.any"],
+        "retries":{
+          "policy":"exponential",
+          "delaySeconds":2,
+          "attempts":15
+        }
+      }]
+    }
+  }' \
+  http://localhost:3000/api/sessions/default
+```
+
+### Eventos Suportados
+
+- `message` - Mensagens recebidas
+- `message.any` - Qualquer tipo de mensagem
+- `message.ack` - Confirmação de entrega
+- `session.status` - Mudança de status da sessão
+- `group.join` - Ingresso em grupo
+- `group.leave` - Saída de grupo
+
+---
+
+## 🛠️ Administração
+
+### Logs
+
+```bash
+# FastAPI
+docker logs wpp-api-wpp-api-1 -f
+
+# WAHA
+docker logs wpp-api-waha-1 -f
+
+# Redis
+docker logs wpp-api-redis-1 -f
+```
+
+### Reiniciar Serviços
+
+```bash
+# Reiniciar tudo
+docker-compose down
+docker-compose up -d
+
+# Reiniciar específico
+docker-compose restart waha
+docker-compose restart wpp-api
+```
+
+### Limpar Cache
+
+```bash
+# Remover volumes (PERDA DE DADOS!)
+docker-compose down -v
+```
+
+---
+
+## 🐛 Troubleshooting
+
+### Problema: Mensagens não chegam no webhook
+
+**Solução:**
+
+1. **Verificar WAHA autenticado**
    ```bash
-    uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
-    ```
+   docker logs wpp-api-waha-1 --tail 20 | grep "authenticated"
+   ```
 
-## Autenticação com o WhatsApp
+2. **Verificar webhooks configurados**
+   ```bash
+   curl -H "X-API-Key: f1415a..." http://localhost:3000/api/sessions/default | jq '.config.webhooks'
+   ```
 
-Na primeira vez que você iniciar o serviço `waha`, será necessário autenticar sua conta do WhatsApp escaneando um QR code.
+3. **Verificar NGROK ativo**
+   ```bash
+   curl https://2ac6c49b24e5.ngrok-free.app
+   ```
 
-1.  **Acompanhe os logs do container `waha`:**
-```bash
-    docker compose logs -f waha
-    ```
+4. **Testar webhook direto**
+   ```bash
+   curl -X POST http://localhost:8000/webhook \
+     -H "Content-Type: application/json" \
+     -d '{"event":"message","session":"default","payload":{"from":"5521999999@c.us","body":"Teste"}}'
+   ```
 
-2.  **Escaneie o QR Code:** Use o aplicativo do WhatsApp no seu celular para escanear o QR code que aparecerá nos logs.
+### Problema: QR Code retorna 401
 
-3.  **Sessão Ativa:** Após a leitura, a sessão será iniciada e o status mudará para `WORKING`. Agora você pode começar a enviar mensagens.
-
-## Documentação da API
-
-Abaixo estão os principais endpoints disponíveis na API. Para uma documentação completa e interativa, acesse `http://localhost:8000/docs`.
-
-### Endpoints HTTP
-
-| Método | Endpoint                              | Descrição                            |
-| :----- | :------------------------------------ | :----------------------------------- |
-| `POST` | `/api/sendText`                       | Envia uma mensagem de texto.         |
-| `POST` | `/api/sendButtons`                    | Envia uma mensagem com botões.       |
-| `POST` | `/api/sendImage`                      | Envia uma imagem a partir de uma URL.|
-| `POST` | `/api/sendFile`                       | Envia um arquivo a partir de uma URL.|
-| `GET`  | `/api/checkNumberStatus`              | Verifica se um número tem WhatsApp.  |
-| `GET`  | `/api/status`                         | Obtém o status da sessão atual.      |
-| `GET`  | `/api/chats`                          | Lista os chats abertos.              |
-| `GET`  | `/api/{session}/messages/{phone}`     | **NOVO!** Obtém mensagens de um chat específico. |
-| `GET`  | `/api/ping`                           | Verifica se a API WAHA está online.  |
-| `POST` | `/webhook`                            | **Webhook** para receber eventos da WAHA. |
-
-#### 📩 Novo Endpoint de Mensagens - Simplificado!
-
-O endpoint de mensagens foi simplificado para facilitar o uso. Agora você pode usar apenas o número de telefone, sem precisar adicionar `@c.us`:
-
-**Antes (ainda funciona para compatibilidade):**
-```
-GET /api/default/messages/5521990760676@c.us?limit=10
-```
-
-**Agora (formato simplificado):**
-```
-GET /api/default/messages/5521990760676?limit=10
-```
-
-**Exemplo de resposta:**
-```json
-{
-  "success": true,
-  "messages": [
-    {
-      "id": "true_5521990760676@c.us_3EB0B141C239D106CE068B",
-      "timestamp": 1760308109,
-      "from": "5524998808299@c.us",
-      "fromMe": true,
-      "to": "5521990760676@c.us", 
-      "body": "Olá! Como posso ajudar?",
-      "type": "chat"
-    }
-  ]
-}
-```
-
-### Endpoint WebSocket
-
-A API também expõe um endpoint WebSocket para comunicação em tempo real. Serviços como dashboards ou outros bots podem se conectar para receber eventos instantaneamente.
-
-| Protocolo | Endpoint                 | Descrição                               |
-| :-------- | :----------------------- | :-------------------------------------- |
-| `ws`      | `/ws/{client_id}`        | Conecta um cliente para receber eventos. |
-
-**Como funciona:**
-
-1.  Um cliente (ex: seu dashboard) estabelece uma conexão com `ws://localhost:8000/ws/dashboard`.
-2.  Quando a WAHA envia um evento (ex: nova mensagem) para o endpoint `/webhook`, a `wpp-api` o recebe.
-3.  A `wpp-api` imediatamente transmite esse evento em formato JSON para todos os clientes conectados via WebSocket.
-
-**Exemplo de Evento de Mensagem Recebida (transmitido via WebSocket):**
-
-```json
-{
-  "event": "message",
-  "session": "default",
-  "payload": {
-    "id": {
-      "fromMe": false,
-      "remote": "552199076076@c.us",
-      "id": "ABCDEFG12345",
-      "_serialized": "false_552199076076@c.us_ABCDEFG12345"
-    },
-    "body": "Olá, chatbot!",
-    "type": "chat",
-    "from": "552199076076@c.us",
-    "to": "5524998808299@c.us",
-    // ... outros campos
-  }
-}
-```
-
-### Exemplo de Requisição: Enviar Mensagem de Texto
-
-**Request (`POST /api/sendText`):**
-```json
-{
-  "chatId": "552199076076@c.us",
-  "text": "Olá! Esta é uma mensagem de teste."
-}
-```
-
-**Response (Sucesso):**
-```json
-{
-  "id": {
-    "fromMe": true,
-    "remote": "552199076076@c.us",
-    "id": "3EB0D1B01C2B4F6A7E9C",
-    "_serialized": "true_552199076076@c.us_3EB0D1B01C2B4F6A7E9C"
-  },
-  "ack": 0,
-  "body": "Olá! Esta é uma mensagem de teste.",
-  "type": "chat",
-  "timestamp": 1760139084,
-  "from": "5524998808299@c.us",
-  "to": "552199076076@c.us",
-  // ... outros campos
-}
-```
-
-## 📚 Documentação
-
-### 🌐 Swagger / OpenAPI
-Acesse a documentação interativa em [http://localhost:8000/docs](http://localhost:8000/docs)
-
-## ✨ Funcionalidades Principais
-
-### 📡 WebSocket em Tempo Real
-- **Endpoint:** `/ws`
-- **Propósito:** Receber mensagens e eventos automaticamente, sem polling
-- **Eventos suportados:**
-  - `message`: Novas mensagens
-  - `message.status`: Status de entrega/leitura
-  - `session.status`: Status da sessão WhatsApp
-  - `group.join`: Entrada em grupos
-  - `group.leave`: Saída de grupos
-
-```javascript
-// Exemplo de cliente WebSocket
-const ws = new WebSocket('ws://localhost:8000/ws');
-
-ws.onopen = () => {
-    console.log('🔌 Conectado ao WebSocket');
-};
-
-ws.onmessage = (event) => {
-    const data = JSON.parse(event.data);
-    
-    switch(data.event) {
-        case 'message':
-            console.log('💬 Nova mensagem:', data.body);
-            console.log('👤 De:', data.from);
-            console.log('📱 Chat:', data.chatId);
-            break;
-        case 'message.status':
-            console.log('📊 Status:', data.status);
-            break;
-        case 'session.status':
-            console.log('🔄 Sessão:', data.status);
-            break;
-    }
-};
-
-ws.onclose = () => {
-    console.log('❌ Desconectado do WebSocket');
-};
-```
-
-### 🔄 Sistema de Webhook
-- **Endpoint:** `/webhook`
-- **Método:** POST
-- **Fluxo:** WAHA → Webhook → WebSocket → Clientes
-- **Formato:**
-```json
-{
-    "event": "message",
-    "chatId": "5521999999999@c.us",
-    "from": "5521999999999@c.us",
-    "body": "Olá!",
-    "type": "text",
-    "timestamp": 1760308500
-}
-```
-
-### ⚡ Sistema de Cache
-- **Suporte:** In-memory e Redis
-- **Endpoints:**
-  - `/api/cache/health`: Status do cache
-  - `/api/cache/stats`: Estatísticas detalhadas
-- **Métricas:**
-  - Taxa de acertos (hit ratio)
-  - Itens armazenados
-  - Tempo de resposta
-
-### 💬 API de Chat
-- **Endpoints:**
-  - `/api/chats`: Lista todos os chats
-  - `/api/{session}/chats`: Lista por sessão
-  - `/api/{session}/chats/pictures`: Fotos dos chats
-- **Recursos:**
-  - Paginação
-  - Filtros
-  - Cache de imagens
-
-## 🎯 Benefícios
-
-- ✅ **Tempo Real:**
-  - Recebimento instantâneo de mensagens
-  - Sem necessidade de polling
-  - Economia de recursos
-
-- ✅ **Cache Otimizado:**
-  - Menor latência
-  - Redução de chamadas à API WAHA
-  - Suporte a Redis para ambientes distribuídos
-
-- ✅ **Arquitetura Robusta:**
-  - WebSocket para comunicação em tempo real
-  - Webhook para integração com WAHA
-  - Cache distribuído com Redis
-
-## 🛠️ Tecnologias
-
-- **FastAPI:** Framework web assíncrono
-- **Redis:** Cache distribuído
-- **WebSocket:** Comunicação em tempo real
-- **WAHA:** Interface WhatsApp
-
-## Testes
-
-O projeto conta com testes unitários e de integração.
-
-### Testes Unitários
-
-Os testes unitários não fazem requisições reais para a API WAHA. Eles usam mocks para simular as respostas.
+**Solução:**
 
 ```bash
-# Instalar dependências de teste
-poetry install --with test
+# Verificar se sessão existe
+curl -H "X-API-Key: f1415a..." http://localhost:3000/api/sessions/default
 
-# Executar os testes
-pytest
-
-# Executar com cobertura de código
-pytest --cov=src
+# Se não existir, criar:
+curl -X POST -H "X-API-Key: f1415a..." \
+  -H "Content-Type: application/json" \
+  -d '{"name":"default"}' \
+  http://localhost:3000/api/sessions/
 ```
 
-### Testes de Integração
+### Problema: NGROK URL expirada
 
-**Atenção:** Os testes de integração enviam **mensagens reais** para os números configurados nos arquivos de teste. Use com cuidado.
+**Solução:**
+
+1. Reiniciar NGROK
+   ```bash
+   ngrok http 8000
+   ```
+
+2. Copiar nova URL pública
+
+3. Atualizar `.env`
+   ```ini
+   NGROK_PUBLIC_URL=https://[NEW-URL].ngrok-free.app
+   WEBHOOK_URL=https://[NEW-URL].ngrok-free.app/webhook
+   ```
+
+4. Reiniciar WAHA
+   ```bash
+   docker-compose restart waha
+   ```
+
+### Problema: FastAPI retorna 500
+
+**Solução:**
 
 ```bash
-# Certifique-se de que a API esteja em execução
-docker compose up -d
+# Verificar logs
+docker logs wpp-api-wpp-api-1 --tail 50
 
-# Executar os testes de integração
-pytest -v -m integration
+# Reconstruir container
+docker-compose build --no-cache wpp-api
+docker-compose restart wpp-api
 ```
 
-## 🎯 Guia de Uso Rápido
+---
 
-### **1. Auto-Start (Configuração Única)**
+## 📊 Monitoramento
+
+### Verificar Saúde Geral
+
 ```bash
-# No docker-compose.yml ou .env
-WAHA_AUTO_START=true
-WAHA_AUTO_START_SESSION=default
+# FastAPI
+curl http://localhost:8000/health
 
-# Agora toda vez que reiniciar: docker compose up -d
-# A sessão WAHA inicia automaticamente! 🤖
+# WAHA
+curl http://localhost:3000/api/server/status
+
+# Redis
+docker exec wpp-api-redis-1 redis-cli ping
 ```
 
-### **2. Listar Chats Ordenados**
+### Dashboard WAHA
+
+```
+http://localhost:3000/dashboard
+User: admin
+Password: ffd8da2fe9dc4a51b27679495a78055b
+```
+
+---
+
+## 📚 Documentação Adicional
+
+- **WAHA Docs**: https://waha.devlike.pro/docs/
+- **FastAPI Docs**: http://localhost:8000/docs (Swagger)
+- **FastAPI ReDoc**: http://localhost:8000/redoc
+
+---
+
+## 💡 Dicas
+
+### Desenvolvimento Local
+
 ```bash
-# Mais importantes primeiro (mensagens não lidas + recentes)
-curl "http://localhost:8000/api/chats?sort_by=smart&order=desc"
+# Instalar dependências
+pip install -e .
 
-# Mais recentes primeiro  
-curl "http://localhost:8000/api/default/chats?sort_by=timestamp&order=desc"
+# Rodar tests
+pytest -v
 
-# Alfabético A-Z
-curl "http://localhost:8000/api/chats?sort_by=name&order=asc"
+# Formatar código
+black src/
 ```
 
-### **3. Documentação Interativa**
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
+### Produção
 
-### **4. Logs e Monitoramento**
-```bash
-# Ver logs em tempo real
-docker compose logs -f wpp-api
+- Usar variáveis de ambiente seguras
+- Configurar CORS corretamente
+- Usar HTTPS/TLS
+- Implementar autenticação JWT
+- Monitorar métricas de performance
 
-# Status dos containers
-docker compose ps
-```
+---
 
-## Estrutura do Projeto
+## 📄 Licença
 
-```
-.
-├── src/                # Código fonte da aplicação
-│   ├── __init__.py
-│   ├── config.py       # Configuração de variáveis de ambiente
-│   └── main.py         # Arquivo principal da API FastAPI
-├── tests/              # Testes da aplicação
-│   ├── __init__.py
-│   ├── run_integration_tests.py  # Script auxiliar para testes
-│   ├── simple_test.py           # Testes simples
-│   ├── test_api.py             # Testes da API
-│   ├── test_cache_api.py       # Testes de cache
-│   ├── test_endpoints.py       # Testes dos endpoints
-│   ├── test_integration.py     # Testes de integração
-│   ├── test_websocket.py      # Testes de WebSocket
-│   └── ... (outros arquivos de teste)
-├── .gitignore
-├── docker-compose.yml  # Orquestração dos containers
-├── Dockerfile          # Definição do container da API
-├── poetry.lock
-├── pyproject.toml      # Dependências e configuração do projeto
-├── README.md           # Documentação
-└── run_integration_tests.py # Script auxiliar para testes
-```
+MIT
+
+---
+
+**Última atualização**: 24/10/2025
+
+**Status**: ✅ Webhook Funcional | ✅ Autenticação Ativa | ✅ Cache Operacional
