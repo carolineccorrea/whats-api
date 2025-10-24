@@ -30,17 +30,23 @@ class WAHAClient:
             if data is None:
                 data = {}
             
+            # Para endpoints de API (exceto sessions), adicionar session se não estiver presente
             if (endpoint.startswith("/api/") and 
                 not endpoint.startswith("/api/sessions") and 
-                "session" not in data):
+                "session" not in data and
+                "?" not in endpoint):  # Não adicionar se já tem query params na URL
                 data["session"] = "default"
                 logger.info("Added session=default to payload")
             
             if method.upper() == "GET" and params is None:
                 params = {}
             
+            # Para GET requests, adicionar session nos params apenas se necessário
             if method.upper() == "GET" and params is not None and "session" not in params:
-                if not endpoint.startswith("/api/sessions") and not endpoint == "/api/ping":
+                if (not endpoint.startswith("/api/sessions") and 
+                    not endpoint == "/api/ping" and
+                    not endpoint.startswith("/api/messages") and  # NÃO adicionar para /api/messages
+                    "?" not in endpoint):  # Não adicionar se já tem query params na URL
                     params["session"] = "default"
                     logger.info("Added session=default to query params")
             

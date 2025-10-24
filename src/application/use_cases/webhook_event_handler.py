@@ -3,6 +3,8 @@ from src.domain.interfaces.message_service import IMessageService
 from src.domain.interfaces.websocket_manager import IWebSocketManager
 import logging
 from datetime import datetime
+import json
+import sys
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +27,20 @@ class WebhookEventHandler:
     async def handle_event(self, event_data: Dict[str, Any]) -> Dict[str, str]:
         """Processa evento recebido do WAHA"""
         try:
+            sys.stderr.write("\n" + "="*80 + "\n")
+            sys.stderr.write("🔍 WEBHOOK HANDLER CALLED!\n")
+            sys.stderr.write("="*80 + "\n")
+            sys.stderr.flush()
+            
             event_type = event_data.get("event", "unknown")
             session = event_data.get("session", "default")
             
-            logger.info(f"📡 Webhook recebido: evento={event_type}, session={session}")
+            sys.stderr.write(f"📡 Webhook recebido: evento={event_type}, session={session}\n")
+            sys.stderr.write(f"🔍 ESTRUTURA COMPLETA DO EVENT_DATA:\n")
+            sys.stderr.write(f"{json.dumps(event_data, indent=2, default=str)}\n")
+            sys.stderr.write("="*80 + "\n\n")
+            sys.stderr.flush()
+            
             logger.debug(f"   Dados: {event_data}")
             
             # Rotear evento para handler específico
@@ -42,12 +54,9 @@ class WebhookEventHandler:
                 logger.warning(f"⚠️ Evento desconhecido: {event_type}")
             
             # Transmitir evento para todos os clientes WebSocket
-            await self.websocket_manager.broadcast_json({
-                "event": event_type,
-                "session": session,
-                "data": event_data,
-                "timestamp": datetime.now().isoformat()
-            })
+            print(f"DEBUG: Transmitindo para WebSocket: {len(self.websocket_manager.active_connections)} clientes")
+            # Estrutura exata do WAHA com 'payload' contendo os dados específicos do evento
+            await self.websocket_manager.broadcast_json(event_data)
             
             return {"status": "ok", "message": "Evento processado com sucesso"}
 
@@ -69,7 +78,8 @@ class WebhookEventHandler:
             
             # Log da mensagem
             direction = "📤 Saída" if from_me else "📨 Entrada"
-            logger.info(f"{direction}: [{session}] {from_user[:20]}... - {body[:50]}...")
+            from_display = from_user[:20] if from_user else "Unknown"
+            logger.info(f"{direction}: [{session}] {from_display}... - {body[:50]}...")
             
             if not from_me:
                 # Mensagem recebida de um usuário
