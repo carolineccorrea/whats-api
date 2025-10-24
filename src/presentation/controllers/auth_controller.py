@@ -54,13 +54,20 @@ async def register_user(
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
+            detail={
+                "error": "Erro de validação",
+                "message": str(e)
+            }
         )
     except Exception as e:
         logger.error(f"❌ Erro no registro: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro interno do servidor"
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "Erro interno do servidor",
+                "message": "Não foi possível registrar o usuário. Tente novamente mais tarde."
+            }
         )
 
 
@@ -103,9 +110,13 @@ async def login_user(
         raise
     except Exception as e:
         logger.error(f"❌ Erro no login: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro interno do servidor"
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "Erro interno do servidor",
+                "message": "Não foi possível realizar o login. Tente novamente mais tarde."
+            }
         )
 
 
@@ -157,7 +168,11 @@ async def refresh_token(
         
     except Exception as e:
         logger.error(f"❌ Erro ao renovar token: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro interno do servidor"
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "Erro interno do servidor",
+                "message": "Não foi possível renovar o token. Tente novamente mais tarde."
+            }
         )

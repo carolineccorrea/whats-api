@@ -107,6 +107,7 @@ async def test_cache_endpoints():
             stats = response.json()
             print(f"Stats: {json.dumps(stats, indent=2)}")
 
+@pytest.mark.skip(reason="Teste de integração que requer servidor rodando em localhost:8000")
 async def test_individual_cache_operations():
     """Test individual cache key operations"""
     print("\n" + "="*60)

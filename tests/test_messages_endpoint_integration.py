@@ -9,6 +9,7 @@ BASE_URL = "http://localhost:8000"
 CHAT_ID = "5521990760676@c.us"
 LIMIT = 5
 
+@pytest.mark.skip(reason="Teste de integração que requer servidor rodando em localhost:8000")
 async def test_messages_endpoint_integration():
     """
     Teste de integração para o novo endpoint GET /api/{session}/messages/{chat_id}
