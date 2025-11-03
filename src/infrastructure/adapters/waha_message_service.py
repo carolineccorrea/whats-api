@@ -81,3 +81,26 @@ class WAHAMessageService(IMessageService):
     async def send_list(self, session: str, list_data: Dict[str, Any]) -> Dict[str, Any]:
         list_data["session"] = session
         return await self.client.request("POST", "/api/sendList", list_data)
+
+    async def get_recent_messages(self, chat_id: str = None, limit: int = 10) -> list:
+        try:
+            params = {"chatId": chat_id or "5521990760676@c.us", "limit": limit}
+            response = await self.client.request("GET", "/api/messages", params=params)
+            
+            if not isinstance(response, list):
+                return []
+            
+            received = []
+            for msg in response:
+                if msg.get("fromMe", False):
+                    continue
+                if msg.get("type") in ["e2e_notification", "notification"]:
+                    continue
+                if msg.get("body", "").strip() or msg.get("hasMedia"):
+                    received.append(msg)
+            
+            logger.info(f"[WAHA] Got {len(received)} received messages")
+            return received[:limit]
+        except Exception as e:
+            logger.error(f"[WAHA] Error: {e}")
+            return []

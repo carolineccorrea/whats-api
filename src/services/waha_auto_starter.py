@@ -66,17 +66,32 @@ class WAHASessionAutoStarter:
             return None
     
     async def start_session(self) -> bool:
-        """Inicia a sessão WAHA"""
+        """Inicia a sessão WAHA com webhook configurado"""
         try:
+            # Configurar webhook na sessão
+            webhook_config = {
+                "name": self.session_name,
+                "webhook": {
+                    "url": "http://wpp-api:8000/webhook",
+                    "events": [
+                        "message",
+                        "message.status",
+                        "session.status"
+                    ]
+                }
+            }
+            
+            logger.info(f"🔗 Configurando webhook: http://wpp-api:8000/webhook")
+            
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.post(
                     f"{self.base_url}/api/sessions/start",
-                    json={"name": self.session_name},
+                    json=webhook_config,
                     headers=self._get_headers()
                 )
                 
                 if response.status_code in [200, 201]:
-                    logger.info(f"🚀 Sessão '{self.session_name}' iniciada com sucesso!")
+                    logger.info(f"🚀 Sessão '{self.session_name}' iniciada com webhook configurado!")
                     return True
                 else:
                     logger.warning(f"⚠️ Falha ao iniciar sessão: {response.status_code} - {response.text}")
@@ -109,7 +124,7 @@ class WAHASessionAutoStarter:
         Processo completo de auto-start da sessão:
         1. Aguarda WAHA ficar disponível
         2. Verifica status da sessão
-        3. Inicia sessão se necessário
+        3. Inicia sessão se necessário (sempre com webhook configurado)
         """
         logger.info("🤖 Iniciando processo de auto-start da sessão WAHA...")
         
@@ -118,19 +133,40 @@ class WAHASessionAutoStarter:
         
         session_status = await self.get_session_status()
         if session_status is None:
-            logger.info("🆕 Sessão não existe - criando nova sessão...")
+            logger.info("🆕 Sessão não existe - criando nova sessão com webhook...")
             return await self.start_session()
             
         elif session_status in ['STOPPED', 'FAILED']:
-            logger.info(f"🔄 Sessão está {session_status} - reiniciando...")
+            logger.info(f"🔄 Sessão está {session_status} - reiniciando com webhook...")
+            # Parar a sessão antes de reiniciar
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    await client.post(
+                        f"{self.base_url}/api/sessions/{self.session_name}/stop",
+                        headers=self._get_headers()
+                    )
+                    await asyncio.sleep(2)  # Aguardar sessão parar
+            except:
+                pass
             return await self.start_session()
             
         elif session_status in ['STARTING', 'SCAN_QR_CODE', 'WORKING']:
-            logger.info(f"✅ Sessão já está ativa ({session_status}) - nenhuma ação necessária")
-            return True
+            logger.info(f"✅ Sessão já está ativa ({session_status})")
+            logger.warning("⚠️ Webhook pode não estar configurado - reiniciando sessão para garantir...")
+            # Reiniciar para garantir webhook
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    await client.post(
+                        f"{self.base_url}/api/sessions/{self.session_name}/stop",
+                        headers=self._get_headers()
+                    )
+                    await asyncio.sleep(3)  # Aguardar sessão parar completamente
+            except:
+                pass
+            return await self.start_session()
             
         else:
-            logger.info(f"❓ Status desconhecido ({session_status}) - tentando iniciar mesmo assim...")
+            logger.info(f"❓ Status desconhecido ({session_status}) - iniciando com webhook...")
             return await self.start_session()
 
 # Instância global para uso na aplicação

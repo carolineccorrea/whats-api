@@ -137,14 +137,20 @@ async def startup_event():
     # Inicializar conexão com MongoDB
     try:
         await init_database()
-        logger.info("� MongoDB conectado com sucesso")
+        logger.info("✅ MongoDB conectado com sucesso")
     except Exception as e:
         logger.error(f"❌ Erro ao conectar MongoDB: {e}")
     
-    logger.info("�📋 Registrando variáveis de ambiente...")
+    logger.info("📋 Registrando variáveis de ambiente...")
     for k in sorted(os.environ.keys()):
         v = os.environ.get(k, "")
         logger.info(f"ENV {k}={v}")
+    
+    # Log específico para NGROK/Webhook
+    ngrok_url = os.getenv("NGROK_PUBLIC_URL", "N/A")
+    webhook_url = os.getenv("WEBHOOK_URL", "N/A")
+    logger.info(f"🌐 NGROK_PUBLIC_URL={ngrok_url}")
+    logger.info(f"🔗 WEBHOOK_URL={webhook_url}")
     
     logger.info("🤖 Iniciando auto-start da sessão WAHA...")
     await start_waha_session_on_startup()

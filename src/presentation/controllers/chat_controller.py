@@ -92,7 +92,14 @@ async def get_chats_endpoint(
             }
     except Exception as e:
         logger.error(f"Error in get_chats_endpoint: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "Erro interno do servidor",
+                "message": "Não foi possível recuperar a lista de chats. Tente novamente mais tarde."
+            }
+        )
 
 @router.get("/api/{session}/chats", 
     summary="📱 Listar Chats por Sessão com Ordenação",
@@ -229,33 +236,91 @@ async def get_chat_messages_endpoint(session: str, phone_number: str, limit: int
     - phone_number: The phone number (e.g., 5521990760676) - @c.us will be added automatically
     - limit: Maximum number of messages to return (default: 100)
     """
+    # Validação do parâmetro phone_number
+    # Aceita ambos os formatos: apenas números (5511999999999) ou com @c.us (5511999999999@c.us)
+    if "@c.us" in phone_number:
+        # Formato completo já enviado
+        chat_id = phone_number
+        phone_part = phone_number.replace("@c.us", "")
+    else:
+        phone_part = phone_number
+        chat_id = f"{phone_number}@c.us"
+    
+    # Validar que a parte do telefone contém apenas dígitos
+    if "-" in phone_part or not phone_part.isdigit():
+        logger.warning(f"Formato de chat_id inválido: {phone_number}")
+        raise HTTPException(
+            status_code=400,
+            detail="O formato do número do chat está inválido. Por favor, envie apenas o número do telefone sem hífen ou caracteres extras. Exemplo: 5511999999999."
+        )
+
     try:
-        if not phone_number.endswith("@c.us"):
-            chat_id = f"{phone_number}@c.us"
-        else:
-            chat_id = phone_number
-            
+        # Flag para ativar/desativar cache (query param)
+        from fastapi import Request
+        import inspect
+        request = None
+        for frame in inspect.stack():
+            if "request" in frame.frame.f_locals:
+                request = frame.frame.f_locals["request"]
+                break
+        cache_enabled = True
+        if request:
+            cache_enabled = request.query_params.get("cache_enabled", "true").lower() == "true"
+
+        cache_key = f"messages:{session}:{chat_id}:{limit}"
+        cache_service = get_cache_service()
+        messages = None
+        if cache_enabled:
+            messages = await cache_service.get(cache_key)
+            if messages:
+                logger.info(f"✅ Cache HIT para histórico de mensagens: {cache_key}")
+                return {"success": True, "messages": messages}
+            else:
+                logger.info(f"❌ Cache MISS para histórico de mensagens: {cache_key}")
+
+        # Busca da fonte (WAHA)
         messages = await whatsapp_service.get_messages(session, chat_id, limit)
+        if cache_enabled and messages:
+            await cache_service.set(cache_key, messages, 300)  # TTL 5 minutos
+            logger.info(f"✅ Histórico de mensagens cacheado: {cache_key}")
         return {"success": True, "messages": messages}
     except Exception as e:
         logger.error(f"Error fetching messages: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # Log completo do erro para debug (sem expor ao cliente)
+        logger.debug(f"Stack trace completo: {e}", exc_info=True)
+        
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=500,
+            content={
+                "success": False,
+                "error": "Não foi possível buscar as mensagens do chat",
+                "message": "Ocorreu um erro ao tentar recuperar as mensagens. Por favor, verifique se o chat existe e tente novamente."
+            }
+        )
 
 @router.get("/api/{session}/chats/pictures")
 async def get_all_chat_pictures_endpoint(
-    session: str = "default",
-    concurrency: int = 5,
+    session: str,
+    concurrency: int = Query(10, description="Número de requisições paralelas"),
     current_user: User = Depends(get_current_active_user)
-) -> List[Dict[str, Any]]:
+) -> Dict[str, Any]:
     """
-    Get pictures for all chats.
-    WARNING: This can generate many requests to WAHA - concurrency controls parallel requests.
+    Get pictures for all chats in the session.
     """
     try:
         return await get_all_chat_pictures.execute(session, concurrency)
     except Exception as e:
         logger.error(f"Error in get_all_chat_pictures_endpoint: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=500,
+            content={
+                "success": False,
+                "error": "Não foi possível buscar as fotos dos chats",
+                "message": "Ocorreu um erro ao tentar recuperar as fotos. Por favor, tente novamente."
+            }
+        )
 
 @router.get("/api/{session}/chats/{chat_id}/picture")
 async def get_single_chat_picture_endpoint(
@@ -271,4 +336,12 @@ async def get_single_chat_picture_endpoint(
         return result
     except Exception as e:
         logger.error(f"Error in get_single_chat_picture_endpoint: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=500,
+            content={
+                "success": False,
+                "error": "Não foi possível buscar a foto do chat",
+                "message": "Ocorreu um erro ao tentar recuperar a foto. Por favor, tente novamente."
+            }
+        )

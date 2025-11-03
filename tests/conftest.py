@@ -1,63 +1,52 @@
-"""
-Configurações e fixtures para testes
-"""
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
 from fastapi.testclient import TestClient
-from motor.motor_asyncio import AsyncIOMotorDatabase
+from src.main import app
 
 
-@pytest.fixture(scope="function")
-def mock_database():
-    """Mock do banco de dados MongoDB"""
-    mock_db = MagicMock(spec=AsyncIOMotorDatabase)
-    return mock_db
+@pytest.fixture
+def client():
+    """Fixture para cliente de teste"""
+    return TestClient(app)
 
 
-@pytest.fixture(scope="function")
-def mock_mongodb_connection():
-    """Mock da conexão MongoDB para testes de endpoints"""
-    with patch("src.infrastructure.database.mongodb.MongoDB") as mock_mongodb:
-        # Mock da instância do MongoDB
-        mock_instance = MagicMock()
-        mock_instance.is_connected = True
-        mock_instance.database = MagicMock(spec=AsyncIOMotorDatabase)
-        
-        # Mock do método get_database para retornar um database mockado
-        mock_instance.get_database.return_value = mock_instance.database
-        
-        # Fazer o MongoDB.get_instance() retornar nossa instância mockada
-        mock_mongodb.return_value = mock_instance
-        mock_mongodb.get_instance = MagicMock(return_value=mock_instance)
-        
-        yield mock_instance
+@pytest.fixture
+def test_message():
+    """Fixture para mensagem de teste"""
+    return {
+        "id": "test_123",
+        "timestamp": 1234567890,
+        "from": "5521999999999@c.us",
+        "fromMe": False,
+        "to": "5521990760676@c.us",
+        "body": "Mensagem de teste",
+        "hasMedia": False,
+        "ack": 1,
+        "type": "chat"
+    }
 
 
-@pytest.fixture(scope="function")
-def test_client(mock_mongodb_connection):
-    """Cliente de teste com banco de dados mockado"""
-    # Patch da função get_database para não tentar conectar ao MongoDB real
-    with patch("src.infrastructure.database.mongodb.get_database") as mock_get_db:
-        mock_get_db.return_value = mock_mongodb_connection.database
-        
-        from src.main import app
-        with TestClient(app) as client:
-            yield client
-
-
-@pytest.fixture(scope="function")
-def mock_user_repository():
-    """Mock do repositório de usuários"""
-    with patch("src.infrastructure.repositories.user_repository.UserRepository") as mock_repo:
-        mock_instance = AsyncMock()
-        mock_repo.return_value = mock_instance
-        yield mock_instance
-
-
-@pytest.fixture(scope="function")
-def mock_auth_service():
-    """Mock do serviço de autenticação"""
-    with patch("src.infrastructure.services.auth_service.AuthService") as mock_service:
-        mock_instance = AsyncMock()
-        mock_service.return_value = mock_instance
-        yield mock_instance
+@pytest.fixture
+def webhook_event():
+    """Fixture para evento webhook"""
+    return {
+        "id": "evt_123",
+        "timestamp": 1234567890000,
+        "event": "message",
+        "session": "default",
+        "me": {
+            "id": "5521990760676@c.us",
+            "pushName": "Carol"
+        },
+        "payload": {
+            "id": "msg_123",
+            "timestamp": 1234567890,
+            "from": "5521999999999@c.us",
+            "fromMe": False,
+            "to": "5521990760676@c.us",
+            "body": "Teste webhook",
+            "hasMedia": False,
+            "type": "chat"
+        },
+        "environment": {"tier": "CORE", "version": "2025.10.4"},
+        "engine": "WEBJS"
+    }
