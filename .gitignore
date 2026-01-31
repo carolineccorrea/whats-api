@@ -47,10 +47,6 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Docker
-Dockerfile*
-docker-compose*.yml
-.dockerignore
 
 # Dev Container (geralmente não versionado)
 .devcontainer/.vscode/

@@ -1,0 +1,108 @@
+services:
+  # WAHA - WhatsApp HTTP API
+  waha:
+    image: devlikeapro/waha:latest
+    platform: linux/amd64
+    container_name: wpp-api-waha
+    ports:
+      - "3000:3000"
+    environment:
+      - WHATSAPP_SWAGGER_CONFIG_BEARER_TOKEN=${WHATSAPP_SWAGGER_PASSWORD:-ffd8da2fe9dc4a51b27679495a78055b}
+      - WHATSAPP_API_ENABLE_SWAGGER=true
+      - WHATSAPP_API_WORKERS=1
+      - WHATSAPP_PORTS=3000
+      - WHATSAPP_HOOK_URL=${WEBHOOK_URL:-http://wpp-api:8000/webhook}
+      - WHATSAPP_HOOK_EVENTS=message,message.any
+      - WHATSAPP_HOOK_RETRIES_POLICY=exponential
+      - WHATSAPP_HOOK_RETRIES_ATTEMPTS=15
+      - WHATSAPP_HOOK_RETRIES_DELAY_SECONDS=2
+    volumes:
+      - waha_sessions:/root/.waha
+    networks:
+      - wpp-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/server/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Redis - Cache
+  redis:
+    image: redis:7-alpine
+    container_name: wpp-api-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - wpp-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # FastAPI - Broker/Proxy
+  wpp-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wpp-api-app
+    ports:
+      - "8000:8000"
+    environment:
+      - WAHA_BASE_URL=http://waha:3000
+      - WAHA_API_KEY=${WAHA_API_KEY:-f1415a892fd9406053d34a62424d0e6da189f3e0aab95a27c28b704fb60e1682d423b93e3cd1e3cf804c732226854069f06e14e774a4bcdbe3dfe93e0c0f0297}
+      - REDIS_URL=redis://redis:6379
+      - MONGODB_URI=${MONGODB_URI:-mongodb://localhost:27017}
+      - MONGODB_DATABASE=wpp_database
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-your-super-secret-jwt-key-change-this-in-production-min-32-chars}
+      - JWT_ALGORITHM=HS256
+      - JWT_ACCESS_TOKEN_EXPIRE_MINUTES=1440
+      - BROKER_HOST=0.0.0.0
+      - BROKER_PORT=8000
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:8000/webhook}
+    depends_on:
+      redis:
+        condition: service_healthy
+      waha:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+    networks:
+      - wpp-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # MongoDB (Opcional - comentado por padrão)
+  # mongodb:
+  #   image: mongo:7
+  #   container_name: wpp-api-mongodb
+  #   ports:
+  #     - "27017:27017"
+  #   environment:
+  #     - MONGO_INITDB_ROOT_USERNAME=admin
+  #     - MONGO_INITDB_ROOT_PASSWORD=password
+  #   volumes:
+  #     - mongodb_data:/data/db
+  #   networks:
+  #     - wpp-network
+  #   restart: unless-stopped
+
+volumes:
+  waha_sessions:
+  redis_data:
+  # mongodb_data:
+
+networks:
+  wpp-network:
+    driver: bridge

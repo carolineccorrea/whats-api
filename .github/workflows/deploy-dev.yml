@@ -1,0 +1,70 @@
+name: Deploy to Cloud Run (DEV)
+
+on:
+  push:
+    branches:
+      - dev
+      - develop
+
+env:
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  SERVICE_NAME: wpp-api-dev
+  REGION: us-central1
+
+jobs:
+  deploy:
+    name: Deploy to wpp-api-dev
+    runs-on: ubuntu-latest
+    
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Google Auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev
+
+      - name: Build Container
+        run: |
+          docker build -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }} .
+
+      - name: Push Container
+        run: |
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }}
+
+      - name: Deploy to Cloud Run (wpp-api-dev)
+        run: |
+          gcloud run deploy ${{ env.SERVICE_NAME }} \
+            --image ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }} \
+            --platform managed \
+            --region ${{ env.REGION }} \
+            --allow-unauthenticated \
+            --memory 512Mi \
+            --cpu 1 \
+            --timeout 3600 \
+            --min-instances 0 \
+            --max-instances 5 \
+            --set-env-vars "ENVIRONMENT=development,WAHA_AUTO_START=false,WAHA_BASE_URL=${{ secrets.WAHA_BASE_URL_DEV }},WAHA_API_KEY=${{ secrets.WAHA_API_KEY_DEV }},MONGODB_URI=${{ secrets.MONGODB_URI_DEV }},REDIS_URL=${{ secrets.REDIS_URL_DEV }},JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY_DEV }}"
+
+      - name: Show DEV URL
+        run: |
+          SERVICE_URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} --region ${{ env.REGION }} --format='value(status.url)')
+          echo "=========================================="
+          echo "🚀 DEV DEPLOYED SUCCESSFULLY!"
+          echo "=========================================="
+          echo "Service: wpp-api-dev"
+          echo "URL: $SERVICE_URL"
+          echo "=========================================="
