@@ -34,16 +34,21 @@ jobs:
             --image us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/wpp-api-waha-prod:latest \
             --platform managed \
             --region us-central1 \
-            --allow-unauthenticated \
             --port 3000 \
             --memory 1Gi \
             --cpu 1 \
             --timeout 300 \
-            --cpu-boost
+            --cpu-boost \
+            --no-cpu-throttling
 
-      - name: Allow Public Access
+      - name: Set Public Access (IAM)
         run: |
           gcloud run services add-iam-policy-binding wpp-api-waha-prod \
-            --region us-central1 \
-            --member=allUsers \
-            --role=roles/run.invoker || true
+            --region=us-central1 \
+            --member="allUsers" \
+            --role="roles/run.invoker"
+
+      - name: Show WAHA URL
+        run: |
+          echo "✅ WAHA PROD deployed!"
+          gcloud run services describe wpp-api-waha-prod --region us-central1 --format='value(status.url)'
