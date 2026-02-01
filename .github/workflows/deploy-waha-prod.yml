@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      waha-url: ${{ steps.deploy.outputs.waha-url }}
 
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +31,7 @@ jobs:
             --substitutions=_IMAGE_NAME=wpp-api-waha-prod
 
       - name: Deploy WAHA
+        id: deploy
         run: |
           gcloud run deploy wpp-api-waha-prod \
             --image us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/wpp-api-waha-prod:latest \
@@ -40,6 +43,10 @@ jobs:
             --timeout 300 \
             --cpu-boost \
             --no-cpu-throttling
+          
+          WAHA_URL=$(gcloud run services describe wpp-api-waha-prod --region us-central1 --format='value(status.url)')
+          echo "waha-url=$WAHA_URL" >> $GITHUB_OUTPUT
+          echo "✅ WAHA URL: $WAHA_URL"
 
       - name: Set Public Access (IAM)
         run: |
@@ -47,8 +54,3 @@ jobs:
             --region=us-central1 \
             --member="allUsers" \
             --role="roles/run.invoker"
-
-      - name: Show WAHA URL
-        run: |
-          echo "✅ WAHA PROD deployed!"
-          gcloud run services describe wpp-api-waha-prod --region us-central1 --format='value(status.url)'

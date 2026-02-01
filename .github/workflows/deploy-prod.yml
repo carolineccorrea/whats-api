@@ -7,7 +7,12 @@ on:
       - master
 
 jobs:
-  deploy:
+  deploy-waha:
+    uses: ./.github/workflows/deploy-waha-prod.yml
+    secrets: inherit
+
+  deploy-fastapi:
+    needs: deploy-waha
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -22,6 +27,8 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
 
       - name: Deploy FastAPI
+        env:
+          WAHA_URL: ${{ needs.deploy-waha.outputs.waha-url }}
         run: |
           gcloud run deploy wpp-api-prod \
             --source . \
@@ -34,5 +41,5 @@ jobs:
             --set-env-vars "\
               JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
               MONGODB_URI=${{ secrets.MONGODB_URI_PROD }},\
-              WAHA_BASE_URL=https://wpp-api-waha-dev-904720679240.us-central1.run.app,\
+              WAHA_BASE_URL=${WAHA_URL},\
               WAHA_API_KEY=fdeed84e8b604aaa844878abd9983878"
