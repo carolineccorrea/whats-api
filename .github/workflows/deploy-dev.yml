@@ -8,8 +8,44 @@ on:
 
 jobs:
   deploy-waha:
-    uses: ./.github/workflows/deploy-waha-dev.yml
-    secrets: inherit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and Push WAHA Image
+        run: |
+          gcloud builds submit . \
+            --config=cloudbuild-waha.yaml \
+            --substitutions=_IMAGE_NAME=wpp-api-waha-dev
+
+      - name: Deploy WAHA
+        run: |
+          gcloud run deploy wpp-api-waha-dev \
+            --image us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/wpp-api-waha-dev:latest \
+            --platform managed \
+            --region us-central1 \
+            --port 3000 \
+            --memory 1Gi \
+            --cpu 1 \
+            --timeout 300 \
+            --cpu-boost \
+            --no-cpu-throttling
+
+      - name: Set Public Access (IAM)
+        run: |
+          gcloud run services add-iam-policy-binding wpp-api-waha-dev \
+            --region=us-central1 \
+            --member="allUsers" \
+            --role="roles/run.invoker"
 
   deploy-fastapi:
     needs: deploy-waha
@@ -27,8 +63,6 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
 
       - name: Deploy FastAPI
-        env:
-          WAHA_URL: ${{ needs.deploy-waha.outputs.waha-url }}
         run: |
           gcloud run deploy wpp-api-dev \
             --source . \
@@ -40,5 +74,5 @@ jobs:
             --set-env-vars "\
               JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
               MONGODB_URI=${{ secrets.MONGODB_URI_DEV }},\
-              WAHA_BASE_URL=${WAHA_URL},\
+              WAHA_BASE_URL=${{ secrets.WAHA_BASE_URL_DEV }},\
               WAHA_API_KEY=fdeed84e8b604aaa844878abd9983878"
