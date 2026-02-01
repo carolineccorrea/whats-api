@@ -9,7 +9,6 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    
     permissions:
       contents: read
 
@@ -22,7 +21,7 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Deploy to Cloud Run (PROD)
+      - name: Deploy
         run: |
           gcloud run deploy wpp-api-prod \
             --source . \
@@ -31,4 +30,5 @@ jobs:
             --allow-unauthenticated \
             --memory 1Gi \
             --cpu 2 \
-            --min-instances 1
+            --min-instances 1 \
+            --set-env-vars "JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY_PROD }}"
