@@ -35,5 +35,13 @@ jobs:
             --platform managed \
             --region us-central1 \
             --allow-unauthenticated \
+            --port 3000 \
             --memory 512Mi \
             --cpu 1
+
+      - name: Allow Public Access
+        run: |
+          gcloud run services add-iam-policy-binding wpp-api-waha-prod \
+            --region us-central1 \
+            --member=allUsers \
+            --role=roles/run.invoker
