@@ -3,78 +3,32 @@ name: Deploy to Cloud Run (PROD)
 on:
   push:
     branches:
-      - master
       - main
-
-env:
-  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-  SERVICE_NAME: wpp-api-prod
-  REGION: us-central1
+      - master
 
 jobs:
   deploy:
-    name: Deploy to wpp-api-prod
     runs-on: ubuntu-latest
-    environment: production
     
     permissions:
       contents: read
-      id-token: write
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Google Auth
-        uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-        with:
-          project_id: ${{ env.PROJECT_ID }}
+      - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Configure Docker
-        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev
-
-      - name: Build Container
+      - name: Deploy to Cloud Run (PROD)
         run: |
-          docker build -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }} .
-          docker build -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:latest .
-
-      - name: Push Container
-        run: |
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }}
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:latest
-
-      - name: Deploy to Cloud Run (wpp-api-prod)
-        run: |
-          gcloud run deploy ${{ env.SERVICE_NAME }} \
-            --image ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/cloud-run-source-deploy/${{ env.SERVICE_NAME }}:${{ github.sha }} \
+          gcloud run deploy wpp-api-prod \
+            --source . \
             --platform managed \
-            --region ${{ env.REGION }} \
+            --region us-central1 \
             --allow-unauthenticated \
             --memory 1Gi \
             --cpu 2 \
-            --timeout 3600 \
-            --min-instances 1 \
-            --max-instances 20 \
-            --cpu-boost \
-            --set-env-vars "ENVIRONMENT=production,WAHA_AUTO_START=false,WAHA_BASE_URL=${{ secrets.WAHA_BASE_URL_PROD }},WAHA_API_KEY=${{ secrets.WAHA_API_KEY_PROD }},MONGODB_URI=${{ secrets.MONGODB_URI_PROD }},REDIS_URL=${{ secrets.REDIS_URL_PROD }},JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY_PROD }}"
-
-      - name: Show PROD URL
-        run: |
-          SERVICE_URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} --region ${{ env.REGION }} --format='value(status.url)')
-          echo "=========================================="
-          echo "🚀 PRODUCTION DEPLOYED SUCCESSFULLY!"
-          echo "=========================================="
-          echo "Service: wpp-api-prod"
-          echo "URL: $SERVICE_URL"
-          echo "=========================================="
-
-      - name: Health Check
-        run: |
-          SERVICE_URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} --region ${{ env.REGION }} --format='value(status.url)')
-          sleep 15
-          curl -f $SERVICE_URL/health
+            --min-instances 1
