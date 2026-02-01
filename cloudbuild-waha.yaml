@@ -16,5 +16,8 @@ steps:
 images:
   - 'us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/${_IMAGE_NAME}:latest'
 
+substitutions:
+  _IMAGE_NAME: 'wpp-api-waha-dev'
+
 options:
   machineType: 'N1_HIGHCPU_8'
