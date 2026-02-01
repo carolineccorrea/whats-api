@@ -1,0 +1,42 @@
+name: Deploy WAHA to Cloud Run (DEV)
+
+on:
+  push:
+    branches:
+      - dev
+      - develop
+    paths:
+      - 'Dockerfile.waha'
+      - '.github/workflows/deploy-waha-dev.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy WAHA
+        run: |
+          gcloud run deploy wpp-api-waha-dev \
+            --source . \
+            --dockerfile Dockerfile.waha \
+            --platform managed \
+            --region us-central1 \
+            --allow-unauthenticated \
+            --memory 512Mi \
+            --cpu 1
+
+      - name: Show WAHA URL
+        run: |
+          WAHA_URL=$(gcloud run services describe wpp-api-waha-dev --region us-central1 --format='value(status.url)')
+          echo "✅ WAHA deployed at: $WAHA_URL"

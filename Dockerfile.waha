@@ -1,0 +1,9 @@
+FROM devlikeapro/waha:latest
+
+EXPOSE 3000
+
+ENV WHATSAPP_API_ENABLE_SWAGGER=true
+ENV WHATSAPP_API_WORKERS=1
+ENV WHATSAPP_PORTS=3000
+
+CMD ["node", "dist/src/index.js"]

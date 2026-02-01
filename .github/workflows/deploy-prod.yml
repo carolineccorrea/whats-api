@@ -21,7 +21,7 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Deploy
+      - name: Deploy FastAPI
         run: |
           gcloud run deploy wpp-api-prod \
             --source . \
@@ -32,6 +32,6 @@ jobs:
             --cpu 2 \
             --min-instances 1 \
             --set-env-vars "\
-              JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
+              JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY_PROD }},\
               MONGODB_URI=${{ secrets.MONGODB_URI_PROD }},\
-              WAHA_BASE_URL=${{ secrets.WAHA_BASE_URL }}"
+              WAHA_BASE_URL=https://wpp-api-waha-prod-904720679240.us-central1.run.app"
