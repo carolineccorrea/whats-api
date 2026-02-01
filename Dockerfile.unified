@@ -1,0 +1,97 @@
+# ==========================================
+# Dockerfile Unificado: WAHA + WPP-API
+# Roda ambos os serviços no mesmo container
+# ==========================================
+
+FROM node:18-slim AS waha-base
+
+# Instalar Python e dependências necessárias
+RUN apt-get update && apt-get install -y \
+    python3.11 \
+    python3-pip \
+    curl \
+    chromium \
+    chromium-sandbox \
+    gcc \
+    supervisor \
+    && rm -rf /var/lib/apt/lists/*
+
+# Configurar Python como padrão
+RUN ln -sf /usr/bin/python3.11 /usr/bin/python
+
+# ==========================================
+# PARTE 1: Instalar WAHA
+# ==========================================
+
+WORKDIR /waha
+
+# Instalar WAHA globalmente via npm
+RUN npm install -g @waha/waha
+
+# Configurar variáveis de ambiente do WAHA
+ENV WHATSAPP_API_PORT=3000
+ENV WHATSAPP_API_ENABLE_SWAGGER=true
+ENV WHATSAPP_API_WORKERS=1
+
+# ==========================================
+# PARTE 2: Instalar WPP-API (Proxy)
+# ==========================================
+
+WORKDIR /app
+
+# Copiar pyproject.toml e instalar dependências Python
+COPY pyproject.toml /app/
+RUN pip3 install --no-cache-dir -e .
+
+# Copiar código fonte do proxy
+COPY src/ /app/src/
+
+# ==========================================
+# PARTE 3: Configurar Supervisord
+# ==========================================
+
+# Criar arquivo de configuração do supervisor
+RUN mkdir -p /var/log/supervisor
+
+COPY <<EOF /etc/supervisor/conf.d/services.conf
+[supervisord]
+nodaemon=true
+logfile=/var/log/supervisor/supervisord.log
+pidfile=/var/run/supervisord.pid
+loglevel=info
+
+[program:waha]
+command=waha
+directory=/waha
+autostart=true
+autorestart=true
+stderr_logfile=/var/log/supervisor/waha.err.log
+stdout_logfile=/var/log/supervisor/waha.out.log
+priority=1
+startsecs=10
+
+[program:wpp-api]
+command=uvicorn src.main:app --host 0.0.0.0 --port 8080
+directory=/app
+autostart=true
+autorestart=true
+stderr_logfile=/var/log/supervisor/wpp-api.err.log
+stdout_logfile=/var/log/supervisor/wpp-api.out.log
+priority=2
+startsecs=5
+environment=WAHA_BASE_URL="http://localhost:3000"
+EOF
+
+# ==========================================
+# PARTE 4: Expor portas e iniciar
+# ==========================================
+
+# Expor porta 8080 (proxy)
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+  CMD curl -f http://localhost:8080/health || exit 1
+
+# Iniciar supervisord (gerencia ambos os serviços)
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]
