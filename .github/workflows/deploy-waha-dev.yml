@@ -5,9 +5,6 @@ on:
     branches:
       - dev
       - develop
-    paths:
-      - 'Dockerfile.waha'
-      - '.github/workflows/deploy-waha-dev.yml'
   workflow_dispatch:
 
 jobs:
@@ -25,18 +22,18 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
+      - name: Build and Push WAHA Image
+        run: |
+          gcloud builds submit . \
+            --config=cloudbuild-waha.yaml \
+            --substitutions=_IMAGE_NAME=wpp-api-waha-dev,_REGION=us-central1
+
       - name: Deploy WAHA
         run: |
           gcloud run deploy wpp-api-waha-dev \
-            --source . \
-            --dockerfile Dockerfile.waha \
+            --image us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/wpp-api-waha-dev:latest \
             --platform managed \
             --region us-central1 \
             --allow-unauthenticated \
             --memory 512Mi \
             --cpu 1
-
-      - name: Show WAHA URL
-        run: |
-          WAHA_URL=$(gcloud run services describe wpp-api-waha-dev --region us-central1 --format='value(status.url)')
-          echo "✅ WAHA deployed at: $WAHA_URL"
