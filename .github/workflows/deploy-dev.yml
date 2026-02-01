@@ -32,4 +32,5 @@ jobs:
             --cpu 1 \
             --set-env-vars "\
               JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
-              MONGODB_URI=${{ secrets.MONGODB_URI_DEV }}"
+              MONGODB_URI=${{ secrets.MONGODB_URI_DEV }},\
+              WAHA_BASE_URL=${{ secrets.WAHA_BASE_URL }}"
