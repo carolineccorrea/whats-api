@@ -33,4 +33,5 @@ jobs:
             --set-env-vars "\
               JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
               MONGODB_URI=${{ secrets.MONGODB_URI_DEV }},\
-              WAHA_BASE_URL=https://wpp-api-waha-dev-904720679240.us-central1.run.app"
+              WAHA_BASE_URL=https://wpp-api-waha-dev-904720679240.us-central1.run.app,\
+              WAHA_API_KEY=fdeed84e8b604aaa844878abd9983878"

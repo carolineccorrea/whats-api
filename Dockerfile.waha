@@ -1,7 +1,11 @@
 FROM devlikeapro/waha:latest
 
-# WAHA já expõe porta 3000 por padrão
+# Credenciais fixas (não gera novas a cada restart)
+ENV WAHA_API_KEY=fdeed84e8b604aaa844878abd9983878
+ENV WAHA_DASHBOARD_USERNAME=admin
+ENV WAHA_DASHBOARD_PASSWORD=0c6b0822e5ee4a7d9f2522516865165f
+ENV WHATSAPP_SWAGGER_USERNAME=admin
+ENV WHATSAPP_SWAGGER_PASSWORD=0c6b0822e5ee4a7d9f2522516865165f
+
 ENV WHATSAPP_API_ENABLE_SWAGGER=true
 ENV WHATSAPP_API_WORKERS=1
-
-# NÃO sobrescrever o CMD - usar o da imagem base
