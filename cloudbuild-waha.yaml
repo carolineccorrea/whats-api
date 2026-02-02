@@ -1,23 +1,12 @@
 steps:
   - name: 'gcr.io/cloud-builders/docker'
-    args:
-      - 'build'
-      - '-t'
-      - 'us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/${_IMAGE_NAME}:latest'
-      - '-f'
-      - 'Dockerfile.waha'
-      - '.'
+    args: ['build', '-t', 'us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/${_IMAGE_NAME}:latest', '-f', 'Dockerfile.waha', '.']
 
   - name: 'gcr.io/cloud-builders/docker'
-    args:
-      - 'push'
-      - 'us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/${_IMAGE_NAME}:latest'
+    args: ['push', 'us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/${_IMAGE_NAME}:latest']
 
 images:
   - 'us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/${_IMAGE_NAME}:latest'
 
 substitutions:
-  _IMAGE_NAME: 'wpp-api-waha-dev'
-
-options:
-  machineType: 'N1_HIGHCPU_8'
+  _IMAGE_NAME: 'wpp-api-waha'

@@ -7,12 +7,9 @@ ENV WAHA_DASHBOARD_PASSWORD=0c6b0822e5ee4a7d9f2522516865165f
 ENV WHATSAPP_SWAGGER_USERNAME=admin
 ENV WHATSAPP_SWAGGER_PASSWORD=0c6b0822e5ee4a7d9f2522516865165f
 
-# Swagger habilitado
+# Config
 ENV WHATSAPP_API_ENABLE_SWAGGER=true
 ENV WHATSAPP_API_WORKERS=1
 
-# Chromium flags para Cloud Run (ambiente serverless)
+# Chromium para Cloud Run
 ENV WAHA_BROWSER_ARGS="--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-first-run,--no-zygote,--single-process,--disable-extensions"
-
-# Usar diretório temporário para dados do browser
-ENV WAHA_FILES_MIMETYPES="*"

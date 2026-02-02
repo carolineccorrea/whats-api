@@ -1,27 +1,21 @@
-name: Deploy to Cloud Run (DEV)
+name: Deploy DEV
 
 on:
   push:
-    branches:
-      - dev
-      - develop
+    branches: [dev, develop]
+  workflow_dispatch:
 
 jobs:
   deploy-waha:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
-
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Build and Push WAHA Image
+      - name: Build WAHA
         run: |
           gcloud builds submit . \
             --config=cloudbuild-waha.yaml \
@@ -31,47 +25,31 @@ jobs:
         run: |
           gcloud run deploy wpp-api-waha-dev \
             --image us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/wpp-api-waha-dev:latest \
-            --platform managed \
             --region us-central1 \
             --port 3000 \
             --memory 2Gi \
             --cpu 2 \
             --timeout 300 \
-            --cpu-boost \
-            --no-cpu-throttling \
-            --execution-environment gen2
-
-      - name: Set Public Access (IAM)
-        run: |
-          gcloud run services add-iam-policy-binding wpp-api-waha-dev \
-            --region=us-central1 \
-            --member="allUsers" \
-            --role="roles/run.invoker"
+            --allow-unauthenticated
 
   deploy-fastapi:
     needs: deploy-waha
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
-
       - uses: google-github-actions/setup-gcloud@v2
 
       - name: Deploy FastAPI
         run: |
           gcloud run deploy wpp-api-dev \
             --source . \
-            --platform managed \
             --region us-central1 \
-            --allow-unauthenticated \
             --memory 512Mi \
             --cpu 1 \
+            --allow-unauthenticated \
             --set-env-vars "\
               JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
               MONGODB_URI=${{ secrets.MONGODB_URI_DEV }},\
