@@ -14,20 +14,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
+
       - uses: google-github-actions/setup-gcloud@v2
 
       - name: Check if WAHA needs update
         id: check-waha
         run: |
-          if [[ "${{ github.event.head_commit.message }}" == *"[waha]"* ]] || \
-             [[ "${{ github.event.head_commit.message }}" == *"[all]"* ]] || \
-             [[ "${{ github.event_name }}" == "workflow_dispatch" ]] || \
-             git diff HEAD~1 HEAD --name-only | grep -q "Dockerfile.waha"; then
+          COMMIT_MSG="${{ github.event.head_commit.message }}"
+          IS_DISPATCH="${{ github.event_name }}" == "workflow_dispatch"
+          
+          if [[ "$COMMIT_MSG" == *"[waha]"* ]] || \
+             [[ "$COMMIT_MSG" == *"[all]"* ]] || \
+             [[ "$IS_DISPATCH" == "true" ]]; then
             echo "needs_update=true" >> $GITHUB_OUTPUT
-            echo "✅ WAHA precisa ser atualizado"
+            echo "✅ WAHA precisa ser atualizado (commit message ou dispatch)"
+          elif git diff HEAD~1 HEAD --name-only 2>/dev/null | grep -q "Dockerfile.waha"; then
+            echo "needs_update=true" >> $GITHUB_OUTPUT
+            echo "✅ WAHA precisa ser atualizado (Dockerfile.waha mudou)"
           else
             echo "needs_update=false" >> $GITHUB_OUTPUT
             echo "⏭️  WAHA não precisa ser atualizado"
@@ -72,9 +81,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
+
       - uses: google-github-actions/setup-gcloud@v2
 
       - name: Get WAHA URL

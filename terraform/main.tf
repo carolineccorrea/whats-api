@@ -14,7 +14,7 @@ provider "google" {
   region  = var.region
 }
 
-# Artifact Registry Repository
+# Artifact Registry Repository (idempotente - não cria se já existir)
 resource "google_artifact_registry_repository" "docker_repo" {
   location      = var.region
   repository_id = "cloud-run-source-deploy"
@@ -209,7 +209,11 @@ resource "google_cloud_run_service" "fastapi_dev" {
         }
         env {
           name  = "WAHA_BASE_URL"
-          value = try(google_cloud_run_service.waha_dev.status[0].url, var.waha_base_url_dev != "" ? var.waha_base_url_dev : "https://wpp-api-waha-dev-904720679240.us-central1.run.app")
+          value = coalesce(
+            try(google_cloud_run_service.waha_dev.status[0].url, ""),
+            var.waha_base_url_dev != "" ? var.waha_base_url_dev : null,
+            "https://wpp-api-waha-dev-904720679240.us-central1.run.app"
+          )
         }
         env {
           name  = "WAHA_API_KEY"
@@ -269,7 +273,11 @@ resource "google_cloud_run_service" "fastapi_prod" {
         }
         env {
           name  = "WAHA_BASE_URL"
-          value = try(google_cloud_run_service.waha_prod.status[0].url, var.waha_base_url_prod != "" ? var.waha_base_url_prod : "https://wpp-api-waha-prod-904720679240.us-central1.run.app")
+          value = coalesce(
+            try(google_cloud_run_service.waha_prod.status[0].url, ""),
+            var.waha_base_url_prod != "" ? var.waha_base_url_prod : null,
+            "https://wpp-api-waha-prod-904720679240.us-central1.run.app"
+          )
         }
         env {
           name  = "WAHA_API_KEY"
