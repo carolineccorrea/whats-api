@@ -3,6 +3,9 @@ name: Deploy DEV (Sequential)
 on:
   push:
     branches: [dev, develop]
+    paths-ignore:
+      - 'terraform/**'
+      - '.github/workflows/terraform-*.yml'
   workflow_dispatch:
 
 concurrency:

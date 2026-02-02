@@ -3,6 +3,9 @@ name: Deploy PROD (Sequential)
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - 'terraform/**'
+      - '.github/workflows/terraform-*.yml'
   workflow_dispatch:
 
 concurrency:
