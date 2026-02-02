@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: deploy-fastapi-dev
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy-fastapi:
