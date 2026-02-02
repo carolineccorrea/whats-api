@@ -1,4 +1,4 @@
-name: Deploy DEV (Sequential)
+name: Deploy DEV - Sequential
 
 on:
   push:
@@ -7,10 +7,6 @@ on:
       - 'terraform/**'
       - '.github/workflows/terraform-*.yml'
   workflow_dispatch:
-
-concurrency:
-  group: deploy-dev
-  cancel-in-progress: true
 
 jobs:
   deploy-waha:
@@ -46,7 +42,6 @@ jobs:
 
   deploy-fastapi:
     needs: deploy-waha
-    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
