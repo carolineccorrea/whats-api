@@ -8,6 +8,10 @@ on:
       - '.github/workflows/deploy-waha-*.yml'
   workflow_dispatch:
 
+concurrency:
+  group: deploy-fastapi-prod
+  cancel-in-progress: true
+
 jobs:
   deploy-fastapi:
     runs-on: ubuntu-latest

@@ -8,6 +8,10 @@ on:
       - '.github/workflows/deploy-waha-prod.yml'
   workflow_dispatch:
 
+concurrency:
+  group: deploy-waha-prod
+  cancel-in-progress: true
+
 jobs:
   deploy-waha:
     runs-on: ubuntu-latest
