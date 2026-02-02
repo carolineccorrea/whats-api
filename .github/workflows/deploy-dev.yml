@@ -15,10 +15,10 @@ concurrency:
 jobs:
   deploy-waha:
     runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.service-url }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
 
       - uses: google-github-actions/auth@v2
         with:
@@ -26,58 +26,23 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Check if WAHA needs update
-        id: check-waha
-        run: |
-          COMMIT_MSG="${{ github.event.head_commit.message }}"
-          IS_DISPATCH="${{ github.event_name }}" == "workflow_dispatch"
-          
-          if [[ "$COMMIT_MSG" == *"[waha]"* ]] || \
-             [[ "$COMMIT_MSG" == *"[all]"* ]] || \
-             [[ "$IS_DISPATCH" == "true" ]]; then
-            echo "needs_update=true" >> $GITHUB_OUTPUT
-            echo "✅ WAHA precisa ser atualizado (commit message ou dispatch)"
-          elif git diff HEAD~1 HEAD --name-only 2>/dev/null | grep -q "Dockerfile.waha"; then
-            echo "needs_update=true" >> $GITHUB_OUTPUT
-            echo "✅ WAHA precisa ser atualizado (Dockerfile.waha mudou)"
-          else
-            echo "needs_update=false" >> $GITHUB_OUTPUT
-            echo "⏭️  WAHA não precisa ser atualizado"
-          fi
-
-      - name: Build WAHA
-        if: steps.check-waha.outputs.needs_update == 'true'
-        run: |
-          gcloud builds submit . \
-            --config=cloudbuild-waha.yaml \
-            --substitutions=_IMAGE_NAME=wpp-api-waha-dev
-
       - name: Deploy WAHA
-        if: steps.check-waha.outputs.needs_update == 'true'
+        id: deploy
         run: |
           gcloud run deploy wpp-api-waha-dev \
-            --image us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/wpp-api-waha-dev:latest \
+            --source . \
             --region us-central1 \
             --port 3000 \
             --memory 2Gi \
             --cpu 2 \
             --timeout 300 \
-            --allow-unauthenticated
-
-      - name: Set Public Access (IAM)
-        if: steps.check-waha.outputs.needs_update == 'true'
-        run: |
-          gcloud run services add-iam-policy-binding wpp-api-waha-dev \
-            --region=us-central1 \
-            --member="allUsers" \
-            --role="roles/run.invoker" || true
-
-      - name: Get WAHA URL
-        id: waha-url
-        run: |
+            --allow-unauthenticated \
+            --dockerfile Dockerfile.waha \
+            --set-env-vars LOG_LEVEL=INFO 2>&1 | tee deploy.log
+          
           WAHA_URL=$(gcloud run services describe wpp-api-waha-dev --region us-central1 --format='value(status.url)')
-          echo "url=$WAHA_URL" >> $GITHUB_OUTPUT
-          echo "✅ WAHA URL: $WAHA_URL"
+          echo "service-url=$WAHA_URL" >> $GITHUB_OUTPUT
+          echo "✅ WAHA deployed at: $WAHA_URL"
 
   deploy-fastapi:
     needs: deploy-waha
@@ -92,13 +57,6 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Get WAHA URL
-        id: waha-url
-        run: |
-          WAHA_URL=$(gcloud run services describe wpp-api-waha-dev --region us-central1 --format='value(status.url)')
-          echo "url=$WAHA_URL" >> $GITHUB_OUTPUT
-          echo "✅ WAHA URL: $WAHA_URL"
-
       - name: Deploy FastAPI
         run: |
           gcloud run deploy wpp-api-dev \
@@ -110,5 +68,5 @@ jobs:
             --set-env-vars "\
               JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
               MONGODB_URI=${{ secrets.MONGODB_URI_DEV }},\
-              WAHA_BASE_URL=${{ steps.waha-url.outputs.url }},\
+              WAHA_BASE_URL=${{ needs.deploy-waha.outputs.url }},\
               WAHA_API_KEY=fdeed84e8b604aaa844878abd9983878"
