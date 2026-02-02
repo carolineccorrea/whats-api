@@ -32,6 +32,13 @@ jobs:
             --timeout 300 \
             --allow-unauthenticated
 
+      - name: Set Public Access (IAM)
+        run: |
+          gcloud run services add-iam-policy-binding wpp-api-waha-prod \
+            --region=us-central1 \
+            --member="allUsers" \
+            --role="roles/run.invoker" || true
+
   deploy-fastapi:
     needs: deploy-waha
     runs-on: ubuntu-latest
