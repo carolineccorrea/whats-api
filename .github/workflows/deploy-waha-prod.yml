@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-waha-prod
+  group: waha-prod
   cancel-in-progress: false
 
 jobs:

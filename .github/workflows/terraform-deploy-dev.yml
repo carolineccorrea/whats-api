@@ -8,6 +8,10 @@ on:
       - 'terraform/**'
       - '.github/workflows/terraform-deploy-dev.yml'
 
+concurrency:
+  group: terraform-dev
+  cancel-in-progress: false
+
 jobs:
   terraform:
     runs-on: ubuntu-latest

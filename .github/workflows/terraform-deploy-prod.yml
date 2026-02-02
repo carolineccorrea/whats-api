@@ -8,6 +8,10 @@ on:
       - 'terraform/**'
       - '.github/workflows/terraform-deploy-prod.yml'
 
+concurrency:
+  group: terraform-prod
+  cancel-in-progress: false
+
 jobs:
   terraform:
     runs-on: ubuntu-latest

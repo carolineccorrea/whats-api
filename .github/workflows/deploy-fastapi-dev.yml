@@ -6,10 +6,12 @@ on:
     paths-ignore:
       - 'Dockerfile.waha'
       - '.github/workflows/deploy-waha-*.yml'
+      - 'terraform/**'
+      - '.github/workflows/terraform-*.yml'
   workflow_dispatch:
 
 concurrency:
-  group: deploy-fastapi-dev
+  group: fastapi-dev
   cancel-in-progress: false
 
 jobs:
