@@ -34,11 +34,12 @@ jobs:
             --platform managed \
             --region us-central1 \
             --port 3000 \
-            --memory 1Gi \
-            --cpu 1 \
+            --memory 2Gi \
+            --cpu 2 \
             --timeout 300 \
             --cpu-boost \
-            --no-cpu-throttling
+            --no-cpu-throttling \
+            --execution-environment gen2
 
       - name: Set Public Access (IAM)
         run: |
