@@ -12,7 +12,6 @@ concurrency:
 jobs:
   deploy-waha:
     runs-on: ubuntu-latest
-    if: contains(github.event.head_commit.message, '[waha]') || contains(github.event.head_commit.message, '[all]') || github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.modified, ' '), 'Dockerfile.waha')
     steps:
       - uses: actions/checkout@v4
       - uses: google-github-actions/auth@v2
@@ -20,13 +19,29 @@ jobs:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
       - uses: google-github-actions/setup-gcloud@v2
 
+      - name: Check if WAHA needs update
+        id: check-waha
+        run: |
+          if [[ "${{ github.event.head_commit.message }}" == *"[waha]"* ]] || \
+             [[ "${{ github.event.head_commit.message }}" == *"[all]"* ]] || \
+             [[ "${{ github.event_name }}" == "workflow_dispatch" ]] || \
+             git diff HEAD~1 HEAD --name-only | grep -q "Dockerfile.waha"; then
+            echo "needs_update=true" >> $GITHUB_OUTPUT
+            echo "✅ WAHA precisa ser atualizado"
+          else
+            echo "needs_update=false" >> $GITHUB_OUTPUT
+            echo "⏭️  WAHA não precisa ser atualizado"
+          fi
+
       - name: Build WAHA
+        if: steps.check-waha.outputs.needs_update == 'true'
         run: |
           gcloud builds submit . \
             --config=cloudbuild-waha.yaml \
             --substitutions=_IMAGE_NAME=wpp-api-waha-prod
 
       - name: Deploy WAHA
+        if: steps.check-waha.outputs.needs_update == 'true'
         run: |
           gcloud run deploy wpp-api-waha-prod \
             --image us-central1-docker.pkg.dev/ia-project-462816/cloud-run-source-deploy/wpp-api-waha-prod:latest \
@@ -38,6 +53,7 @@ jobs:
             --allow-unauthenticated
 
       - name: Set Public Access (IAM)
+        if: steps.check-waha.outputs.needs_update == 'true'
         run: |
           gcloud run services add-iam-policy-binding wpp-api-waha-prod \
             --region=us-central1 \
@@ -54,7 +70,6 @@ jobs:
   deploy-fastapi:
     needs: deploy-waha
     runs-on: ubuntu-latest
-    if: always() && (needs.deploy-waha.result == 'success' || needs.deploy-waha.result == 'skipped')
     steps:
       - uses: actions/checkout@v4
       - uses: google-github-actions/auth@v2
