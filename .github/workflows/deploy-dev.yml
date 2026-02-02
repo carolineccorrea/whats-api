@@ -80,7 +80,6 @@ jobs:
           echo "✅ WAHA URL: $WAHA_URL"
 
   deploy-fastapi:
-    needs: deploy-waha
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
