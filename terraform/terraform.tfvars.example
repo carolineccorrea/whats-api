@@ -1,0 +1,12 @@
+project_id = "ia-project-462816"
+region     = "us-central1"
+
+waha_api_key            = "fdeed84e8b604aaa844878abd9983878"
+waha_dashboard_username = "admin"
+waha_dashboard_password = "0c6b0822e5ee4a7d9f2522516865165f"
+waha_swagger_username   = "admin"
+waha_swagger_password  = "0c6b0822e5ee4a7d9f2522516865165f"
+
+jwt_secret_key   = "your-jwt-secret-key"
+mongodb_uri_dev  = "mongodb+srv://..."
+mongodb_uri_prod = "mongodb+srv://..."
