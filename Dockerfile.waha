@@ -13,3 +13,8 @@ ENV WHATSAPP_API_WORKERS=1
 
 # Chromium para Cloud Run
 ENV WAHA_BROWSER_ARGS="--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-first-run,--no-zygote,--single-process,--disable-extensions"
+
+# Mongo Persistence
+ENV WHATSAPP_API_SESSION_STORAGE=mongodb
+ENV MONGODB_URL="mongodb+srv://soolid:2345meia78@cluster0.iyexn.mongodb.net/wpp_api?retryWrites=true&w=majority"
+

@@ -19,18 +19,47 @@ class WAHASessionService(ISessionService):
         return await self.client.request("POST", f"/api/sessions/{session_name}/start")
 
     async def get_session_qr(self, session_name: str) -> Dict[str, Any]:
-        response = await self.client.request("GET", f"/api/sessions/{session_name}")
+        # Primeiro verificamos o status da sessão
+        session_info = await self.client.request("GET", f"/api/sessions/{session_name}")
+        status = session_info.get("status")
         
-        if response.get("status") == "SCAN_QR_CODE":
-            if "qrcode" in response:
-                return {"qrcode": response["qrcode"]}
-            return {"message": "QR code not available. Check session status."}
+        logger.info(f"Session {session_name} status: {status}")
+
+        if status == "SCAN_QR_CODE":
+            # Tenta buscar o QR code direto do endpoint de autenticação do WAHA
+            # O WAHAClient já converte imagens para base64 automaticamente
+            try:
+                qr_response = await self.client.request("GET", f"/api/{session_name}/auth/qr")
+                if isinstance(qr_response, dict) and "data" in qr_response:
+                    return {
+                        "status": "SCAN_QR_CODE",
+                        "qrcode": qr_response["data"],
+                        "message": "QR Code extraído com sucesso"
+                    }
+            except Exception as e:
+                logger.error(f"Erro ao buscar QR code do endpoint de autenticação: {e}")
+
+            # Fallback para o campo qrcode no objeto da sessão (comum em algumas versões)
+            if "qrcode" in session_info:
+                return {
+                    "status": "SCAN_QR_CODE",
+                    "qrcode": session_info["qrcode"],
+                    "message": "QR Code extraído do objeto da sessão"
+                }
+
+            return {
+                "status": "SCAN_QR_CODE",
+                "message": "Sessão está em SCAN_QR_CODE mas o QR Code ainda não está disponível. Tente novamente em alguns segundos."
+            }
+        
         return {
-            "message": f"Session is not in QR code scan state. Current state: {response.get('status')}"
+            "status": status,
+            "message": f"Sessão não está em estado de scan. Status atual: {status}"
         }
 
     async def get_status(self) -> Dict[str, Any]:
-        return await self.client.request("GET", "/api/status")
+        # WAHA não tem /api/status, usamos a lista de sessões
+        return await self.client.request("GET", "/api/sessions")
 
     async def stop_session(self) -> Dict[str, Any]:
         return await self.client.request("POST", "/api/stop")
