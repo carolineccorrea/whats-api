@@ -25,6 +25,20 @@ class WAHASessionService(ISessionService):
         
         logger.info(f"Session {session_name} status: {status}")
 
+        # Se a sessão está parada, tenta iniciar automaticamente
+        if status == "STOPPED":
+            logger.info(f"Sessão {session_name} está STOPPED, iniciando automaticamente...")
+            try:
+                await self.client.request("POST", f"/api/sessions/{session_name}/start")
+                # Aguarda um pouco e verifica novamente
+                import asyncio
+                await asyncio.sleep(5)
+                session_info = await self.client.request("GET", f"/api/sessions/{session_name}")
+                status = session_info.get("status")
+                logger.info(f"Novo status após start: {status}")
+            except Exception as e:
+                logger.error(f"Erro ao iniciar sessão automaticamente: {e}")
+
         if status == "SCAN_QR_CODE":
             # Tenta buscar o QR code direto do endpoint de autenticação do WAHA
             # O WAHAClient já converte imagens para base64 automaticamente
