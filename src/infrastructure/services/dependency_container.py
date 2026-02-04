@@ -18,6 +18,7 @@ from src.application.use_cases.get_chat_picture import GetChatPictureUseCase
 from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
 from src.application.use_cases.send_message import SendMessageUseCase
 from src.application.use_cases.initialize_session import InitializeSessionUseCase
+from src.config import settings
 from src.logger import get_logger
 import os
 
@@ -53,9 +54,10 @@ def get_http_client() -> HttpxClient:
 def get_session_api_client() -> SessionApiClient:
     """Obtém instância singleton de Session API Client"""
     logger.info("📦 Inicializando SessionApiClient (singleton)")
-    waha_url = os.getenv("WAHA_URL", "https://waha-dev-5rg74alv5a-uc.a.run.app")
-    api_key = os.getenv("WAHA_API_KEY", "")
+    waha_url = settings.WAHA_BASE_URL
+    api_key = settings.WAHA_API_KEY
     http_client = get_http_client()
+    logger.info(f"📦 SessionApiClient usando URL: {waha_url}, API Key: {'***' + api_key[-4:] if api_key else 'NÃO CONFIGURADA'}")
     return SessionApiClient(waha_url, api_key, http_client)
 
 
