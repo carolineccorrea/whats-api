@@ -30,6 +30,7 @@ class SessionApiClient:
             "Content-Type": "application/json"
         }
         logger.info(f"🔗 SessionApiClient: {self.base_url}")
+        logger.info(f"🔑 SessionApiClient API Key: {'***' + api_key[-4:] if api_key else 'VAZIA'}")
     
     async def get_session(self, session_name: str) -> Optional[Dict[str, Any]]:
         """

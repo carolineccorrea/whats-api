@@ -35,6 +35,11 @@ class HttpxClient(IHttpClient):
         """Fazer requisição GET"""
         timeout = timeout or self.timeout
         
+        # Log headers (sem expor API key completa)
+        if headers:
+            safe_headers = {k: (v[:4] + '***' if k.lower() == 'x-api-key' and v else v) for k, v in headers.items()}
+            logger.debug(f"📤 GET {url} headers: {safe_headers}")
+        
         try:
             async with httpx.AsyncClient(verify=self.verify, timeout=timeout) as client:
                 response = await client.get(url, headers=headers)
