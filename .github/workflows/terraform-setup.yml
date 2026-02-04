@@ -1,0 +1,48 @@
+name: Terraform Setup Infrastructure
+
+on:
+  push:
+    branches: [main, develop]
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.6.0
+          terraform_wrapper: false
+
+      - name: Terraform Init
+        working-directory: terraform
+        run: terraform init
+
+      - name: Terraform Plan
+        working-directory: terraform
+        env:
+          TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
+          TF_VAR_region: us-central1
+        run: terraform plan -target=google_artifact_registry_repository.docker -out=tfplan
+
+      - name: Terraform Apply
+        working-directory: terraform
+        env:
+          TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
+          TF_VAR_region: us-central1
+        run: terraform apply -auto-approve tfplan
+
+      - name: Get Artifact Registry URL
+        working-directory: terraform
+        run: |
+          URL=$(terraform output -raw artifact_registry_url 2>/dev/null || echo "Not yet available")
+          echo "✅ Artifact Registry URL: $URL"
