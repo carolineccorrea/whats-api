@@ -2,7 +2,9 @@ name: Terraform Setup Infrastructure
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, master, develop, dev]
+  schedule:
+    - cron: '0 */6 * * *'  # A cada 6 horas
 
 jobs:
   setup:

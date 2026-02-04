@@ -1,12 +1,13 @@
 name: Deploy WAHA DEV
 
 on:
-  workflow_dispatch:
   push:
     branches: [dev, develop]
     paths:
       - 'docker/Dockerfile.waha'
       - '.github/workflows/deploy-waha-dev.yml'
+  schedule:
+    - cron: '0 2 * * *'  # Diário às 2AM UTC
 
 jobs:
   deploy:

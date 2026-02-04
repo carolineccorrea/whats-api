@@ -1,7 +1,6 @@
 name: Deploy API DEV
 
 on:
-  workflow_dispatch:
   push:
     branches: [dev, develop]
     paths:
@@ -9,6 +8,8 @@ on:
       - 'docker/Dockerfile.api'
       - 'pyproject.toml'
       - '.github/workflows/deploy-api-dev.yml'
+  schedule:
+    - cron: '0 2 * * *'  # Diário às 2AM UTC
 
 jobs:
   deploy:

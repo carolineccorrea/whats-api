@@ -2,15 +2,14 @@ name: CI - Lint & Test
 
 on:
   push:
-    branches-ignore:
-      - main
-      - master
-      - develop
+    branches: [dev, develop]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'pyproject.toml'
+      - '.github/workflows/ci.yml'
   pull_request:
-    branches:
-      - main
-      - master
-      - develop
+    branches: [develop, dev]
 
 jobs:
   lint:
