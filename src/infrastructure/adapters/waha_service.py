@@ -57,12 +57,12 @@ class WAHAService(IWhatsAppService):
                     logger.warning(f"⚠️ Erro HTTP {status_code} na tentativa {attempt + 1}/{max_retries}")
                     logger.debug(f"   Resposta: {response}")
                     
-                    # Não retentar em certos tipos de erro
+                    # Não retentar em certos tipos de erro, mas retornar a resposta
                     if status_code in [401, 403, 404, 422]:  # Erro de autenticação, permission, not found, validation
-                        logger.error(f"❌ Erro não-retentável: {status_code}")
-                        last_error = Exception(f"Erro {status_code}: {response}")
-                        break
+                        logger.error(f"❌ Erro não-retentável: {status_code} - retornando resposta de erro")
+                        return response  # Retornar a resposta de erro, não lançar exceção
                     
+                    # Para outros erros, tentar retentar
                     last_error = Exception(f"HTTP {status_code}: {response.get('response', '')}")
                 else:
                     # Sucesso!
@@ -85,9 +85,8 @@ class WAHAService(IWhatsAppService):
         
         logger.error(f"❌ Todas as {max_retries} tentativas falharam para {endpoint}")
         if last_response and isinstance(last_response, dict) and last_response.get("error"):
-            error_response = last_response.get('response', 'Unknown error')
-            logger.error(f"   Último erro: {error_response}")
-            raise Exception(f"WAHA API error: {error_response}")
+            # Retornar a resposta de erro original ao invés de lançar exceção
+            return last_response
         raise last_error if last_error else Exception(f"Falha em {method} {endpoint}")
     
     def _get_cache_key(self, session: str) -> str:
