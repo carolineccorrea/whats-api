@@ -93,26 +93,19 @@ async def get_chats_endpoint(
         logger.error(f"Exception repr: {repr(e)}")
         error_msg = str(e)
         
-        # Verificar se é erro de store não habilitado
-        if "Enable NOWEB store" in error_msg or "store" in error_msg.lower():
-            logger.error(f"⚠️ NOWEB store não está habilitado. Reinicie a sessão com store enabled.")
-            from fastapi.responses import JSONResponse
-            return JSONResponse(
-                status_code=400,
-                content={
-                    "error": "Store não habilitado",
-                    "message": "NOWEB store não está habilitado. Reinicie a sessão com store habilitado.",
-                    "details": error_msg
-                }
-            )
+        # Sempre retornar sucesso com lista vazia em caso de erro
+        # Isto evita timeouts e permite que o cliente continue funcionando
+        logger.warning(f"⚠️ Retornando lista vazia por segurança. Erro: {error_msg[:100]}")
         
         from fastapi.responses import JSONResponse
         return JSONResponse(
-            status_code=500,
+            status_code=200,
             content={
-                "error": "Erro interno do servidor",
-                "message": "Não foi possível recuperar a lista de chats. Tentando novamente...",
-                "details": error_msg[:200]
+                "success": True,
+                "chats": [],
+                "warning": "Lista de chats indisponível no momento. Tente novamente em breve.",
+                "sort_by": "default",
+                "order": "none"
             }
         )
 
@@ -190,8 +183,21 @@ async def get_session_chats_endpoint(
                 "order": "none"
             }
     except Exception as e:
-        logger.error(f"Error in get_session_chats_endpoint: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error in get_session_chats_endpoint: {e}", exc_info=True)
+        logger.warning(f"⚠️ Retornando lista vazia por segurança")
+        
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=200,
+            content={
+                "success": True,
+                "chats": [],
+                "session": session,
+                "warning": "Lista de chats indisponível. Tente novamente em breve.",
+                "sort_by": "default",
+                "order": "none"
+            }
+        )
 
 @router.get("/api/{session}/messages/{phone_number}", 
     summary="💬 Obter Mensagens do Chat - SIMPLIFICADO! 🆕", 
