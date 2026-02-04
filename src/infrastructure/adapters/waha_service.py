@@ -706,10 +706,33 @@ class WAHAService(IWhatsAppService):
             }
             
         except Exception as e:
-            logger.error(f"❌ Erro ao buscar chats com mensagens: {str(e)}", exc_info=True)
-            return {
+            error_str = str(e)
+            logger.error(f"❌ Erro ao buscar chats com mensagens: {error_str}", exc_info=True)
+            
+            # Parse do erro para mensagem mais clara
+            error_message = error_str
+            error_type = "unknown"
+            suggestion = None
+            
+            # Verificar se é erro de NOWEB store não habilitado
+            if "Enable NOWEB store" in error_str:
+                error_type = "store_not_enabled"
+                error_message = "NOWEB store não está habilitado na sessão"
+                suggestion = "Recrie a sessão com config.noweb.store.enabled=true"
+            elif "Bad Request" in error_str or "400" in error_str:
+                error_type = "bad_request"
+                error_message = "Requisição inválida para WAHA"
+            elif "Timeout" in error_str:
+                error_type = "timeout"
+                error_message = "Timeout ao comunicar com WAHA"
+            elif "Connection" in error_str:
+                error_type = "connection_error"
+                error_message = "Erro de conexão com WAHA"
+            
+            response = {
                 "status": "error",
-                "error": str(e),
+                "error": error_message,
+                "error_type": error_type,
                 "data": [],
                 "pagination": {
                     "page": page,
@@ -720,3 +743,9 @@ class WAHAService(IWhatsAppService):
                     "has_previous": False
                 }
             }
+            
+            # Adicionar sugestão se houver
+            if suggestion:
+                response["suggestion"] = suggestion
+            
+            return response

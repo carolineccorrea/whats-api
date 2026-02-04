@@ -446,17 +446,30 @@ async def get_chats_with_messages_endpoint(
             message_count=message_count
         )
         
-        logger.info(f"✅ Retornando {len(result['data'])} chats com mensagens")
+        # Se houver erro, ainda retornar 200 mas com status="error"
+        if result.get("status") == "error":
+            logger.warning(f"⚠️ Erro ao buscar chats: {result.get('error')}")
+        else:
+            logger.info(f"✅ Retornando {len(result['data'])} chats com mensagens")
+        
         return result
         
     except Exception as e:
         logger.error(f"❌ Error in get_chats_with_messages_endpoint: {str(e)}", exc_info=True)
         
+        error_message = str(e)[:100]
+        error_type = "unknown"
+        
+        if "store" in str(e).lower():
+            error_type = "store_not_enabled"
+            error_message = "NOWEB store não habilitado"
+        
         return JSONResponse(
             status_code=200,
             content={
                 "status": "error",
-                "error": str(e)[:100],
+                "error": error_message,
+                "error_type": error_type,
                 "data": [],
                 "pagination": {
                     "page": page,
