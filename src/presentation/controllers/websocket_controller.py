@@ -14,7 +14,7 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str = "anonymous")
     - client_id: identificador opcional passado via query string, usado apenas para logs.
     """
     logger.info(f"WebSocket connect: client_id={client_id}")
-    await manager.connect(websocket)
+    await manager.connect(websocket, client_id)
 
     try:
         while True:
@@ -22,7 +22,7 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str = "anonymous")
             await websocket.receive_text()
     except WebSocketDisconnect:
         logger.info(f"WebSocket disconnect: client_id={client_id}")
-        await manager.disconnect(websocket)
+        manager.disconnect(client_id)
     except Exception as exc:  # Em caso de erro inesperado, encerra a conexao de forma controlada
         logger.error(f"WebSocket error for client_id={client_id}: {exc}")
-        await manager.disconnect(websocket)
+        manager.disconnect(client_id)
