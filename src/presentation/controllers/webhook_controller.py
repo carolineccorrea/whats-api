@@ -191,3 +191,57 @@ async def cache_status():
         "total_messages": len(webhook_events_cache) + len(test_messages_cache),
         "timestamp": datetime.now().isoformat()
     }
+
+
+@router.get("/ws-status")
+async def websocket_status():
+    """Mostra status das conexões WebSocket ativas."""
+    return {
+        "status": "ok",
+        "active_connections": manager.get_connection_count(),
+        "stats": manager.get_stats(),
+        "timestamp": datetime.now().isoformat()
+    }
+
+
+@router.post("/test-websocket")
+async def test_websocket_broadcast():
+    """Envia uma mensagem de teste para todos os clientes WebSocket conectados."""
+    current_timestamp = int(datetime.now().timestamp() * 1000)
+    
+    test_event = {
+        "event": "message",
+        "session": "default",
+        "id": f"test_ws_{uuid.uuid4().hex[:12]}",
+        "timestamp": current_timestamp,
+        "payload": {
+            "id": f"msg_test_{uuid.uuid4().hex[:12]}",
+            "from": "5521999999999@c.us",
+            "to": "5521990760676@c.us",
+            "fromMe": False,
+            "body": f"🧪 TESTE WEBSOCKET - {datetime.now().strftime('%H:%M:%S')}",
+            "timestamp": current_timestamp // 1000,
+            "hasMedia": False,
+            "type": "chat"
+        }
+    }
+    
+    connections_before = manager.get_connection_count()
+    
+    try:
+        await manager.broadcast_json(test_event)
+        return {
+            "status": "ok",
+            "message": "Test event broadcast successfully!",
+            "active_connections": connections_before,
+            "event_sent": test_event,
+            "timestamp": datetime.now().isoformat()
+        }
+    except Exception as e:
+        logger.error(f"Error broadcasting test: {e}", exc_info=True)
+        return {
+            "status": "error",
+            "message": str(e),
+            "active_connections": connections_before
+        }
+

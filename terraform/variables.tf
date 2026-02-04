@@ -68,3 +68,15 @@ variable "waha_base_url_prod" {
   type        = string
   default     = ""
 }
+
+variable "webhook_url_dev" {
+  description = "Webhook URL for WAHA DEV (FastAPI endpoint)"
+  type        = string
+  default     = ""
+}
+
+variable "webhook_url_prod" {
+  description = "Webhook URL for WAHA PROD (FastAPI endpoint)"
+  type        = string
+  default     = ""
+}

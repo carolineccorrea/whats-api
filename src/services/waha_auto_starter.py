@@ -6,10 +6,14 @@ Módulo responsável por inicializar automaticamente a sessão WAHA quando a API
 import asyncio
 import httpx
 import logging
+import os
 from typing import Optional
 from src.config import settings
 
 logger = logging.getLogger("waha_auto_starter")
+
+# Webhook URL - prioriza variável de ambiente, depois fallback
+WEBHOOK_URL = os.getenv("WEBHOOK_URL", "http://localhost:8000/webhook")
 
 class WAHASessionAutoStarter:
     """Classe responsável por gerenciar o auto-start da sessão WAHA"""
@@ -68,20 +72,21 @@ class WAHASessionAutoStarter:
     async def start_session(self) -> bool:
         """Inicia a sessão WAHA com webhook configurado"""
         try:
-            # Configurar webhook na sessão
+            # Configurar webhook na sessão usando URL dinâmica
             webhook_config = {
                 "name": self.session_name,
                 "webhook": {
-                    "url": "http://wpp-api:8000/webhook",
+                    "url": WEBHOOK_URL,
                     "events": [
                         "message",
+                        "message.any",
                         "message.status",
                         "session.status"
                     ]
                 }
             }
             
-            logger.info(f"🔗 Configurando webhook: http://wpp-api:8000/webhook")
+            logger.info(f"🔗 Configurando webhook: {WEBHOOK_URL}")
             
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.post(

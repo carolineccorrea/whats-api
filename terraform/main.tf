@@ -75,6 +75,13 @@ resource "google_cloud_run_service" "waha_dev" {
           name  = "WAHA_BROWSER_ARGS"
           value = "--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-first-run,--no-zygote,--single-process,--disable-extensions"
         }
+        env {
+          name  = "WEBHOOK_URL"
+          value = coalesce(
+            var.webhook_url_dev != "" ? var.webhook_url_dev : null,
+            try(google_cloud_run_service.fastapi_dev.status[0].url, "") != "" ? "${google_cloud_run_service.fastapi_dev.status[0].url}/webhook" : ""
+          )
+        }
       }
 
       timeout_seconds = 300
@@ -98,6 +105,8 @@ resource "google_cloud_run_service" "waha_dev" {
   lifecycle {
     ignore_changes = [template[0].spec[0].containers[0].image]
   }
+
+  depends_on = [google_cloud_run_service.fastapi_dev]
 }
 
 # WAHA PROD Service
@@ -153,6 +162,13 @@ resource "google_cloud_run_service" "waha_prod" {
           name  = "WAHA_BROWSER_ARGS"
           value = "--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-first-run,--no-zygote,--single-process,--disable-extensions"
         }
+        env {
+          name  = "WEBHOOK_URL"
+          value = coalesce(
+            var.webhook_url_prod != "" ? var.webhook_url_prod : null,
+            try(google_cloud_run_service.fastapi_prod.status[0].url, "") != "" ? "${google_cloud_run_service.fastapi_prod.status[0].url}/webhook" : ""
+          )
+        }
       }
 
       timeout_seconds = 300
@@ -176,9 +192,8 @@ resource "google_cloud_run_service" "waha_prod" {
   lifecycle {
     ignore_changes = [template[0].spec[0].containers[0].image]
   }
-}
 
-# FastAPI DEV Service
+  depends_on = [google_cloud_run_service.fastapi_prod]
 resource "google_cloud_run_service" "fastapi_dev" {
   name     = "wpp-api-dev"
   location = var.region

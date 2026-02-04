@@ -49,6 +49,7 @@ steps:
       - |
         WAHA_BASE_URL=http://localhost:3000,
         WAHA_API_KEY=${_WAHA_API_KEY},
+        WEBHOOK_URL=${_WEBHOOK_URL},
         MONGODB_URI=${_MONGODB_URI},
         MONGODB_DATABASE=${_MONGODB_DATABASE},
         JWT_SECRET_KEY=${_JWT_SECRET_KEY},
@@ -67,6 +68,7 @@ options:
 # Substituições (defina via console ou CLI)
 substitutions:
   _WAHA_API_KEY: 'f1415a892fd9406053d34a62424d0e6da189f3e0aab95a27c28b704fb60e1682d423b93e3cd1e3cf804c732226854069f06e14e774a4bcdbe3dfe93e0c0f0297'
+  _WEBHOOK_URL: 'https://seu-cloud-run-url.run.app/webhook'
   _MONGODB_URI: 'mongodb+srv://seu-mongodb-uri'
   _MONGODB_DATABASE: 'wpp_database'
   _JWT_SECRET_KEY: 'your-super-secret-jwt-key-change-this-in-production-min-32-chars'
