@@ -2,6 +2,11 @@ from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, HTTPException, Query, Depends
 from fastapi.responses import JSONResponse
 from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
+from src.application.use_cases.get_chats import GetChatsUseCase
+from src.application.use_cases.get_chats_detailed import GetChatsDetailedUseCase
+from src.application.use_cases.get_chats_with_messages import GetChatsWithMessagesUseCase
+from src.application.use_cases.get_chat_messages import GetChatMessagesUseCase
+from src.application.use_cases.get_chat_picture import GetChatPictureUseCase
 from src.infrastructure.adapters.waha_service import WAHAService
 from src.infrastructure.cache.cache_factory import get_cache_service
 from src.domain.entities.user import User
@@ -12,8 +17,16 @@ logger = get_logger("chat_controller")
 
 router = APIRouter(tags=["💬 Gestão de Chats"])
 
+# Inicializar serviços
 whatsapp_service = WAHAService()
 cache_service = get_cache_service()
+
+# Inicializar use cases
+get_chats_usecase = GetChatsUseCase(whatsapp_service)
+get_chats_detailed_usecase = GetChatsDetailedUseCase(whatsapp_service)
+get_chats_with_messages_usecase = GetChatsWithMessagesUseCase(whatsapp_service)
+get_chat_messages_usecase = GetChatMessagesUseCase(whatsapp_service)
+get_chat_picture_usecase = GetChatPictureUseCase(whatsapp_service)
 get_all_chat_pictures = GetAllChatPicturesUseCase(whatsapp_service, cache_service)
 
 @router.get("/api/chats", 
@@ -72,18 +85,24 @@ async def get_chats_endpoint(
     """
     try:
         if sort_by:
-            chats = await whatsapp_service.get_chats_detailed(session, sort_by, order)
-            logger.info(f"Retrieved {len(chats)} chats for session {session} sorted by {sort_by} ({order})")
+            # Usar use case para buscar chats detalhados
+            chats = await get_chats_detailed_usecase.execute(
+                session=session,
+                sort_by=sort_by,
+                order=order
+            )
+            logger.info(f"✅ Retrieved {len(chats)} chats sorted by {sort_by} ({order})")
             return {
                 "status": "success",
                 "data": chats,
-                "message": f"Chats retrieved successfully for session {session}",
+                "message": f"Chats retrieved successfully",
                 "count": len(chats),
                 "sort_by": sort_by,
                 "order": order
             }
         else:
-            chats = await whatsapp_service.get_chats(session)
+            # Usar use case para buscar chats simples
+            chats = await get_chats_usecase.execute(session=session)
             return {
                 "success": True, 
                 "chats": [chat.__dict__ for chat in chats],
@@ -91,16 +110,9 @@ async def get_chats_endpoint(
                 "order": "none"
             }
     except Exception as e:
-        logger.error(f"Error in get_chats_endpoint: {str(e)}", exc_info=True)
-        logger.error(f"Exception type: {type(e).__name__}")
-        logger.error(f"Exception repr: {repr(e)}")
-        error_msg = str(e)
+        logger.error(f"❌ Error in get_chats_endpoint: {str(e)}", exc_info=True)
+        logger.warning(f"⚠️ Retornando lista vazia por segurança. Erro: {str(e)[:100]}")
         
-        # Sempre retornar sucesso com lista vazia em caso de erro
-        # Isto evita timeouts e permite que o cliente continue funcionando
-        logger.warning(f"⚠️ Retornando lista vazia por segurança. Erro: {error_msg[:100]}")
-        
-        from fastapi.responses import JSONResponse
         return JSONResponse(
             status_code=200,
             content={
@@ -437,7 +449,8 @@ async def get_chats_with_messages_endpoint(
     try:
         logger.info(f"📥 Request: chats with messages - page={page}, page_size={page_size}, message_count={message_count}")
         
-        result = await whatsapp_service.get_chats_with_messages(
+        # Usar use case para buscar chats com mensagens
+        result = await get_chats_with_messages_usecase.execute(
             session=session,
             page=page,
             page_size=page_size,
