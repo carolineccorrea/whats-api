@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste WebSocket - WPP API</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            max-width: 600px;
+            width: 100%;
+            padding: 30px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+        
+        .control-panel {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #764ba2;
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .status {
+            padding: 12px 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-weight: 500;
+            text-align: center;
+        }
+        
+        .status.connecting {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .messages {
+            border: 2px solid #eee;
+            border-radius: 6px;
+            height: 300px;
+            overflow-y: auto;
+            padding: 15px;
+            background: #f9f9f9;
+            margin-bottom: 15px;
+        }
+        
+        .message {
+            margin-bottom: 12px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            background: white;
+            border-left: 4px solid #667eea;
+            word-wrap: break-word;
+        }
+        
+        .message.system {
+            border-left-color: #ffc107;
+            background: #fffbf0;
+        }
+        
+        .message.error {
+            border-left-color: #dc3545;
+            background: #fff5f5;
+            color: #dc3545;
+        }
+        
+        .timestamp {
+            color: #999;
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+        
+        .info-box {
+            background: #f0f7ff;
+            border: 1px solid #d4e8ff;
+            border-radius: 6px;
+            padding: 12px;
+            margin-top: 15px;
+            font-size: 13px;
+            color: #0066cc;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔌 Teste WebSocket</h1>
+        <p class="subtitle">WPP API - Receba mensagens em tempo real</p>
+        
+        <div class="control-panel">
+            <input type="text" id="clientId" placeholder="ID do Cliente (opcional)" value="test-client">
+            <button id="connectBtn" onclick="connect()">Conectar</button>
+            <button id="disconnectBtn" onclick="disconnect()" disabled>Desconectar</button>
+        </div>
+        
+        <div id="status" class="status disconnected">
+            ● Desconectado
+        </div>
+        
+        <div class="messages" id="messages"></div>
+        
+        <div class="info-box">
+            💡 Envie uma mensagem pelo WhatsApp para testá-lo. As mensagens aparecerão em tempo real aqui.
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let reconnectAttempts = 0;
+        const maxReconnectAttempts = 5;
+        
+        function connect() {
+            const clientId = document.getElementById('clientId').value || 'anonymous';
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws?client_id=${encodeURIComponent(clientId)}`;
+            
+            addMessage(`Conectando a ${wsUrl}...`, 'system');
+            updateStatus('connecting', '⟳ Conectando...');
+            
+            try {
+                ws = new WebSocket(wsUrl);
+                
+                ws.onopen = () => {
+                    addMessage('✅ Conectado ao WebSocket!', 'system');
+                    updateStatus('connected', '● Conectado');
+                    document.getElementById('connectBtn').disabled = true;
+                    document.getElementById('disconnectBtn').disabled = false;
+                    reconnectAttempts = 0;
+                };
+                
+                ws.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        addMessage(JSON.stringify(data, null, 2));
+                    } catch {
+                        addMessage(event.data);
+                    }
+                };
+                
+                ws.onerror = (error) => {
+                    addMessage(`Erro: ${error}`, 'error');
+                    updateStatus('disconnected', '● Erro na conexão');
+                };
+                
+                ws.onclose = () => {
+                    addMessage('❌ Desconectado do WebSocket', 'system');
+                    updateStatus('disconnected', '● Desconectado');
+                    document.getElementById('connectBtn').disabled = false;
+                    document.getElementById('disconnectBtn').disabled = true;
+                    
+                    // Tenta reconectar
+                    if (reconnectAttempts < maxReconnectAttempts) {
+                        reconnectAttempts++;
+                        const delay = Math.pow(2, reconnectAttempts) * 1000;
+                        addMessage(`Tentando reconectar em ${delay/1000}s...`, 'system');
+                        setTimeout(() => {
+                            document.getElementById('clientId').value = clientId;
+                            connect();
+                        }, delay);
+                    }
+                };
+            } catch (error) {
+                addMessage(`Erro ao conectar: ${error.message}`, 'error');
+                updateStatus('disconnected', '● Erro na conexão');
+            }
+        }
+        
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+        
+        function addMessage(text, type = 'message') {
+            const messagesDiv = document.getElementById('messages');
+            const messageEl = document.createElement('div');
+            messageEl.className = `message ${type}`;
+            
+            const timestamp = new Date().toLocaleTimeString('pt-BR');
+            messageEl.innerHTML = `<div class="timestamp">${timestamp}</div><div>${escapeHtml(text)}</div>`;
+            
+            messagesDiv.appendChild(messageEl);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+        
+        function updateStatus(status, text) {
+            const statusEl = document.getElementById('status');
+            statusEl.className = `status ${status}`;
+            statusEl.textContent = text;
+        }
+        
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+        
+        // Auto-conectar ao carregar
+        window.addEventListener('load', () => {
+            connect();
+        });
+    </script>
+</body>
+</html>
