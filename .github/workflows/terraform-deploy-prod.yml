@@ -5,7 +5,9 @@ on:
   push:
     branches: [main, master]
     paths:
-      - 'terraform/**'
+      - 'terraform/environments/prod/**'
+      - 'docker/**'
+      - 'src/**'
       - '.github/workflows/terraform-deploy-prod.yml'
 
 jobs:
@@ -28,50 +30,47 @@ jobs:
           terraform_wrapper: false
 
       - name: Terraform Format Check
-        working-directory: terraform
+        working-directory: terraform/environments/prod
         run: terraform fmt -check || true
         continue-on-error: true
 
       - name: Terraform Init
-        working-directory: terraform
+        working-directory: terraform/environments/prod
         run: terraform init -input=false -upgrade
 
       - name: Terraform Validate
-        working-directory: terraform
+        working-directory: terraform/environments/prod
         run: terraform validate
 
       - name: Terraform Plan
-        working-directory: terraform
+        working-directory: terraform/environments/prod
         env:
-          TF_VAR_project_id: ia-project-462816
+          TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
           TF_VAR_region: us-central1
-          TF_VAR_waha_api_key: fdeed84e8b604aaa844878abd9983878
-          TF_VAR_waha_dashboard_username: admin
-          TF_VAR_waha_dashboard_password: 0c6b0822e5ee4a7d9f2522516865165f
-          TF_VAR_waha_swagger_username: admin
-          TF_VAR_waha_swagger_password: 0c6b0822e5ee4a7d9f2522516865165f
+          TF_VAR_waha_api_key: ${{ secrets.WAHA_API_KEY }}
+          TF_VAR_waha_dashboard_password: ${{ secrets.WAHA_DASHBOARD_PASSWORD }}
+          TF_VAR_waha_swagger_password: ${{ secrets.WAHA_SWAGGER_PASSWORD }}
           TF_VAR_jwt_secret_key: ${{ secrets.JWT_SECRET_KEY }}
-          TF_VAR_mongodb_uri_dev: ${{ secrets.MONGODB_URI_DEV }}
           TF_VAR_mongodb_uri_prod: ${{ secrets.MONGODB_URI_PROD }}
-        run: terraform plan -out=tfplan -input=false -detailed-exitcode || true
+          TF_VAR_webhook_url_prod: ${{ secrets.WEBHOOK_URL_PROD }}
+        run: terraform plan -out=tfplan -input=false
 
       - name: Terraform Apply
-        working-directory: terraform
+        working-directory: terraform/environments/prod
         env:
-          TF_VAR_project_id: ia-project-462816
+          TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
           TF_VAR_region: us-central1
-          TF_VAR_waha_api_key: fdeed84e8b604aaa844878abd9983878
-          TF_VAR_waha_dashboard_username: admin
-          TF_VAR_waha_dashboard_password: 0c6b0822e5ee4a7d9f2522516865165f
-          TF_VAR_waha_swagger_username: admin
-          TF_VAR_waha_swagger_password: 0c6b0822e5ee4a7d9f2522516865165f
+          TF_VAR_waha_api_key: ${{ secrets.WAHA_API_KEY }}
+          TF_VAR_waha_dashboard_password: ${{ secrets.WAHA_DASHBOARD_PASSWORD }}
+          TF_VAR_waha_swagger_password: ${{ secrets.WAHA_SWAGGER_PASSWORD }}
           TF_VAR_jwt_secret_key: ${{ secrets.JWT_SECRET_KEY }}
-          TF_VAR_mongodb_uri_dev: ${{ secrets.MONGODB_URI_DEV }}
           TF_VAR_mongodb_uri_prod: ${{ secrets.MONGODB_URI_PROD }}
+          TF_VAR_webhook_url_prod: ${{ secrets.WEBHOOK_URL_PROD }}
+        run: terraform apply -auto-approve tfplan
+
+      - name: Output URLs
+        working-directory: terraform/environments/prod
         run: |
-          if [ -f tfplan ]; then
-            terraform apply -auto-approve tfplan
-          else
-            echo "⚠️  No plan file found, running apply directly"
-            terraform apply -auto-approve
-          fi
+          echo "🚀 Deployment completed!"
+          echo "WAHA URL: $(terraform output -raw waha_prod_url)"
+          echo "FastAPI URL: $(terraform output -raw fastapi_prod_url)"

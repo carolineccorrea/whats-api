@@ -1,0 +1,25 @@
+module "api_dev" {
+  source = "../../modules/api"
+
+  project_id   = var.project_id
+  region       = var.region
+  service_name = "wpp-api-dev"
+  image        = "us-central1-docker.pkg.dev/${var.project_id}/wpp-api/api:dev"
+
+  cpu    = "1000m"
+  memory = "512Mi"
+
+  min_instances = "0"
+  max_instances = "10"
+
+  env_vars = {
+    WAHA_BASE_URL  = module.waha_dev.service_url
+    WAHA_API_KEY   = var.waha_api_key
+    MONGODB_URI    = var.mongodb_uri_dev
+    JWT_SECRET_KEY = var.jwt_secret_key
+    ENVIRONMENT    = "dev"
+    WEBHOOK_URL    = "${module.api_dev.service_url}/webhook"
+  }
+
+  allow_unauthenticated = true
+}
