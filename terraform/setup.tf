@@ -1,3 +1,7 @@
+# ==========================================
+# Terraform Setup - Artifact Registry
+# ==========================================
+
 terraform {
   required_providers {
     google = {
@@ -7,19 +11,15 @@ terraform {
   }
 }
 
-provider "google" {
-  project = var.project_id
-  region  = var.region
-}
-
 # Artifact Registry Repository
 resource "google_artifact_registry_repository" "docker" {
-  location      = var.region
+  location      = "us-central1"
   repository_id = "wpp-api"
   description   = "Docker images for WPP API and WAHA services"
   format        = "DOCKER"
+  project       = "ia-project-462816"
 }
 
 output "artifact_registry_url" {
-  value = "${var.region}-docker.pkg.dev/${var.project_id}/wpp-api"
+  value = "us-central1-docker.pkg.dev/ia-project-462816/wpp-api"
 }
