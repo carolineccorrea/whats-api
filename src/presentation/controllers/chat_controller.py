@@ -89,6 +89,8 @@ async def get_chats_endpoint(
             }
     except Exception as e:
         logger.error(f"Error in get_chats_endpoint: {str(e)}", exc_info=True)
+        logger.error(f"Exception type: {type(e).__name__}")
+        logger.error(f"Exception repr: {repr(e)}")
         error_msg = str(e)
         
         # Verificar se é erro de store não habilitado
