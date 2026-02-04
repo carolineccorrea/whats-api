@@ -21,6 +21,11 @@ ENV WHATSAPP_HOOK_QRCODE_GENERATION=true
 # Engine NOWEB - mais leve e estável para Cloud Run
 ENV WHATSAPP_DEFAULT_ENGINE=NOWEB
 
+# NOWEB Store Configuration (obrigatório para receber mensagens)
+ENV WHATSAPP_NOWEB_STORE_ENABLED=true
+ENV WHATSAPP_NOWEB_STORE_FULL_SYNC=true
+ENV WHATSAPP_NOWEB_STORE_UPDATE_SETTING_FROM_SERVER=true
+
 # Mongo Persistence
 ENV WHATSAPP_API_SESSION_STORAGE=mongodb
 ENV MONGODB_URL="mongodb+srv://soolid:2345meia78@cluster0.iyexn.mongodb.net/wpp_api?retryWrites=true&w=majority"
