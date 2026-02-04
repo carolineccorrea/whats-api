@@ -146,10 +146,13 @@ class WAHAService(IWhatsAppService):
                 error_msg = response.get("response", "Unknown error")
                 status_code = response.get("status_code", 500)
                 logger.error(f"❌ API WAHA retornou erro {status_code}: {error_msg}")
+                logger.debug(f"   Response dict: {response}")
+                logger.debug(f"   Status code type: {type(status_code)}, value: {status_code}")
                 
                 # Se 422 (validação), significa que o store não está habilitado
-                if status_code == 422:
-                    logger.info("💡 Dica: NOWEB store pode não estar habilitado. Reinicie a sessão.")
+                # Tratar tanto int quanto string
+                if status_code == 422 or status_code == "422":
+                    logger.info("💡 Status 422: NOWEB store pode não estar habilitado. Retornando lista vazia.")
                     # Retornar lista vazia ao invés de falhar
                     self._set_cache_chats(session, [])
                     return []
@@ -161,7 +164,8 @@ class WAHAService(IWhatsAppService):
                     return _chats_cache[key]
                 
                 # Se não houver cache, lançar erro
-                raise Exception(f"WAHA API error: {error_msg}")
+                logger.error(f"❌ Erro não-recuperável com status {status_code}: {error_msg}")
+                raise Exception(f"WAHA API error ({status_code}): {error_msg}")
             
             if not isinstance(response, list):
                 logger.warning(f"Resposta inesperada ao buscar chats: {type(response)}")
@@ -310,10 +314,12 @@ class WAHAService(IWhatsAppService):
                 error_msg = response.get("response", "Unknown error")
                 status_code = response.get("status_code", 500)
                 logger.error(f"❌ API WAHA retornou erro {status_code}: {error_msg}")
+                logger.debug(f"   Status code type: {type(status_code)}, value: {status_code}")
                 
                 # Se 422 (validação), significa que o store não está habilitado
-                if status_code == 422:
-                    logger.info("💡 Dica: NOWEB store pode não estar habilitado. Retornando lista vazia.")
+                # Tratar tanto int quanto string
+                if status_code == 422 or status_code == "422":
+                    logger.info("💡 Status 422: NOWEB store pode não estar habilitado. Retornando lista vazia.")
                     # Retornar lista vazia com cache
                     cache_key = f"chats_detailed_{session}_{sort_by}_{order}"
                     self._set_cache_chats(session, [])
