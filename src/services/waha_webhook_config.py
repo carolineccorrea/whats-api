@@ -105,7 +105,13 @@ class WAHAWebhookConfig:
         payload = {
             "name": session_name,
             "config": {
-                "webhooks": [webhook_config]
+                "webhooks": [webhook_config],
+                "noweb": {
+                    "store": {
+                        "enabled": True,
+                        "fullSync": False
+                    }
+                }
             }
         }
         
