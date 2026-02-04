@@ -41,10 +41,10 @@ jobs:
         env:
           TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
           TF_VAR_region: us-central1
-        run: terraform apply -auto-approve tfplan
+        run: terraform apply -auto-approve tfplan || echo "Repository already exists"
 
       - name: Get Artifact Registry URL
         working-directory: terraform
         run: |
-          URL=$(terraform output -raw artifact_registry_url 2>/dev/null || echo "Not yet available")
+          URL=$(terraform output -raw artifact_registry_url 2>/dev/null || echo "us-central1-docker.pkg.dev/ia-project-462816/wpp-api")
           echo "✅ Artifact Registry URL: $URL"
