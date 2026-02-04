@@ -365,3 +365,104 @@ async def get_single_chat_picture_endpoint(
                 "message": "Ocorreu um erro ao tentar recuperar a foto. Por favor, tente novamente."
             }
         )
+
+@router.get("/api/chats/with-messages",
+    summary="💬 Listar Chats com Últimas Mensagens (Paginado)",
+    description="""
+    Obtém lista de chats **com suas últimas mensagens**, totalmente paginado e otimizado.
+    
+    ## 🔄 **Parâmetros:**
+    
+    - **`page`** (default: 0) - Página da paginação (0-based)
+    - **`page_size`** (default: 20) - Quantos chats por página (1-100)
+    - **`sort_by`** (default: "smart") - smart, timestamp, unread, name, pinned
+    - **`order`** (default: "desc") - Direção: asc ou desc
+    - **`message_count`** (default: 5) - Quantas últimas mensagens por chat (1-50)
+    
+    ## 📋 **Exemplos:**
+    ```
+    GET /api/chats/with-messages
+    GET /api/chats/with-messages?page=0&page_size=20&message_count=5
+    GET /api/chats/with-messages?sort_by=unread&message_count=10
+    GET /api/chats/with-messages?page=1&page_size=15&sort_by=timestamp&message_count=3
+    ```
+    
+    ## ⚡ **Otimizações:**
+    - Carregamento paralelo de mensagens (asyncio.gather)
+    - Cache inteligente de chats
+    - Paginação para menos overhead
+    - Timeout reduzido em requisições
+    
+    ## 📤 **Resposta:**
+    ```json
+    {
+      "status": "success",
+      "data": [
+        {
+          "chat": { "id": "...", "name": "...", "unreadCount": 2 },
+          "lastMessages": [
+            { "body": "Oi", "timestamp": 1234, "fromMe": false },
+            { "body": "Opa!", "timestamp": 1235, "fromMe": true }
+          ]
+        }
+      ],
+      "pagination": {
+        "page": 0,
+        "page_size": 20,
+        "total_chats": 227,
+        "total_pages": 12,
+        "has_next": true,
+        "has_previous": false,
+        "message_count_per_chat": 5
+      }
+    }
+    ```
+    """,
+    response_description="Chats com últimas mensagens paginado",
+    tags=["💬 Gestão de Chats", "🆕 Novos Recursos"])
+async def get_chats_with_messages_endpoint(
+    page: int = Query(0, ge=0, description="Página (0-based)"),
+    page_size: int = Query(20, ge=1, le=100, description="Chats por página (1-100)"),
+    sort_by: str = Query("smart", description="Ordenação: smart, timestamp, unread, name, pinned"),
+    order: str = Query("desc", description="Direção: asc ou desc"),
+    message_count: int = Query(5, ge=1, le=50, description="Mensagens por chat (1-50)"),
+    session: str = "default"
+) -> Dict[str, Any]:
+    """
+    Get chats with last messages, paginated and optimized.
+    """
+    try:
+        logger.info(f"📥 Request: chats with messages - page={page}, page_size={page_size}, message_count={message_count}")
+        
+        result = await whatsapp_service.get_chats_with_messages(
+            session=session,
+            page=page,
+            page_size=page_size,
+            sort_by=sort_by,
+            order=order,
+            message_count=message_count
+        )
+        
+        logger.info(f"✅ Retornando {len(result['data'])} chats com mensagens")
+        return result
+        
+    except Exception as e:
+        logger.error(f"❌ Error in get_chats_with_messages_endpoint: {str(e)}", exc_info=True)
+        
+        return JSONResponse(
+            status_code=200,
+            content={
+                "status": "error",
+                "error": str(e)[:100],
+                "data": [],
+                "pagination": {
+                    "page": page,
+                    "page_size": page_size,
+                    "total_chats": 0,
+                    "total_pages": 0,
+                    "has_next": False,
+                    "has_previous": False
+                },
+                "message": "Erro ao buscar chats com mensagens. Tente novamente em breve."
+            }
+        )

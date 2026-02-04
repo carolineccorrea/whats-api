@@ -386,7 +386,9 @@ class WAHAService(IWhatsAppService):
             self._set_cache_chats(session, chats_data)
             
             return chats_data
-
+            
+        except Exception as e:
+            logger.error(f"❌ Erro em get_chats_detailed: {str(e)}", exc_info=True)
             raise
     
     def _sort_chats_detailed(self, chats_data: List[Dict], sort_by: str, order: str) -> List[Dict]:
@@ -599,3 +601,122 @@ class WAHAService(IWhatsAppService):
                 "session": session
             }
         )
+
+    async def get_chats_with_messages(
+        self, 
+        session: str, 
+        page: int = 0, 
+        page_size: int = 20, 
+        sort_by: str = "smart", 
+        order: str = "desc",
+        message_count: int = 5
+    ) -> Dict[str, Any]:
+        """
+        Busca chats com últimas mensagens de forma paginada e otimizada.
+        
+        Args:
+            session: Nome da sessão
+            page: Página (0-based)
+            page_size: Quantos chats por página (padrão 20)
+            sort_by: Critério de ordenação (smart, timestamp, unread, name, pinned)
+            order: Ordem (asc, desc)
+            message_count: Quantas últimas mensagens por chat (padrão 5)
+            
+        Returns:
+            Dict com chats, mensagens e info de paginação
+        """
+        try:
+            logger.info(f"📱 Buscando chats com mensagens - page={page}, page_size={page_size}, message_count={message_count}")
+            
+            # 1. Buscar todos os chats (com cache)
+            chats = await self.get_chats_detailed(session, sort_by, order)
+            total_chats = len(chats)
+            
+            # 2. Calcular paginação
+            start_idx = page * page_size
+            end_idx = start_idx + page_size
+            chats_paginated = chats[start_idx:end_idx]
+            has_next = end_idx < total_chats
+            
+            logger.info(f"📄 Página {page}: chats {start_idx}-{end_idx-1} de {total_chats}")
+            
+            # 3. Buscar mensagens em paralelo para todos os chats da página
+            async def fetch_messages_for_chat(chat_data):
+                try:
+                    messages = await self._request_with_retry(
+                        "GET",
+                        f"/api/{session}/chats/{chat_data['id']}/messages",
+                        max_retries=2,
+                        initial_delay=0.3,
+                        timeout=5.0
+                    )
+                    
+                    # Verificar se é erro
+                    if isinstance(messages, dict) and messages.get("error"):
+                        logger.warning(f"⚠️ Erro ao buscar mensagens do chat {chat_data['id']}: {messages.get('response')}")
+                        return []
+                    
+                    if not isinstance(messages, list):
+                        logger.warning(f"Resposta inesperada para mensagens do chat {chat_data['id']}")
+                        return []
+                    
+                    # Pegar apenas as últimas N mensagens
+                    last_messages = messages[-message_count:] if len(messages) > 0 else []
+                    logger.debug(f"✅ Recuperadas {len(last_messages)} mensagens do chat {chat_data['id']}")
+                    return last_messages
+                    
+                except Exception as e:
+                    logger.warning(f"❌ Erro ao buscar mensagens do chat {chat_data['id']}: {str(e)}")
+                    return []
+            
+            # Executar requisições de mensagens em paralelo
+            logger.info(f"🔄 Buscando mensagens em paralelo para {len(chats_paginated)} chats...")
+            messages_tasks = [fetch_messages_for_chat(chat) for chat in chats_paginated]
+            all_messages = await asyncio.gather(*messages_tasks, return_exceptions=True)
+            
+            # 4. Montar resposta com chats + mensagens
+            result_data = []
+            for chat, messages in zip(chats_paginated, all_messages):
+                # Tratar exceções do gather
+                if isinstance(messages, Exception):
+                    logger.warning(f"Exception no gather para chat {chat.get('id')}: {messages}")
+                    messages = []
+                
+                result_data.append({
+                    "chat": chat,
+                    "lastMessages": messages
+                })
+            
+            logger.info(f"✅ Retornando {len(result_data)} chats com mensagens")
+            
+            return {
+                "status": "success",
+                "data": result_data,
+                "pagination": {
+                    "page": page,
+                    "page_size": page_size,
+                    "total_chats": total_chats,
+                    "total_pages": (total_chats + page_size - 1) // page_size,
+                    "has_next": has_next,
+                    "has_previous": page > 0,
+                    "message_count_per_chat": message_count
+                },
+                "sort_by": sort_by,
+                "order": order
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ Erro ao buscar chats com mensagens: {str(e)}", exc_info=True)
+            return {
+                "status": "error",
+                "error": str(e),
+                "data": [],
+                "pagination": {
+                    "page": page,
+                    "page_size": page_size,
+                    "total_chats": 0,
+                    "total_pages": 0,
+                    "has_next": False,
+                    "has_previous": False
+                }
+            }
