@@ -167,6 +167,86 @@ class WAHASessionAutoStarter:
         else:
             logger.info(f"❓ Status desconhecido ({session_status}) - iniciando com webhook...")
             return await self.start_session()
+    
+    async def monitor_and_recover_session(self):
+        """
+        Monitora continuamente o status da sessão e tenta recuperar se falhar.
+        Executa em loop infinito durante toda a vida da aplicação.
+        
+        Estratégia:
+        - Check a cada 30 segundos se a sessão está OK
+        - Se FAILED, tenta reiniciar imediatamente
+        - Implementa exponential backoff para falhas repetidas
+        """
+        logger.info(f"🔍 Monitor de sessão iniciado para '{self.session_name}'")
+        
+        consecutive_failures = 0
+        max_consecutive_failures = 3
+        base_retry_delay = 5.0
+        
+        while True:
+            try:
+                await asyncio.sleep(30)  # Check a cada 30 segundos
+                
+                session_status = await self.get_session_status()
+                
+                if session_status is None:
+                    # Sessão ainda não existe - não fazer nada
+                    consecutive_failures = 0
+                    continue
+                
+                elif session_status == "FAILED":
+                    consecutive_failures += 1
+                    logger.warning(f"⚠️ Sessão FALHOU! (tentativa de recuperação {consecutive_failures}/{max_consecutive_failures})")
+                    
+                    # Calcular delay com exponential backoff
+                    retry_delay = base_retry_delay * (2 ** (consecutive_failures - 1))
+                    logger.info(f"⏳ Aguardando {retry_delay}s antes de tentar reiniciar...")
+                    
+                    await asyncio.sleep(retry_delay)
+                    
+                    # Tentar reiniciar
+                    logger.info(f"🔄 Tentando reiniciar sessão '{self.session_name}'...")
+                    try:
+                        async with httpx.AsyncClient(timeout=self.timeout) as client:
+                            # Parar a sessão
+                            await client.post(
+                                f"{self.base_url}/api/sessions/{self.session_name}/stop",
+                                headers=self._get_headers()
+                            )
+                            await asyncio.sleep(2)
+                        
+                        # Iniciar a sessão
+                        success = await self.start_session()
+                        if success:
+                            logger.info(f"✅ Sessão reiniciada com sucesso!")
+                            consecutive_failures = 0
+                        else:
+                            logger.error(f"❌ Falha ao reiniciar sessão")
+                            
+                    except Exception as e:
+                        logger.error(f"❌ Erro ao tentar reiniciar sessão: {e}")
+                    
+                    # Se muitas falhas consecutivas, dar aviso
+                    if consecutive_failures >= max_consecutive_failures:
+                        logger.critical(f"🚨 Sessão falhou {consecutive_failures} vezes consecutivas! Pode precisar de intervenção manual.")
+                        # Resetar contador para tentar novamente em 5 minutos
+                        consecutive_failures = 0
+                        await asyncio.sleep(300)  # Esperar 5 minutos antes de tentar novamente
+                
+                elif session_status in ["WORKING", "SCAN_QR_CODE", "STARTING"]:
+                    # Sessão está saudável
+                    consecutive_failures = 0
+                    logger.debug(f"✅ Sessão '{self.session_name}' está OK ({session_status})")
+                
+                else:
+                    # Status desconhecido - reseta contador
+                    consecutive_failures = 0
+                    logger.debug(f"📱 Status da sessão: {session_status}")
+                    
+            except Exception as e:
+                logger.error(f"❌ Erro no monitor de sessão: {e}")
+                await asyncio.sleep(10)  # Aguardar antes de tentar novamente
 
 # Instância global para uso na aplicação
 waha_auto_starter = WAHASessionAutoStarter()
@@ -174,7 +254,7 @@ waha_auto_starter = WAHASessionAutoStarter()
 async def start_waha_session_on_startup():
     """
     Função principal para ser chamada no startup da aplicação.
-    Executa o auto-start em background para não bloquear a inicialização da API.
+    Executa o auto-start e o monitor em background para não bloquear a inicialização da API.
     """
     try:
         if not waha_auto_starter.auto_start_enabled:
@@ -182,7 +262,14 @@ async def start_waha_session_on_startup():
             return
             
         logger.info(f"🤖 Auto-start habilitado para sessão '{waha_auto_starter.session_name}'")
+        
+        # Inicia o auto-start da sessão
         asyncio.create_task(waha_auto_starter.auto_start_session())
         logger.info("✅ Auto-start da sessão WAHA iniciado em background")
+        
+        # Inicia o monitor de recuperação da sessão
+        asyncio.create_task(waha_auto_starter.monitor_and_recover_session())
+        logger.info("✅ Monitor de recuperação da sessão WAHA iniciado em background")
+        
     except Exception as e:
         logger.error(f"❌ Erro ao iniciar auto-start da sessão WAHA: {e}")
