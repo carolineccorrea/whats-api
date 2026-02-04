@@ -33,7 +33,6 @@ resource "google_artifact_registry_repository" "docker" {
   format        = "DOCKER"
   
   lifecycle {
-    ignore_changes = [all]
     prevent_destroy = true
   }
 }
