@@ -6,8 +6,9 @@ module "waha_dev" {
   service_name = "waha-dev"
   image        = "us-central1-docker.pkg.dev/${var.project_id}/wpp-api/waha:dev"
 
-  cpu    = "4000m"
-  memory = "4Gi"
+  # NOWEB é mais leve, não precisa de tanto recurso
+  cpu    = "1000m"
+  memory = "1Gi"
 
   min_instances = "1"
   max_instances = "3"

@@ -1,7 +1,7 @@
-FROM devlikeapro/waha:latest
+FROM devlikeapro/waha:noweb
 
 # ==========================================
-# WAHA Configuration - Com Credenciais Hardcoded
+# WAHA Configuration - NOWEB Engine (leve, sem Puppeteer)
 # ==========================================
 
 # Credenciais fixas
@@ -18,8 +18,8 @@ ENV WHATSAPP_API_WORKERS=1
 ENV WHATSAPP_HOOK_QR_GENERATION=true
 ENV WHATSAPP_HOOK_QRCODE_GENERATION=true
 
-# Chromium para Cloud Run
-ENV WAHA_BROWSER_ARGS="--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-first-run,--no-zygote,--single-process,--disable-extensions"
+# Engine NOWEB - mais leve e estável para Cloud Run
+ENV WHATSAPP_DEFAULT_ENGINE=NOWEB
 
 # Mongo Persistence
 ENV WHATSAPP_API_SESSION_STORAGE=mongodb
