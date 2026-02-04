@@ -2,6 +2,7 @@ from typing import List, Dict, Any
 import httpx
 import base64
 import asyncio
+import time
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.domain.entities.chat import Chat
 from src.infrastructure.adapters.waha_client import WAHAClient
@@ -9,56 +10,147 @@ from src.logger import get_logger
 
 logger = get_logger("waha_service")
 
+# Cache em memória com TTL para chats
+_chats_cache = {}
+_chats_cache_timestamps = {}
+CHATS_CACHE_TTL = 60  # Cache por 60 segundos
+
 class WAHAService(IWhatsAppService):
     def __init__(self):
         self.client = WAHAClient()
     
-    async def _request_with_retry(self, method: str, endpoint: str, max_retries: int = 3, initial_delay: float = 1.0) -> Any:
+    async def _request_with_retry(self, method: str, endpoint: str, max_retries: int = 5, initial_delay: float = 0.5, timeout: float = 10.0) -> Any:
         """
-        Executa uma requisição com retry e exponential backoff.
+        Executa uma requisição com retry agressivo e timeout.
         
         Args:
             method: GET, POST, PUT, DELETE
             endpoint: Endpoint WAHA
-            max_retries: Número máximo de tentativas
-            initial_delay: Delay inicial em segundos
+            max_retries: Número máximo de tentativas (aumentado)
+            initial_delay: Delay inicial em segundos (reduzido)
+            timeout: Timeout por tentativa em segundos
             
         Returns:
             Resposta da API
         """
         last_error = None
+        last_response = None
         
         for attempt in range(max_retries):
             try:
-                response = await self.client.request(method, endpoint)
-                return response
+                # Usar asyncio.wait_for para timeout por tentativa
+                response = await asyncio.wait_for(
+                    self.client.request(method, endpoint),
+                    timeout=timeout
+                )
+                
+                # Verificar se é erro HTTP (dict com "error": True)
+                if isinstance(response, dict) and response.get("error"):
+                    last_response = response
+                    status_code = response.get("status_code", 500)
+                    logger.warning(f"⚠️ Erro HTTP {status_code} na tentativa {attempt + 1}/{max_retries}")
+                    
+                    # Não retentar em certos tipos de erro
+                    if status_code in [401, 403, 404, 422]:  # Erro de autenticação, permission, not found, validation
+                        logger.error(f"❌ Erro não-retentável: {status_code}")
+                        last_error = Exception(f"Erro {status_code}: {response}")
+                        break
+                    
+                    last_error = Exception(f"HTTP {status_code}: {response.get('response', '')}")
+                else:
+                    # Sucesso!
+                    logger.info(f"✅ Requisição bem-sucedida na tentativa {attempt + 1}")
+                    return response
+                
+            except asyncio.TimeoutError:
+                last_error = Exception(f"Timeout na tentativa {attempt + 1}/{max_retries}")
+                logger.warning(f"⚠️ Timeout na tentativa {attempt + 1}/{max_retries} para {endpoint}")
+                
             except Exception as e:
                 last_error = e
-                if attempt < max_retries - 1:
-                    delay = initial_delay * (2 ** attempt)  # Exponential backoff: 1s, 2s, 4s
-                    logger.warning(f"⚠️ Tentativa {attempt + 1}/{max_retries} falhou para {endpoint}. Aguardando {delay}s antes de retentar...")
-                    logger.warning(f"   Erro: {str(e)[:100]}")
-                    await asyncio.sleep(delay)
-                else:
-                    logger.error(f"❌ Todas as {max_retries} tentativas falharam para {endpoint}")
+                logger.warning(f"⚠️ Erro na tentativa {attempt + 1}/{max_retries}: {str(e)[:100]}")
+            
+            # Se não foi a última tentativa, aguardar antes de retentar
+            if attempt < max_retries - 1:
+                delay = initial_delay * (2 ** attempt)  # Exponential backoff: 0.5s, 1s, 2s, 4s, 8s
+                logger.info(f"   Aguardando {delay:.1f}s antes de retentar... ({attempt + 2}/{max_retries})")
+                await asyncio.sleep(delay)
         
-        raise last_error if last_error else Exception(f"Falha em {method} {endpoint} após {max_retries} tentativas")
+        logger.error(f"❌ Todas as {max_retries} tentativas falharam para {endpoint}")
+        if last_response and isinstance(last_response, dict) and last_response.get("error"):
+            raise Exception(f"WAHA API error: {last_response.get('response', 'Unknown error')}")
+        raise last_error if last_error else Exception(f"Falha em {method} {endpoint}")
+    
+    def _get_cache_key(self, session: str) -> str:
+        """Gera chave de cache para uma sessão"""
+        return f"chats_{session}"
+    
+    def _is_cache_valid(self, session: str) -> bool:
+        """Verifica se cache está válido (não expirou)"""
+        key = self._get_cache_key(session)
+        if key not in _chats_cache_timestamps:
+            return False
+        elapsed = time.time() - _chats_cache_timestamps[key]
+        is_valid = elapsed < CHATS_CACHE_TTL
+        if is_valid:
+            logger.debug(f"✅ Cache de chats para {session} ainda válido ({int(elapsed)}s de {CHATS_CACHE_TTL}s)")
+        else:
+            logger.debug(f"⏰ Cache de chats para {session} expirou ({int(elapsed)}s)")
+        return is_valid
+    
+    def _get_cached_chats(self, session: str) -> Any:
+        """Obtém chats do cache se disponível"""
+        key = self._get_cache_key(session)
+        if key in _chats_cache and self._is_cache_valid(session):
+            logger.info(f"📦 Usando cache de chats para {session}")
+            return _chats_cache[key]
+        return None
+    
+    def _set_cache_chats(self, session: str, chats: Any) -> None:
+        """Salva chats no cache"""
+        key = self._get_cache_key(session)
+        _chats_cache[key] = chats
+        _chats_cache_timestamps[key] = time.time()
+        logger.debug(f"💾 Cache de chats para {session} atualizado")
 
     async def get_chats(self, session: str, sort_by: str = None, order: str = "desc") -> List[Chat]:
         try:
-            logger.info(f"Buscando chats para sessão: {session}")
+            logger.info(f"📱 Buscando chats para sessão: {session}")
             
-            # Usar retry com exponential backoff
-            response = await self._request_with_retry("GET", f"/api/{session}/chats", max_retries=3, initial_delay=1.0)
+            # 1. Verificar cache primeiro
+            cached = self._get_cached_chats(session)
+            if cached is not None:
+                return cached
+            
+            logger.info(f"🌐 Cache miss, buscando da API WAHA...")
+            
+            # 2. Fazer requisição com retry agressivo
+            response = await self._request_with_retry(
+                "GET", 
+                f"/api/{session}/chats",
+                max_retries=5,
+                initial_delay=0.5,
+                timeout=10.0
+            )
+            
+            # Verificar se é erro
+            if isinstance(response, dict) and response.get("error"):
+                error_msg = response.get("response", "Unknown error")
+                logger.error(f"❌ API WAHA retornou erro: {error_msg}")
+                
+                # Tentar usar cache expirado como fallback
+                key = self._get_cache_key(session)
+                if key in _chats_cache:
+                    logger.warning(f"⚠️ Usando cache expirado como fallback")
+                    return _chats_cache[key]
+                
+                raise Exception(f"WAHA API error: {error_msg}")
             
             if not isinstance(response, list):
                 logger.warning(f"Resposta inesperada ao buscar chats: {type(response)}")
-                if isinstance(response, dict) and "error" in response:
-                    logger.error(f"Erro da API WAHA: {response['error']}")
-                    raise ValueError(f"API WAHA error: {response['error']}")
                 return []
             
-            logger.info(f"Encontrados {len(response)} chats para sessão {session}")
+            logger.info(f"✅ Encontrados {len(response)} chats para sessão {session}")
             
             chats_data = []
             for chat in response:
@@ -78,7 +170,9 @@ class WAHAService(IWhatsAppService):
             
             if sort_by:
                 chats_data = self._sort_chats(chats_data, sort_by, order)
-            return [
+            
+            # 3. Transformar em objetos Chat e cachear
+            chats = [
                 Chat(
                     id=chat_data["id"],
                     name=chat_data["name"],
@@ -86,8 +180,18 @@ class WAHAService(IWhatsAppService):
                 for chat_data in chats_data
             ]
             
+            # Salvar no cache
+            self._set_cache_chats(session, chats)
+            
+            return chats
+            
         except Exception as e:
-            logger.error(f"Erro ao buscar chats: {str(e)}")
+            logger.error(f"❌ Erro ao buscar chats: {str(e)}")
+            # Tentar usar cache expirado como fallback
+            key = self._get_cache_key(session)
+            if key in _chats_cache:
+                logger.warning(f"⚠️ Usando cache expirado como fallback")
+                return _chats_cache[key]
             raise
     
     def _sort_chats(self, chats_data: List[Dict], sort_by: str, order: str) -> List[Dict]:
@@ -165,20 +269,44 @@ class WAHAService(IWhatsAppService):
             Lista de chats com dados completos
         """
         try:
-            logger.info(f"Buscando chats detalhados para sessão: {session} (ordenação: {sort_by} {order})")
+            logger.info(f"📱 Buscando chats detalhados para sessão: {session} (ordenação: {sort_by} {order})")
             
-            # Usar retry com exponential backoff
-            response = await self._request_with_retry("GET", f"/api/{session}/chats", max_retries=3, initial_delay=1.0)
+            # 1. Verificar cache primeiro
+            cache_key = f"chats_detailed_{session}_{sort_by}_{order}"
+            if cache_key in _chats_cache and self._is_cache_valid(session):
+                logger.info(f"📦 Usando cache de chats detalhados")
+                return _chats_cache[cache_key]
+            
+            logger.info(f"🌐 Buscando da API WAHA...")
+            
+            # 2. Fazer requisição com retry agressivo
+            response = await self._request_with_retry(
+                "GET", 
+                f"/api/{session}/chats",
+                max_retries=5,
+                initial_delay=0.5,
+                timeout=10.0
+            )
+            
+            # Verificar se é erro
+            if isinstance(response, dict) and response.get("error"):
+                error_msg = response.get("response", "Unknown error")
+                logger.error(f"❌ API WAHA retornou erro: {error_msg}")
+                
+                # Tentar usar cache expirado como fallback
+                cache_key = f"chats_detailed_{session}_{sort_by}_{order}"
+                if cache_key in _chats_cache:
+                    logger.warning(f"⚠️ Usando cache expirado como fallback")
+                    return _chats_cache[cache_key]
+                
+                raise Exception(f"WAHA API error: {error_msg}")
             
             # Validar e processar o resultado
             if not isinstance(response, list):
                 logger.warning(f"Resposta inesperada ao buscar chats: {type(response)}")
-                if isinstance(response, dict) and "error" in response:
-                    logger.error(f"Erro da API WAHA: {response['error']}")
-                    raise ValueError(f"API WAHA error: {response['error']}")
                 return []
             
-            logger.info(f"Encontrados {len(response)} chats para sessão {session}")
+            logger.info(f"✅ Encontrados {len(response)} chats para sessão {session}")
             
             # Processar e enriquecer dados dos chats
             chats_data = []
@@ -216,10 +344,12 @@ class WAHAService(IWhatsAppService):
                 chats_data = self._sort_chats_detailed(chats_data, sort_by, order)
                 logger.info(f"Chats ordenados por: {sort_by} ({order})")
             
-            return chats_data
+            # Salvar no cache
+            cache_key = f"chats_detailed_{session}_{sort_by}_{order}"
+            self._set_cache_chats(session, chats_data)
             
-        except Exception as e:
-            logger.error(f"Erro ao buscar chats detalhados: {str(e)}")
+            return chats_data
+
             raise
     
     def _sort_chats_detailed(self, chats_data: List[Dict], sort_by: str, order: str) -> List[Dict]:

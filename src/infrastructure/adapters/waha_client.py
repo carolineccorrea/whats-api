@@ -150,10 +150,28 @@ class WAHAClient:
                 except Exception as e:
                     logger.debug(f"Could not preview response content: {e}")
 
-                response.raise_for_status()
-
+                # Não raise_for_status() aqui para permitir retry em caso de erro
+                # A lógica de tratamento de erros será feita em um nível superior
+                
                 if raw_response:
                     return response
+                
+                # Se status code é erro, retorna um dict com erro
+                if response.status_code >= 400:
+                    logger.warning(f"[WAHA] ⚠️ Status {response.status_code}: {response.text[:200]}")
+                    try:
+                        error_data = response.json()
+                        return {
+                            "error": True,
+                            "status_code": response.status_code,
+                            "response": error_data
+                        }
+                    except:
+                        return {
+                            "error": True,
+                            "status_code": response.status_code,
+                            "response": response.text[:500]
+                        }
                 
                 content_type = response.headers.get('content-type', '')
                 logger.debug(f"Processing response with content type: {content_type}")
@@ -186,12 +204,13 @@ class WAHAClient:
                         return {"error": f"Failed to get response text: {str(e)}"}
 
         except httpx.HTTPStatusError as e:
-            logger.error(f"HTTP error in proxy {method} {endpoint}: {e.response.status_code} - {e.response.text}")
-            # Log completo para debug, mas lança exceção limpa
-            raise HTTPException(
-                status_code=e.response.status_code, 
-                detail="Erro ao comunicar com o serviço WhatsApp. Por favor, tente novamente."
-            )
+            logger.error(f"HTTP error in {method} {endpoint}: {e.response.status_code} - {e.response.text[:200]}")
+            # Retorna dict de erro ao invés de lançar HTTPException
+            return {
+                "error": True,
+                "status_code": e.response.status_code,
+                "response": "Erro ao comunicar com o serviço WhatsApp"
+            }
         except Exception as e:
             logger.error(f"Error in proxy {method} {endpoint}: {e}")
             # Log completo para debug, mas lança exceção limpa
