@@ -208,11 +208,15 @@ class WAHAService(IWhatsAppService):
             
         except Exception as e:
             logger.error(f"❌ Erro ao buscar chats: {str(e)}")
+            logger.error(f"   Tipo de exceção: {type(e).__name__}")
+            logger.error(f"   Full exception: {repr(e)}", exc_info=True)
+            
             # Tentar usar cache expirado como fallback
             key = self._get_cache_key(session)
             if key in _chats_cache:
                 logger.warning(f"⚠️ Usando cache expirado como fallback")
                 return _chats_cache[key]
+            
             raise
     
     def _sort_chats(self, chats_data: List[Dict], sort_by: str, order: str) -> List[Dict]:
