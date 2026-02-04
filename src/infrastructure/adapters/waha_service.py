@@ -143,19 +143,29 @@ class WAHAService(IWhatsAppService):
             
             # Verificar se é erro
             if isinstance(response, dict) and response.get("error"):
-                error_msg = response.get("response", "Unknown error")
                 status_code = response.get("status_code", 500)
+                error_data = response.get("response", {})
+                
+                # Extrair mensagem de erro - pode ser dict ou string
+                if isinstance(error_data, dict):
+                    error_msg = error_data.get("message", str(error_data))
+                else:
+                    error_msg = str(error_data)
+                
                 logger.error(f"❌ API WAHA retornou erro {status_code}: {error_msg}")
                 logger.debug(f"   Response dict: {response}")
                 logger.debug(f"   Status code type: {type(status_code)}, value: {status_code}")
                 
+                # Se a mensagem contém "Enable NOWEB store", é erro de store não habilitado
+                if "Enable NOWEB store" in error_msg:
+                    logger.error("❌ NOWEB store não está habilitado na sessão")
+                    raise Exception("Enable NOWEB store: A sessão não tem armazenamento NOWEB habilitado. Recrie a sessão com config.noweb.store.enabled=true e config.noweb.store.full_sync=true")
+                
                 # Se 422 (validação), significa que o store não está habilitado
                 # Tratar tanto int quanto string
                 if status_code == 422 or status_code == "422":
-                    logger.info("💡 Status 422: NOWEB store pode não estar habilitado. Retornando lista vazia.")
-                    # Retornar lista vazia ao invés de falhar
-                    self._set_cache_chats(session, [])
-                    return []
+                    logger.error("❌ Status 422: NOWEB store não está habilitado na sessão")
+                    raise Exception("Enable NOWEB store: A sessão não tem armazenamento NOWEB habilitado. Recrie a sessão com config.noweb.store.enabled=true e config.noweb.store.full_sync=true")
                 
                 # Tentar usar cache expirado como fallback para outros erros
                 key = self._get_cache_key(session)
@@ -315,19 +325,29 @@ class WAHAService(IWhatsAppService):
             
             # Verificar se é erro
             if isinstance(response, dict) and response.get("error"):
-                error_msg = response.get("response", "Unknown error")
                 status_code = response.get("status_code", 500)
+                error_data = response.get("response", {})
+                
+                # Extrair mensagem de erro - pode ser dict ou string
+                if isinstance(error_data, dict):
+                    error_msg = error_data.get("message", str(error_data))
+                else:
+                    error_msg = str(error_data)
+                
                 logger.error(f"❌ API WAHA retornou erro {status_code}: {error_msg}")
                 logger.debug(f"   Status code type: {type(status_code)}, value: {status_code}")
+                logger.debug(f"   Full error data: {error_data}")
+                
+                # Se a mensagem contém "Enable NOWEB store", é erro de store não habilitado
+                if "Enable NOWEB store" in error_msg:
+                    logger.error("❌ NOWEB store não está habilitado na sessão")
+                    raise Exception("Enable NOWEB store: A sessão não tem armazenamento NOWEB habilitado. Recrie a sessão com config.noweb.store.enabled=true e config.noweb.store.full_sync=true")
                 
                 # Se 422 (validação), significa que o store não está habilitado
                 # Tratar tanto int quanto string
                 if status_code == 422 or status_code == "422":
-                    logger.info("💡 Status 422: NOWEB store pode não estar habilitado. Retornando lista vazia.")
-                    # Retornar lista vazia com cache
-                    cache_key = f"chats_detailed_{session}_{sort_by}_{order}"
-                    self._set_cache_chats(session, [])
-                    return []
+                    logger.error("❌ Status 422: NOWEB store não está habilitado na sessão")
+                    raise Exception("Enable NOWEB store: A sessão não tem armazenamento NOWEB habilitado. Recrie a sessão com config.noweb.store.enabled=true")
                 
                 # Tentar usar cache expirado como fallback para outros erros
                 cache_key = f"chats_detailed_{session}_{sort_by}_{order}"
@@ -718,8 +738,22 @@ class WAHAService(IWhatsAppService):
             if "Enable NOWEB store" in error_str:
                 error_type = "store_not_enabled"
                 error_message = "NOWEB store não está habilitado na sessão"
-                suggestion = "Recrie a sessão com config.noweb.store.enabled=true"
+                suggestion = "Recrie a sessão com config.noweb.store.enabled=true e config.noweb.store.full_sync=true"
+            elif "config.noweb.store" in error_str:
+                error_type = "store_not_enabled"
+                error_message = "NOWEB store não está habilitado na sessão"
+                suggestion = "Recrie a sessão com config.noweb.store.enabled=true e config.noweb.store.full_sync=true"
+            elif "'message': 'Enable NOWEB store" in error_str:
+                # Dict formatado como string que contém a mensagem
+                error_type = "store_not_enabled"
+                error_message = "NOWEB store não está habilitado na sessão"
+                suggestion = "Recrie a sessão com config.noweb.store.enabled=true e config.noweb.store.full_sync=true"
+            elif "status_code" in error_str and ("422" in error_str or "400" in error_str):
+                error_type = "store_not_enabled"
+                error_message = "NOWEB store não está habilitado na sessão"
+                suggestion = "Recrie a sessão com config.noweb.store.enabled=true e config.noweb.store.full_sync=true"
             elif "Bad Request" in error_str or "400" in error_str:
+                # Poderia ser erro de store, mas se não contiver Enable NOWEB, é outro erro
                 error_type = "bad_request"
                 error_message = "Requisição inválida para WAHA"
             elif "Timeout" in error_str:
