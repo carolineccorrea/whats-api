@@ -3,6 +3,8 @@
 # ==========================================
 
 terraform {
+  required_version = ">= 1.0"
+  
   required_providers {
     google = {
       source  = "hashicorp/google"
@@ -11,13 +13,17 @@ terraform {
   }
 }
 
+provider "google" {
+  project = "ia-project-462816"
+  region  = "us-central1"
+}
+
 # Artifact Registry Repository
 resource "google_artifact_registry_repository" "docker" {
   location      = "us-central1"
   repository_id = "wpp-api"
   description   = "Docker images for WPP API and WAHA services"
   format        = "DOCKER"
-  project       = "ia-project-462816"
 }
 
 output "artifact_registry_url" {
