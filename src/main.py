@@ -137,7 +137,7 @@ app.include_router(websocket_controller.router)  # Rotas: /ws
 async def startup_event():
     """Startup event: Initialize database, log environment variables and auto-start WAHA session."""
     import os
-    from src.services.waha_auto_starter import start_waha_session_on_startup
+    from src.infrastructure.services.waha_auto_starter import start_waha_session_on_startup
     from src.infrastructure.database.mongodb import init_database
     from src.infrastructure.services.dependency_container import get_initialize_session_usecase, get_session_initializer
     
