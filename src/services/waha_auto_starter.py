@@ -70,37 +70,23 @@ class WAHASessionAutoStarter:
             return None
     
     async def start_session(self) -> bool:
-        """Inicia a sessão WAHA com webhook configurado"""
+        """Inicia a sessão WAHA sem webhook no body (WAHA não suporta)"""
         try:
-            # Configurar webhook na sessão usando URL dinâmica
-            webhook_config = {
-                "webhook": {
-                    "url": WEBHOOK_URL,
-                    "events": [
-                        "message",
-                        "message.any",
-                        "message.status",
-                        "session.status"
-                    ]
-                }
-            }
-            
-            logger.info(f"🔗 Configurando webhook: {WEBHOOK_URL}")
+            logger.info(f"🚀 Iniciando sessão '{self.session_name}'...")
             
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                # Usar endpoint de start específico com webhook
+                # Iniciar sessão (sem webhook no body - WAHA não aceita)
                 response = await client.post(
                     f"{self.base_url}/api/sessions/{self.session_name}/start",
-                    json=webhook_config,
                     headers=self._get_headers()
                 )
                 
                 if response.status_code in [200, 201]:
-                    logger.info(f"🚀 Sessão '{self.session_name}' iniciada com webhook configurado!")
-                    # Aguardar 2 segundos para a sessão estabilizar
-                    await asyncio.sleep(2)
-                    # Verificar e reconfigurar webhook se necessário
-                    await self.ensure_webhook_configured()
+                    logger.info(f"✅ Sessão '{self.session_name}' iniciada!")
+                    # Aguardar 3 segundos para a sessão estabilizar
+                    await asyncio.sleep(3)
+                    # Configurar webhook APÓS a sessão estar ativa
+                    await self.configure_webhook()
                     return True
                 else:
                     logger.warning(f"⚠️ Falha ao iniciar sessão: {response.status_code} - {response.text}")
@@ -110,50 +96,77 @@ class WAHASessionAutoStarter:
             logger.error(f"❌ Erro ao iniciar sessão: {e}")
             return False
     
-    async def ensure_webhook_configured(self) -> bool:
-        """Garante que o webhook está configurado na sessão"""
+    async def configure_webhook(self) -> bool:
+        """Configura webhook usando PUT com config.webhooks (única forma que WAHA aceita)"""
         try:
-            webhook_config = {
-                "webhook": {
-                    "url": WEBHOOK_URL,
-                    "events": [
-                        "message",
-                        "message.any",
-                        "message.status",
-                        "session.status"
-                    ]
+            logger.info(f"🔗 Configurando webhook via PUT: {WEBHOOK_URL}")
+            
+            # Payload correto para WAHA - usar config.webhooks (array)
+            payload = {
+                "name": self.session_name,
+                "config": {
+                    "webhooks": [{
+                        "url": WEBHOOK_URL,
+                        "events": [
+                            "message",           # Mensagens recebidas
+                            "message.any",       # Qualquer mensagem (incluindo suas)
+                            "message.ack",       # Status de entrega/leitura
+                            "session.status"     # Mudanças de status da sessão
+                        ]
+                    }]
                 }
             }
             
-            logger.info(f"🔗 Garantindo webhook configurado: {WEBHOOK_URL}")
-            
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                # Tentar parar a sessão primeiro
-                stop_response = await client.post(
-                    f"{self.base_url}/api/sessions/{self.session_name}/stop",
-                    headers=self._get_headers()
-                )
-                logger.debug(f"Stop response: {stop_response.status_code}")
-                
-                # Aguardar parar
-                await asyncio.sleep(2)
-                
-                # Reiniciar com webhook
-                response = await client.post(
-                    f"{self.base_url}/api/sessions/{self.session_name}/start",
-                    json=webhook_config,
+                response = await client.put(
+                    f"{self.base_url}/api/sessions/{self.session_name}",
+                    json=payload,
                     headers=self._get_headers()
                 )
                 
                 if response.status_code in [200, 201]:
-                    logger.info(f"✅ Webhook garantidamente configurado para '{self.session_name}'")
+                    logger.info(f"✅ Webhook configurado com sucesso!")
+                    logger.debug(f"   URL: {WEBHOOK_URL}")
+                    logger.debug(f"   Eventos: message, message.any, message.ack, session.status")
                     return True
                 else:
-                    logger.warning(f"⚠️ Falha ao reconfigurar webhook: {response.status_code}")
+                    logger.warning(f"⚠️ Falha ao configurar webhook: {response.status_code}")
+                    try:
+                        logger.debug(f"   Resposta: {response.json()}")
+                    except:
+                        logger.debug(f"   Resposta: {response.text}")
                     return False
                     
         except Exception as e:
-            logger.error(f"❌ Erro ao garantir webhook: {e}")
+            logger.error(f"❌ Erro ao configurar webhook: {e}")
+            return False
+    
+    async def ensure_webhook_configured(self) -> bool:
+        """Garante que o webhook está configurado (verifica e reaplica se necessário)"""
+        try:
+            # Obter status da sessão para verificar webhook
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.get(
+                    f"{self.base_url}/api/sessions/{self.session_name}",
+                    headers=self._get_headers()
+                )
+                
+                if response.status_code == 200:
+                    session_data = response.json()
+                    webhooks = session_data.get("config", {}).get("webhooks", [])
+                    
+                    if webhooks and len(webhooks) > 0:
+                        logger.debug(f"✅ Webhook já está configurado na sessão")
+                        return True
+                    else:
+                        logger.warning(f"⚠️ Webhook não está configurado - reconfigurando...")
+                        return await self.configure_webhook()
+                else:
+                    logger.warning(f"⚠️ Não consegui verificar webhook: {response.status_code}")
+                    return False
+                    
+        except Exception as e:
+            logger.error(f"❌ Erro ao verificar webhook: {e}")
             return False
     
     async def wait_for_waha_availability(self, max_attempts: int = 10, delay: float = 3.0):
