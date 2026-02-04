@@ -36,3 +36,4 @@ CMD ["node", "/app/dist/main.js"]
 # Trigger WAHA
 # Force WAHA redeploy with new resources
 # trigger
+# retry
