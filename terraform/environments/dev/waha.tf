@@ -6,11 +6,11 @@ module "waha_dev" {
   service_name = "waha-dev"
   image        = "us-central1-docker.pkg.dev/${var.project_id}/wpp-api/waha:dev"
 
-  cpu    = "2000m"
-  memory = "2Gi"
+  cpu    = "4000m"
+  memory = "4Gi"
 
-  min_instances = "0"
-  max_instances = "5"
+  min_instances = "1"
+  max_instances = "3"
 
   waha_api_key            = var.waha_api_key
   waha_dashboard_password = var.waha_dashboard_password
