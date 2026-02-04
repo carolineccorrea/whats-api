@@ -12,7 +12,8 @@ class Settings:
         _waha_base_url if _waha_base_url and _waha_base_url.startswith(('http://', 'https://'))
         else "https://waha-dev-5rg74alv5a-uc.a.run.app"  # Fallback para DEV
     )
-    WAHA_API_KEY: str = os.getenv("WAHA_API_KEY", "")
+    # WAHA API Key - Hardcoded
+    WAHA_API_KEY: str = "fdeed84e8b604aaa844878abd9983878"
     BROKER_PORT: int = int(os.getenv("BROKER_PORT", "8000"))
     BROKER_HOST: str = os.getenv("BROKER_HOST", "0.0.0.0")
     CORS_ORIGINS: list = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
