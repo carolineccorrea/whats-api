@@ -117,21 +117,27 @@ class WAHAClient:
                     elif method.upper() == "DELETE":
                         response = await client.delete(url, params=params)
                     else:
-                        raise HTTPException(status_code=405, detail=f"Método não suportado")
+                        return {
+                            "error": True,
+                            "status_code": 405,
+                            "response": "Método não suportado"
+                        }
                                 
                 except httpx.RequestError as e:
                     logger.error(f"[WAHA] ❌ Erro na requisição: {str(e)}")
-                    raise HTTPException(
-                        status_code=502, 
-                        detail="Erro ao conectar com o serviço WhatsApp. Verifique se o serviço está ativo."
-                    )
+                    return {
+                        "error": True,
+                        "status_code": 502,
+                        "response": "Erro ao conectar com o serviço WhatsApp. Verifique se o serviço está ativo."
+                    }
                 
                 if response is None:
                     logger.error("[WAHA] ❌ Nenhuma resposta recebida")
-                    raise HTTPException(
-                        status_code=502, 
-                        detail="Não foi possível obter resposta do serviço WhatsApp."
-                    )
+                    return {
+                        "error": True,
+                        "status_code": 502,
+                        "response": "Não foi possível obter resposta do serviço WhatsApp."
+                    }
 
                 # Log request info
                 logger.debug(f"Making {method} request to: {url}")
