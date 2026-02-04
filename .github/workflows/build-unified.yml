@@ -1,0 +1,104 @@
+name: Build & Deploy Unified Image
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - 'docker/Dockerfile.unified'
+      - 'src/**'
+      - '.github/workflows/build-unified.yml'
+  workflow_dispatch:
+
+env:
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: us-central1
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for GCR
+        run: gcloud auth configure-docker
+
+      - name: Get short SHA
+        id: vars
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t gcr.io/${{ env.GCP_PROJECT_ID }}/wpp-api-unified:latest \
+            -t gcr.io/${{ env.GCP_PROJECT_ID }}/wpp-api-unified:${{ steps.vars.outputs.short_sha }} \
+            -f docker/Dockerfile.unified \
+            .
+
+      - name: Push to Container Registry
+        run: |
+          docker push gcr.io/${{ env.GCP_PROJECT_ID }}/wpp-api-unified:latest
+          docker push gcr.io/${{ env.GCP_PROJECT_ID }}/wpp-api-unified:${{ steps.vars.outputs.short_sha }}
+
+      - name: Deploy to Cloud Run (DEV)
+        if: github.ref == 'refs/heads/dev'
+        run: |
+          gcloud run deploy wpp-api-dev \
+            --image=gcr.io/${{ env.GCP_PROJECT_ID }}/wpp-api-unified:latest \
+            --region=${{ env.GCP_REGION }} \
+            --platform=managed \
+            --allow-unauthenticated \
+            --port=8080 \
+            --memory=2Gi \
+            --cpu=2 \
+            --timeout=300 \
+            --min-instances=0 \
+            --max-instances=10 \
+            --set-env-vars \
+            WAHA_BASE_URL=http://localhost:3000,\
+            WAHA_API_KEY=${{ secrets.WAHA_API_KEY }},\
+            WEBHOOK_URL=${{ secrets.WEBHOOK_URL_DEV }},\
+            MONGODB_URI=${{ secrets.MONGODB_URI_DEV }},\
+            MONGODB_DATABASE=wpp_database,\
+            JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
+            BROKER_PORT=8080,\
+            BROKER_HOST=0.0.0.0
+
+      - name: Deploy to Cloud Run (PROD)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          gcloud run deploy wpp-api-prod \
+            --image=gcr.io/${{ env.GCP_PROJECT_ID }}/wpp-api-unified:latest \
+            --region=${{ env.GCP_REGION }} \
+            --platform=managed \
+            --allow-unauthenticated \
+            --port=8080 \
+            --memory=2Gi \
+            --cpu=2 \
+            --timeout=300 \
+            --min-instances=1 \
+            --max-instances=20 \
+            --set-env-vars \
+            WAHA_BASE_URL=http://localhost:3000,\
+            WAHA_API_KEY=${{ secrets.WAHA_API_KEY }},\
+            WEBHOOK_URL=${{ secrets.WEBHOOK_URL_PROD }},\
+            MONGODB_URI=${{ secrets.MONGODB_URI_PROD }},\
+            MONGODB_DATABASE=wpp_database,\
+            JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},\
+            BROKER_PORT=8080,\
+            BROKER_HOST=0.0.0.0

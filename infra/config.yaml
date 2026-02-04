@@ -1,0 +1,112 @@
+# ==========================================
+# WPP-API - Infrastructure Configuration
+# Centraliza todas as configs de infra
+# ==========================================
+
+# GCP Project
+gcp:
+  project_id: "ia-project-462816"
+  region: "us-central1"
+  artifact_registry: "cloud-run-source-deploy"
+
+# WAHA - WhatsApp HTTP API
+waha:
+  # Credenciais (hardcoded por enquanto)
+  api_key: "fdeed84e8b604aaa844878abd9983878"
+  dashboard_username: "admin"
+  dashboard_password: "0c6b0822e5ee4a7d9f2522516865165f"
+  swagger_username: "admin"
+  swagger_password: "0c6b0822e5ee4a7d9f2522516865165f"
+  
+  # Configurações
+  enable_swagger: true
+  workers: 1
+  browser_args: "--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-first-run,--no-zygote,--single-process,--disable-extensions"
+  
+  # MongoDB
+  session_storage: "mongodb"
+  mongodb_url: "mongodb+srv://soolid:2345meia78@cluster0.iyexn.mongodb.net/wpp_api?retryWrites=true&w=majority"
+  
+  # Cloud Run Resources
+  port: 3000
+  cpu: "2"
+  memory: "2Gi"
+  timeout_seconds: 300
+
+# FastAPI - Proxy/Broker
+fastapi:
+  port: 8080
+  
+  # Development
+  dev:
+    cpu: "1"
+    memory: "512Mi"
+    min_instances: 0
+    max_instances: 10
+    jwt_secret_key: "sua-chave-jwt-super-secreta-min-32-chars-dev"
+    mongodb_database: "wpp_database"
+    mongodb_uri: "mongodb+srv://usuario:senha@seu-mongodb-dev"
+    log_level: "DEBUG"
+    enable_swagger: true
+  
+  # Production
+  prod:
+    cpu: "2"
+    memory: "1Gi"
+    min_instances: 1
+    max_instances: 20
+    jwt_secret_key: "sua-chave-jwt-super-secreta-min-32-chars-prod"
+    mongodb_database: "wpp_database_prod"
+    mongodb_uri: "mongodb+srv://usuario:senha@seu-mongodb-prod"
+    log_level: "INFO"
+    enable_swagger: false
+
+# Webhook
+webhook:
+  # Auto-detecta da URL do FastAPI se vazio
+  dev_url: ""
+  prod_url: ""
+  secret: "sua-chave-webhook-secreta"
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# Docker
+docker:
+  registry_dev: "us-central1-docker.pkg.dev"
+  registry_prod: "us-central1-docker.pkg.dev"
+  images:
+    waha: "wpp-api-waha"
+    api: "wpp-api"
+    unified: "wpp-api-unified"
+
+# Cloud Build
+cloudbuild:
+  machine_type: "E2_HIGHCPU_8"
+  logging: "CLOUD_LOGGING_ONLY"
+  timeout_seconds: 1800
+
+# Services
+services:
+  waha_dev: "wpp-api-waha-dev"
+  waha_prod: "wpp-api-waha-prod"
+  api_dev: "wpp-api-dev"
+  api_prod: "wpp-api-prod"
+
+# Health Checks
+health_checks:
+  interval_seconds: 30
+  timeout_seconds: 10
+  start_period_seconds: 40
+  retries: 3
+
+# Autoscaling
+autoscaling:
+  dev:
+    min_instances: 0
+    max_instances: 10
+  prod:
+    min_instances: 1
+    max_instances: 20

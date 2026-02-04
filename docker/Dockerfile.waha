@@ -1,5 +1,9 @@
 FROM devlikeapro/waha:latest
 
+# ==========================================
+# WAHA Configuration - Com Credenciais Hardcoded
+# ==========================================
+
 # Credenciais fixas
 ENV WAHA_API_KEY=fdeed84e8b604aaa844878abd9983878
 ENV WAHA_DASHBOARD_USERNAME=admin
@@ -7,7 +11,7 @@ ENV WAHA_DASHBOARD_PASSWORD=0c6b0822e5ee4a7d9f2522516865165f
 ENV WHATSAPP_SWAGGER_USERNAME=admin
 ENV WHATSAPP_SWAGGER_PASSWORD=0c6b0822e5ee4a7d9f2522516865165f
 
-# Config
+# Configurações do WhatsApp API
 ENV WHATSAPP_API_ENABLE_SWAGGER=true
 ENV WHATSAPP_API_WORKERS=1
 
@@ -18,8 +22,11 @@ ENV WAHA_BROWSER_ARGS="--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-u
 ENV WHATSAPP_API_SESSION_STORAGE=mongodb
 ENV MONGODB_URL="mongodb+srv://soolid:2345meia78@cluster0.iyexn.mongodb.net/wpp_api?retryWrites=true&w=majority"
 
-# Porta exposta
 EXPOSE 3000
 
-# Comando padrão (herdado da imagem base, mas explícito para clareza)
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+  CMD curl -f http://localhost:3000/api/server/status || exit 1
+
+# Comando padrão (herdado da imagem base)
 CMD ["node", "/app/dist/main.js"]

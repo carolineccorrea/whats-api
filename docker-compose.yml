@@ -50,7 +50,7 @@ services:
   wpp-api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile.api
     container_name: wpp-api-app
     ports:
       - "8000:8000"
