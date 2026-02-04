@@ -97,6 +97,10 @@ class WAHASessionAutoStarter:
                 
                 if response.status_code in [200, 201]:
                     logger.info(f"🚀 Sessão '{self.session_name}' iniciada com webhook configurado!")
+                    # Aguardar 2 segundos para a sessão estabilizar
+                    await asyncio.sleep(2)
+                    # Verificar e reconfigurar webhook se necessário
+                    await self.ensure_webhook_configured()
                     return True
                 else:
                     logger.warning(f"⚠️ Falha ao iniciar sessão: {response.status_code} - {response.text}")
@@ -104,6 +108,52 @@ class WAHASessionAutoStarter:
                     
         except Exception as e:
             logger.error(f"❌ Erro ao iniciar sessão: {e}")
+            return False
+    
+    async def ensure_webhook_configured(self) -> bool:
+        """Garante que o webhook está configurado na sessão"""
+        try:
+            webhook_config = {
+                "webhook": {
+                    "url": WEBHOOK_URL,
+                    "events": [
+                        "message",
+                        "message.any",
+                        "message.status",
+                        "session.status"
+                    ]
+                }
+            }
+            
+            logger.info(f"🔗 Garantindo webhook configurado: {WEBHOOK_URL}")
+            
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                # Tentar parar a sessão primeiro
+                stop_response = await client.post(
+                    f"{self.base_url}/api/sessions/{self.session_name}/stop",
+                    headers=self._get_headers()
+                )
+                logger.debug(f"Stop response: {stop_response.status_code}")
+                
+                # Aguardar parar
+                await asyncio.sleep(2)
+                
+                # Reiniciar com webhook
+                response = await client.post(
+                    f"{self.base_url}/api/sessions/{self.session_name}/start",
+                    json=webhook_config,
+                    headers=self._get_headers()
+                )
+                
+                if response.status_code in [200, 201]:
+                    logger.info(f"✅ Webhook garantidamente configurado para '{self.session_name}'")
+                    return True
+                else:
+                    logger.warning(f"⚠️ Falha ao reconfigurar webhook: {response.status_code}")
+                    return False
+                    
+        except Exception as e:
+            logger.error(f"❌ Erro ao garantir webhook: {e}")
             return False
     
     async def wait_for_waha_availability(self, max_attempts: int = 10, delay: float = 3.0):
@@ -237,7 +287,15 @@ class WAHASessionAutoStarter:
                 elif session_status in ["WORKING", "SCAN_QR_CODE", "STARTING"]:
                     # Sessão está saudável
                     consecutive_failures = 0
-                    logger.debug(f"✅ Sessão '{self.session_name}' está OK ({session_status})")
+                    # Se estiver WORKING, garantir que o webhook está configurado
+                    if session_status == "WORKING":
+                        logger.debug(f"✅ Sessão '{self.session_name}' está OK (WORKING) - verificando webhook")
+                        try:
+                            await self.ensure_webhook_configured()
+                        except Exception as e:
+                            logger.warning(f"⚠️ Erro ao garantir webhook: {e}")
+                    else:
+                        logger.debug(f"✅ Sessão '{self.session_name}' está OK ({session_status})")
                 
                 else:
                     # Status desconhecido - reseta contador
