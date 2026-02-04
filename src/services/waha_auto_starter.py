@@ -100,6 +100,8 @@ class WAHASessionAutoStarter:
         """Configura webhook usando PUT com config.webhooks (única forma que WAHA aceita)"""
         try:
             logger.info(f"🔗 Configurando webhook via PUT: {WEBHOOK_URL}")
+            logger.debug(f"   Base URL: {self.base_url}")
+            logger.debug(f"   Session: {self.session_name}")
             
             # Payload correto para WAHA - usar config.webhooks (array)
             payload = {
@@ -117,6 +119,8 @@ class WAHASessionAutoStarter:
                 }
             }
             
+            logger.debug(f"   Payload: {payload}")
+            
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.put(
                     f"{self.base_url}/api/sessions/{self.session_name}",
@@ -124,26 +128,30 @@ class WAHASessionAutoStarter:
                     headers=self._get_headers()
                 )
                 
+                logger.debug(f"   Response status: {response.status_code}")
+                
                 if response.status_code in [200, 201]:
                     logger.info(f"✅ Webhook configurado com sucesso!")
-                    logger.debug(f"   URL: {WEBHOOK_URL}")
-                    logger.debug(f"   Eventos: message, message.any, message.ack, session.status")
+                    logger.info(f"   URL: {WEBHOOK_URL}")
+                    logger.info(f"   Eventos: message, message.any, message.ack, session.status")
                     return True
                 else:
                     logger.warning(f"⚠️ Falha ao configurar webhook: {response.status_code}")
                     try:
-                        logger.debug(f"   Resposta: {response.json()}")
+                        resp_json = response.json()
+                        logger.debug(f"   Resposta: {resp_json}")
                     except:
                         logger.debug(f"   Resposta: {response.text}")
                     return False
                     
         except Exception as e:
-            logger.error(f"❌ Erro ao configurar webhook: {e}")
+            logger.error(f"❌ Erro ao configurar webhook: {e}", exc_info=True)
             return False
     
     async def ensure_webhook_configured(self) -> bool:
         """Garante que o webhook está configurado (verifica e reaplica se necessário)"""
         try:
+            logger.info(f"🔍 Verificando webhook da sessão '{self.session_name}'...")
             # Obter status da sessão para verificar webhook
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.get(
@@ -156,17 +164,22 @@ class WAHASessionAutoStarter:
                     webhooks = session_data.get("config", {}).get("webhooks", [])
                     
                     if webhooks and len(webhooks) > 0:
-                        logger.debug(f"✅ Webhook já está configurado na sessão")
+                        logger.info(f"✅ Webhook já está configurado: {webhooks[0].get('url')}")
                         return True
                     else:
-                        logger.warning(f"⚠️ Webhook não está configurado - reconfigurando...")
-                        return await self.configure_webhook()
+                        logger.warning(f"⚠️ Webhook não está configurado - reconfigurando agora...")
+                        result = await self.configure_webhook()
+                        if result:
+                            logger.info(f"✅ Webhook reconfigurado com sucesso!")
+                        else:
+                            logger.error(f"❌ Falha ao reconfigurar webhook")
+                        return result
                 else:
                     logger.warning(f"⚠️ Não consegui verificar webhook: {response.status_code}")
                     return False
                     
         except Exception as e:
-            logger.error(f"❌ Erro ao verificar webhook: {e}")
+            logger.error(f"❌ Erro ao verificar webhook: {e}", exc_info=True)
             return False
     
     async def wait_for_waha_availability(self, max_attempts: int = 10, delay: float = 3.0):
