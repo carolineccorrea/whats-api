@@ -74,7 +74,6 @@ class WAHASessionAutoStarter:
         try:
             # Configurar webhook na sessão usando URL dinâmica
             webhook_config = {
-                "name": self.session_name,
                 "webhook": {
                     "url": WEBHOOK_URL,
                     "events": [
@@ -89,8 +88,9 @@ class WAHASessionAutoStarter:
             logger.info(f"🔗 Configurando webhook: {WEBHOOK_URL}")
             
             async with httpx.AsyncClient(timeout=self.timeout) as client:
+                # Usar endpoint de start específico com webhook
                 response = await client.post(
-                    f"{self.base_url}/api/sessions/start",
+                    f"{self.base_url}/api/sessions/{self.session_name}/start",
                     json=webhook_config,
                     headers=self._get_headers()
                 )
