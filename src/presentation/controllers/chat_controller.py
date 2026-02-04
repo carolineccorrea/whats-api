@@ -30,7 +30,7 @@ from src.logger import get_logger
 
 logger = get_logger("chat_controller")
 
-router = APIRouter(tags=["💬 Gestão de Chats"], prefix="/api")
+router = APIRouter(tags=["💬 Gestão de Chats"])
 
 
 # ============================================================================
