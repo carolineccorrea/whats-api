@@ -8,7 +8,7 @@ from src.domain.entities.user import User
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api", tags=["📤 Envio de Mensagens"], dependencies=[Depends(get_current_active_user)])
+router = APIRouter(tags=["📤 Envio de Mensagens"], dependencies=[Depends(get_current_active_user)])
 
 message_service = WAHAMessageService()
 send_message = SendMessageUseCase(message_service)
