@@ -152,18 +152,12 @@ class WAHASessionAutoStarter:
             
         elif session_status in ['STARTING', 'SCAN_QR_CODE', 'WORKING']:
             logger.info(f"✅ Sessão já está ativa ({session_status})")
-            logger.warning("⚠️ Webhook pode não estar configurado - reiniciando sessão para garantir...")
-            # Reiniciar para garantir webhook
-            try:
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
-                    await client.post(
-                        f"{self.base_url}/api/sessions/{self.session_name}/stop",
-                        headers=self._get_headers()
-                    )
-                    await asyncio.sleep(3)  # Aguardar sessão parar completamente
-            except:
-                pass
-            return await self.start_session()
+            if session_status == 'WORKING':
+                logger.info("🎉 Sessão WAHA está funcionando normalmente - mantendo conexão ativa!")
+            elif session_status == 'SCAN_QR_CODE':
+                logger.warning("⚠️ Aguardando scan do QR code... Não reiniciando para não perder o código")
+            # NÃO reinicia a sessão se já está ativa - mantém conexão permanente!
+            return True
             
         else:
             logger.info(f"❓ Status desconhecido ({session_status}) - iniciando com webhook...")
