@@ -213,8 +213,9 @@ class WAHAClient:
             }
         except Exception as e:
             logger.error(f"Error in proxy {method} {endpoint}: {e}")
-            # Log completo para debug, mas lança exceção limpa
-            raise HTTPException(
-                status_code=500, 
-                detail="Erro interno ao processar a requisição. Por favor, tente novamente."
-            )
+            # Retorna dict de erro ao invés de lançar exceção
+            return {
+                "error": True,
+                "status_code": 500,
+                "response": "Erro interno ao processar a requisição"
+            }
