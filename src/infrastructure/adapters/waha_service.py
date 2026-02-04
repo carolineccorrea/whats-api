@@ -38,17 +38,24 @@ class WAHAService(IWhatsAppService):
         
         for attempt in range(max_retries):
             try:
+                logger.info(f"🔄 Tentativa {attempt + 1}/{max_retries} para {method} {endpoint}")
+                
                 # Usar asyncio.wait_for para timeout por tentativa
                 response = await asyncio.wait_for(
                     self.client.request(method, endpoint),
                     timeout=timeout
                 )
                 
+                logger.debug(f"   Resposta tipo: {type(response).__name__}")
+                if isinstance(response, dict):
+                    logger.debug(f"   Keys: {response.keys()}")
+                
                 # Verificar se é erro HTTP (dict com "error": True)
                 if isinstance(response, dict) and response.get("error"):
                     last_response = response
                     status_code = response.get("status_code", 500)
                     logger.warning(f"⚠️ Erro HTTP {status_code} na tentativa {attempt + 1}/{max_retries}")
+                    logger.debug(f"   Resposta: {response}")
                     
                     # Não retentar em certos tipos de erro
                     if status_code in [401, 403, 404, 422]:  # Erro de autenticação, permission, not found, validation
@@ -73,12 +80,14 @@ class WAHAService(IWhatsAppService):
             # Se não foi a última tentativa, aguardar antes de retentar
             if attempt < max_retries - 1:
                 delay = initial_delay * (2 ** attempt)  # Exponential backoff: 0.5s, 1s, 2s, 4s, 8s
-                logger.info(f"   Aguardando {delay:.1f}s antes de retentar... ({attempt + 2}/{max_retries})")
+                logger.info(f"   ⏳ Aguardando {delay:.1f}s antes de retentar... ({attempt + 2}/{max_retries})")
                 await asyncio.sleep(delay)
         
         logger.error(f"❌ Todas as {max_retries} tentativas falharam para {endpoint}")
         if last_response and isinstance(last_response, dict) and last_response.get("error"):
-            raise Exception(f"WAHA API error: {last_response.get('response', 'Unknown error')}")
+            error_response = last_response.get('response', 'Unknown error')
+            logger.error(f"   Último erro: {error_response}")
+            raise Exception(f"WAHA API error: {error_response}")
         raise last_error if last_error else Exception(f"Falha em {method} {endpoint}")
     
     def _get_cache_key(self, session: str) -> str:
@@ -128,7 +137,7 @@ class WAHAService(IWhatsAppService):
             response = await self._request_with_retry(
                 "GET", 
                 f"/api/{session}/chats",
-                max_retries=5,
+                max_retries=3,
                 initial_delay=0.5,
                 timeout=10.0
             )
@@ -136,14 +145,23 @@ class WAHAService(IWhatsAppService):
             # Verificar se é erro
             if isinstance(response, dict) and response.get("error"):
                 error_msg = response.get("response", "Unknown error")
-                logger.error(f"❌ API WAHA retornou erro: {error_msg}")
+                status_code = response.get("status_code", 500)
+                logger.error(f"❌ API WAHA retornou erro {status_code}: {error_msg}")
                 
-                # Tentar usar cache expirado como fallback
+                # Se 422 (validação), significa que o store não está habilitado
+                if status_code == 422:
+                    logger.info("💡 Dica: NOWEB store pode não estar habilitado. Reinicie a sessão.")
+                    # Retornar lista vazia ao invés de falhar
+                    self._set_cache_chats(session, [])
+                    return []
+                
+                # Tentar usar cache expirado como fallback para outros erros
                 key = self._get_cache_key(session)
                 if key in _chats_cache:
                     logger.warning(f"⚠️ Usando cache expirado como fallback")
                     return _chats_cache[key]
                 
+                # Se não houver cache, lançar erro
                 raise Exception(f"WAHA API error: {error_msg}")
             
             if not isinstance(response, list):
@@ -283,7 +301,7 @@ class WAHAService(IWhatsAppService):
             response = await self._request_with_retry(
                 "GET", 
                 f"/api/{session}/chats",
-                max_retries=5,
+                max_retries=3,
                 initial_delay=0.5,
                 timeout=10.0
             )
@@ -291,14 +309,24 @@ class WAHAService(IWhatsAppService):
             # Verificar se é erro
             if isinstance(response, dict) and response.get("error"):
                 error_msg = response.get("response", "Unknown error")
-                logger.error(f"❌ API WAHA retornou erro: {error_msg}")
+                status_code = response.get("status_code", 500)
+                logger.error(f"❌ API WAHA retornou erro {status_code}: {error_msg}")
                 
-                # Tentar usar cache expirado como fallback
+                # Se 422 (validação), significa que o store não está habilitado
+                if status_code == 422:
+                    logger.info("💡 Dica: NOWEB store pode não estar habilitado. Retornando lista vazia.")
+                    # Retornar lista vazia com cache
+                    cache_key = f"chats_detailed_{session}_{sort_by}_{order}"
+                    self._set_cache_chats(session, [])
+                    return []
+                
+                # Tentar usar cache expirado como fallback para outros erros
                 cache_key = f"chats_detailed_{session}_{sort_by}_{order}"
                 if cache_key in _chats_cache:
                     logger.warning(f"⚠️ Usando cache expirado como fallback")
                     return _chats_cache[cache_key]
                 
+                # Se não houver cache, lançar erro
                 raise Exception(f"WAHA API error: {error_msg}")
             
             # Validar e processar o resultado
