@@ -6,6 +6,7 @@ FROM devlikeapro/waha:latest
 
 # Credenciais fixas
 ENV WAHA_API_KEY=fdeed84e8b604aaa844878abd9983878
+ENV WAHA_API_TOKENS=fdeed84e8b604aaa844878abd9983878
 ENV WAHA_DASHBOARD_USERNAME=admin
 ENV WAHA_DASHBOARD_PASSWORD=0c6b0822e5ee4a7d9f2522516865165f
 ENV WHATSAPP_SWAGGER_USERNAME=admin
@@ -14,6 +15,8 @@ ENV WHATSAPP_SWAGGER_PASSWORD=0c6b0822e5ee4a7d9f2522516865165f
 # Configurações do WhatsApp API
 ENV WHATSAPP_API_ENABLE_SWAGGER=true
 ENV WHATSAPP_API_WORKERS=1
+ENV WHATSAPP_HOOK_QR_GENERATION=true
+ENV WHATSAPP_HOOK_QRCODE_GENERATION=true
 
 # Chromium para Cloud Run
 ENV WAHA_BROWSER_ARGS="--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-first-run,--no-zygote,--single-process,--disable-extensions"
