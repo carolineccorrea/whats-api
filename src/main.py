@@ -119,13 +119,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(chat_controller.router)
-app.include_router(message_controller.router)
-app.include_router(session_controller.router)
-app.include_router(webhook_controller.router)
-app.include_router(cache_controller.router)
-app.include_router(auth_controller.router)
-app.include_router(websocket_controller.router)
+# Incluir routers
+# Routers que NÃO têm /api nas rotas (adicionar prefixo)
+app.include_router(chat_controller.router, prefix="/api")
+app.include_router(message_controller.router, prefix="/api")
+
+# Routers que JÁ têm /api nas rotas (sem prefixo adicional)
+app.include_router(session_controller.router)  # Rotas: /api/sessions/...
+app.include_router(cache_controller.router)    # Rotas: /api/cache/...
+app.include_router(auth_controller.router)     # Prefix: /api/auth
+
+# Routers de webhook e websocket (sem /api)
+app.include_router(webhook_controller.router)  # Rotas: /webhook
+app.include_router(websocket_controller.router)  # Rotas: /ws
 
 @app.on_event("startup")
 async def startup_event():
