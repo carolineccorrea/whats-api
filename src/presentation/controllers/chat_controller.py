@@ -1,11 +1,9 @@
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, HTTPException, Query, Depends
+from fastapi import APIRouter, HTTPException, Query
 from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
 from src.infrastructure.adapters.waha_service import WAHAService
 from src.infrastructure.cache.cache_factory import get_cache_service
 from src.logger import get_logger
-from src.middleware.auth_middleware import get_current_active_user
-from src.domain.entities.user import User
 
 logger = get_logger("chat_controller")
 
