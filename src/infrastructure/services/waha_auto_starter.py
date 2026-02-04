@@ -70,19 +70,34 @@ class WAHASessionAutoStarter:
             return None
     
     async def start_session(self) -> bool:
-        """Inicia a sessão WAHA sem webhook no body (WAHA não suporta)"""
+        """Inicia a sessão WAHA com NOWEB store habilitado"""
         try:
-            logger.info(f"🚀 Iniciando sessão '{self.session_name}'...")
+            logger.info(f"🚀 Iniciando sessão '{self.session_name}' com NOWEB store...")
+            
+            # Payload com NOWEB store habilitado desde o início
+            # CRÍTICO: O store só funciona se configurado NA CRIAÇÃO da sessão
+            payload = {
+                "name": self.session_name,
+                "config": {
+                    "noweb": {
+                        "store": {
+                            "enabled": True,
+                            "fullSync": True
+                        }
+                    }
+                }
+            }
             
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                # Iniciar sessão (sem webhook no body - WAHA não aceita)
+                # Usar /api/sessions/start para criar E iniciar com config
                 response = await client.post(
-                    f"{self.base_url}/api/sessions/{self.session_name}/start",
+                    f"{self.base_url}/api/sessions/start",
+                    json=payload,
                     headers=self._get_headers()
                 )
                 
                 if response.status_code in [200, 201]:
-                    logger.info(f"✅ Sessão '{self.session_name}' iniciada!")
+                    logger.info(f"✅ Sessão '{self.session_name}' iniciada com NOWEB store!")
                     # Aguardar 3 segundos para a sessão estabilizar
                     await asyncio.sleep(3)
                     # Configurar webhook APÓS a sessão estar ativa
@@ -104,9 +119,16 @@ class WAHASessionAutoStarter:
             logger.debug(f"   Session: {self.session_name}")
             
             # Payload correto para WAHA - usar config.webhooks (array)
+            # IMPORTANTE: Incluir NOWEB store para habilitar endpoints de chats
             payload = {
                 "name": self.session_name,
                 "config": {
+                    "noweb": {
+                        "store": {
+                            "enabled": True,
+                            "fullSync": True
+                        }
+                    },
                     "webhooks": [{
                         "url": WEBHOOK_URL,
                         "events": [
