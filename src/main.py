@@ -152,7 +152,9 @@ async def startup_event():
     ngrok_url = os.getenv("NGROK_PUBLIC_URL", "N/A")
     webhook_url = os.getenv("WEBHOOK_URL", "N/A")
     logger.info(f"🌐 NGROK_PUBLIC_URL={ngrok_url}")
-    logger.info(f"🔗 WEBHOOK_URL={webhook_url}")
+    logger.info(f"🔗 WEBHOOK_URL (env)={webhook_url}")
+    logger.info(f"🔗 WEBHOOK_URL (config)={settings.WEBHOOK_URL}")
+    logger.info(f"🤖 WAHA_AUTO_START={settings.WAHA_AUTO_START}")
     
     logger.info("🤖 Iniciando auto-start da sessão WAHA...")
     await start_waha_session_on_startup()
