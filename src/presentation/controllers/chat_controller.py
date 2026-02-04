@@ -91,13 +91,29 @@ async def get_chats_endpoint(
                 "order": "none"
             }
     except Exception as e:
-        logger.error(f"Error in get_chats_endpoint: {e}")
+        logger.error(f"Error in get_chats_endpoint: {str(e)}", exc_info=True)
+        error_msg = str(e)
+        
+        # Verificar se é erro de store não habilitado
+        if "Enable NOWEB store" in error_msg or "store" in error_msg.lower():
+            logger.error(f"⚠️ NOWEB store não está habilitado. Reinicie a sessão com store enabled.")
+            from fastapi.responses import JSONResponse
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error": "Store não habilitado",
+                    "message": "NOWEB store não está habilitado. Reinicie a sessão com store habilitado.",
+                    "details": error_msg
+                }
+            )
+        
         from fastapi.responses import JSONResponse
         return JSONResponse(
             status_code=500,
             content={
                 "error": "Erro interno do servidor",
-                "message": "Não foi possível recuperar a lista de chats. Tente novamente mais tarde."
+                "message": "Não foi possível recuperar a lista de chats. Tentando novamente...",
+                "details": error_msg[:200]
             }
         )
 

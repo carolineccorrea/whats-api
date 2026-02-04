@@ -1,6 +1,7 @@
 from typing import List, Dict, Any
 import httpx
 import base64
+import asyncio
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.domain.entities.chat import Chat
 from src.infrastructure.adapters.waha_client import WAHAClient
@@ -11,12 +12,44 @@ logger = get_logger("waha_service")
 class WAHAService(IWhatsAppService):
     def __init__(self):
         self.client = WAHAClient()
+    
+    async def _request_with_retry(self, method: str, endpoint: str, max_retries: int = 3, initial_delay: float = 1.0) -> Any:
+        """
+        Executa uma requisição com retry e exponential backoff.
+        
+        Args:
+            method: GET, POST, PUT, DELETE
+            endpoint: Endpoint WAHA
+            max_retries: Número máximo de tentativas
+            initial_delay: Delay inicial em segundos
+            
+        Returns:
+            Resposta da API
+        """
+        last_error = None
+        
+        for attempt in range(max_retries):
+            try:
+                response = await self.client.request(method, endpoint)
+                return response
+            except Exception as e:
+                last_error = e
+                if attempt < max_retries - 1:
+                    delay = initial_delay * (2 ** attempt)  # Exponential backoff: 1s, 2s, 4s
+                    logger.warning(f"⚠️ Tentativa {attempt + 1}/{max_retries} falhou para {endpoint}. Aguardando {delay}s antes de retentar...")
+                    logger.warning(f"   Erro: {str(e)[:100]}")
+                    await asyncio.sleep(delay)
+                else:
+                    logger.error(f"❌ Todas as {max_retries} tentativas falharam para {endpoint}")
+        
+        raise last_error if last_error else Exception(f"Falha em {method} {endpoint} após {max_retries} tentativas")
 
     async def get_chats(self, session: str, sort_by: str = None, order: str = "desc") -> List[Chat]:
         try:
             logger.info(f"Buscando chats para sessão: {session}")
             
-            response = await self.client.request("GET", f"/api/{session}/chats")
+            # Usar retry com exponential backoff
+            response = await self._request_with_retry("GET", f"/api/{session}/chats", max_retries=3, initial_delay=1.0)
             
             if not isinstance(response, list):
                 logger.warning(f"Resposta inesperada ao buscar chats: {type(response)}")
@@ -134,7 +167,8 @@ class WAHAService(IWhatsAppService):
         try:
             logger.info(f"Buscando chats detalhados para sessão: {session} (ordenação: {sort_by} {order})")
             
-            response = await self.client.request("GET", f"/api/{session}/chats")
+            # Usar retry com exponential backoff
+            response = await self._request_with_retry("GET", f"/api/{session}/chats", max_retries=3, initial_delay=1.0)
             
             # Validar e processar o resultado
             if not isinstance(response, list):
