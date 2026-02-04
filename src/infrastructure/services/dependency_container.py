@@ -1,11 +1,14 @@
 """
 Dependency Container - Injeção de Dependências
 Responsabilidade: Gerenciar ciclo de vida de serviços e use cases
+Aplicar Dependency Inversion Principle e IoC
 """
 from functools import lru_cache
 from fastapi import Depends
 from src.infrastructure.adapters.waha_service import WAHAService
 from src.infrastructure.adapters.waha_session_initializer import WAHASessionInitializer
+from src.infrastructure.adapters.httpx_client import HttpxClient
+from src.infrastructure.adapters.session_api_client import SessionApiClient
 from src.infrastructure.cache.cache_factory import get_cache_service
 from src.application.use_cases.get_chats import GetChatsUseCase
 from src.application.use_cases.get_chats_detailed import GetChatsDetailedUseCase
@@ -40,12 +43,28 @@ def get_cache() -> any:
 
 
 @lru_cache(maxsize=1)
+def get_http_client() -> HttpxClient:
+    """Obtém instância singleton de HTTP Client"""
+    logger.info("📦 Inicializando HttpxClient (singleton)")
+    return HttpxClient(verify=False, timeout=10.0)
+
+
+@lru_cache(maxsize=1)
+def get_session_api_client() -> SessionApiClient:
+    """Obtém instância singleton de Session API Client"""
+    logger.info("📦 Inicializando SessionApiClient (singleton)")
+    waha_url = os.getenv("WAHA_URL", "https://waha-dev-5rg74alv5a-uc.a.run.app")
+    api_key = os.getenv("WAHA_API_KEY", "")
+    http_client = get_http_client()
+    return SessionApiClient(waha_url, api_key, http_client)
+
+
+@lru_cache(maxsize=1)
 def get_session_initializer() -> WAHASessionInitializer:
     """Obtém instância singleton de Session Initializer"""
     logger.info("📦 Inicializando WAHASessionInitializer (singleton)")
-    waha_url = os.getenv("WAHA_URL", "https://waha-dev-5rg74alv5a-uc.a.run.app")
-    api_key = os.getenv("WAHA_API_KEY", "")
-    return WAHASessionInitializer(waha_url, api_key)
+    api_client = get_session_api_client()
+    return WAHASessionInitializer(api_client)
 
 
 # ============================================================================
@@ -119,12 +138,14 @@ def reset_singletons():
     """
     Reseta singletons - Útil para testes
     Exemplo: 
-        from src.services.dependency_container import reset_singletons
+        from src.infrastructure.services.dependency_container import reset_singletons
         reset_singletons()
     """
     logger.warning("🔄 Resetando singletons do container")
     get_whatsapp_service.cache_clear()
     get_cache.cache_clear()
+    get_http_client.cache_clear()
+    get_session_api_client.cache_clear()
     get_session_initializer.cache_clear()
 
 
@@ -133,6 +154,8 @@ def get_all_services():
     return {
         "whatsapp_service": get_whatsapp_service(),
         "cache_service": get_cache(),
+        "http_client": get_http_client(),
+        "session_api_client": get_session_api_client(),
         "session_initializer": get_session_initializer(),
     }
 

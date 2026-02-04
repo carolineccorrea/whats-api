@@ -184,6 +184,7 @@ async def startup_event():
         logger.error(f"❌ Erro ao inicializar sessão: {e}", exc_info=True)
     
     logger.info("🤖 Iniciando auto-start da sessão WAHA...")
+    from src.infrastructure.services.waha_auto_starter import start_waha_session_on_startup
     await start_waha_session_on_startup()
 
 
