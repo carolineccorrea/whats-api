@@ -26,10 +26,6 @@ ENV WHATSAPP_NOWEB_STORE_ENABLED=true
 ENV WHATSAPP_NOWEB_STORE_FULL_SYNC=true
 ENV WHATSAPP_NOWEB_STORE_UPDATE_SETTING_FROM_SERVER=true
 
-# Global Webhook Configuration
-ENV WHATSAPP_HOOK_URL=https://wpp-api-dev-904720679240.us-central1.run.app/webhook
-ENV WHATSAPP_HOOK_EVENTS=message,message.any,message.status,session.status
-
 # Mongo Persistence
 ENV WHATSAPP_API_SESSION_STORAGE=mongodb
 ENV MONGODB_URL="mongodb+srv://soolid:2345meia78@cluster0.iyexn.mongodb.net/wpp_api?retryWrites=true&w=majority"
