@@ -9,7 +9,7 @@ from src.domain.entities.user import User
 
 logger = get_logger("chat_controller")
 
-router = APIRouter(dependencies=[Depends(get_current_active_user)])
+router = APIRouter(tags=["💬 Gestão de Chats"])
 
 whatsapp_service = WAHAService()
 cache_service = get_cache_service()
@@ -64,8 +64,7 @@ async def get_chats_endpoint(
         "desc",
         description="Direção da ordenação: 'asc' ou 'desc'",
         examples={"default": {"value": "desc"}}
-    ),
-    current_user: User = Depends(get_current_active_user)
+    )
 ) -> Dict[str, Any]:
     """
     Get all chats for the specified session with sorting options.
@@ -163,8 +162,7 @@ async def get_session_chats_endpoint(
         "desc",
         description="Direção da ordenação: 'asc' ou 'desc'",
         examples={"default": {"value": "desc"}}
-    ),
-    current_user: User = Depends(get_current_active_user)
+    )
 ) -> Dict[str, Any]:
     """
     Get all chats for the specified session.
