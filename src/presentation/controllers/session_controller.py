@@ -153,12 +153,12 @@ async def get_session_status(
                 store_enabled=None
             )
         
-        store_enabled = (
-            status_data.get("config", {})
-            .get("noweb", {})
-            .get("store", {})
-            .get("enabled", False)
-        )
+        # Safe nested access - handle None values
+        config = status_data.get("config") or {}
+        noweb = config.get("noweb") or {}
+        store = noweb.get("store") or {}
+        store_enabled = store.get("enabled", False)
+
         
         logger.info(f"✅ Status de {session_name}: {status_data.get('status')}")
         return SessionResponse(
@@ -325,12 +325,11 @@ async def get_session_status(
                 store_enabled=None
             )
         
-        store_enabled = (
-            status_data.get("config", {})
-            .get("noweb", {})
-            .get("store", {})
-            .get("enabled", False)
-        )
+        # Safe nested access - handle None values
+        config = status_data.get("config") or {}
+        noweb = config.get("noweb") or {}
+        store = noweb.get("store") or {}
+        store_enabled = store.get("enabled", False)
         
         logger.info(f"✅ Status de {session_name}: {status_data.get('status')}")
         return SessionResponse(

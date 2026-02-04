@@ -183,7 +183,9 @@ class WAHASessionAutoStarter:
                 
                 if response.status_code == 200:
                     session_data = response.json()
-                    webhooks = session_data.get("config", {}).get("webhooks", [])
+                    # Safe nested access - handle None values
+                    config = session_data.get("config") or {}
+                    webhooks = config.get("webhooks") or []
                     
                     if webhooks and len(webhooks) > 0:
                         logger.info(f"✅ Webhook já está configurado: {webhooks[0].get('url')}")
