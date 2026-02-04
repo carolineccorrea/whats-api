@@ -6,6 +6,10 @@ logger = get_logger(__name__)
 
 async def request_logger(request: Request, call_next):
     """Log request and response details"""
+    # Skip WebSocket requests - eles não passam por middleware HTTP
+    if request.scope.get("type") == "websocket":
+        return await call_next(request)
+    
     request_id = request.headers.get("X-Request-ID", str(time.time()))
     logger.info(f"Request {request_id} started: {request.method} {request.url}")
     

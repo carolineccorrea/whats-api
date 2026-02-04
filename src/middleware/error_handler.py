@@ -9,6 +9,10 @@ logger = get_logger(__name__)
 
 async def error_handler(request: Request, call_next):
     """Global error handling middleware"""
+    # Skip WebSocket requests - eles têm tratamento próprio
+    if request.scope.get("type") == "websocket":
+        return await call_next(request)
+    
     try:
         return await call_next(request)
     

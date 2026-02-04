@@ -53,34 +53,8 @@ COPY src/ /app/src/
 # Criar arquivo de configuração do supervisor
 RUN mkdir -p /var/log/supervisor
 
-COPY <<EOF /etc/supervisor/conf.d/services.conf
-[supervisord]
-nodaemon=true
-logfile=/var/log/supervisor/supervisord.log
-pidfile=/var/run/supervisord.pid
-loglevel=info
-
-[program:waha]
-command=waha
-directory=/waha
-autostart=true
-autorestart=true
-stderr_logfile=/var/log/supervisor/waha.err.log
-stdout_logfile=/var/log/supervisor/waha.out.log
-priority=1
-startsecs=10
-
-[program:wpp-api]
-command=uvicorn src.main:app --host 0.0.0.0 --port 8080
-directory=/app
-autostart=true
-autorestart=true
-stderr_logfile=/var/log/supervisor/wpp-api.err.log
-stdout_logfile=/var/log/supervisor/wpp-api.out.log
-priority=2
-startsecs=5
-environment=WAHA_BASE_URL="http://localhost:3000"
-EOF
+# Copiar configuração do supervisor
+COPY supervisord.conf /etc/supervisor/conf.d/services.conf
 
 # ==========================================
 # PARTE 4: Expor portas e iniciar

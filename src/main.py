@@ -6,7 +6,8 @@ from src.presentation.controllers import (
     session_controller,
     webhook_controller,
     cache_controller,
-    auth_controller
+    auth_controller,
+    websocket_controller
 )
 from src.middleware.error_handler import error_handler
 from src.middleware.request_logger import request_logger
@@ -49,10 +50,10 @@ GET /api/default/messages/5521990760676@c.us?limit=50
 - **GET** `/api/{session}/chats/{chat_id}/picture` - Foto de um chat específico
 
 ## 📡 **WebSocket Tempo Real**
-- **WebSocket** `/ws/{client_id}` - Conexão para eventos em tempo real
+- **WebSocket** `/ws` - Conexão para eventos em tempo real (use `?client_id=` opcional)
 - **Eventos:** Nova mensagem, status de entrega, mudanças de sessão
 ```javascript
-const ws = new WebSocket('ws://localhost:8000/ws/dashboard');
+const ws = new WebSocket('ws://localhost:8000/ws?client_id=dashboard');
 ws.onmessage = (event) => {
     const data = JSON.parse(event.data);
     console.log('Evento recebido:', data.event, data.payload);
@@ -124,6 +125,7 @@ app.include_router(session_controller.router)
 app.include_router(webhook_controller.router)
 app.include_router(cache_controller.router)
 app.include_router(auth_controller.router)
+app.include_router(websocket_controller.router)
 
 @app.on_event("startup")
 async def startup_event():

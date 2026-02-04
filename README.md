@@ -39,14 +39,34 @@ http://localhost:3000/api/screenshot
 
 Escaneie com seu WhatsApp mobile para autenticar.
 
-### 4. Testar Webhook
+## 📡 WebSocket Tempo Real
 
-```bash
-# Ver mensagens recebidas
-curl http://localhost:8000/get-messages
+Conecte-se para receber eventos em tempo real (mensagens, status, etc.).
 
-# Resposta esperada:
-# {"status":"ok","count":1,"messages":[...],"_debug":{...}}
+- **URL:** `ws://localhost:8000/ws`
+- **Query Params (opcional):** `?client_id=seu_id`
+
+### Exemplo de código (JavaScript):
+
+```javascript
+const ws = new WebSocket('ws://localhost:8000/ws?client_id=dashboard_1');
+
+ws.onopen = () => {
+    console.log('Conectado ao WebSocket!');
+};
+
+ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    console.log('Evento recebido:', data);
+    
+    if (data.event === 'message') {
+        console.log('Nova mensagem:', data.payload.body);
+    }
+};
+
+ws.onclose = () => {
+    console.log('Desconectado');
+};
 ```
 
 ---

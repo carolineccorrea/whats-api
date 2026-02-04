@@ -1,5 +1,6 @@
 ﻿from fastapi import APIRouter, Request, HTTPException
 from src.infrastructure.adapters.waha_message_service import WAHAMessageService
+from src.infrastructure.websocket.websocket_manager import manager
 import logging
 import json
 from datetime import datetime
@@ -66,6 +67,12 @@ async def receive_webhook(request: Request):
             logger.info(f"Session status changed: {status}")
         else:
             print(f"⚠️ Event type not message or session.status: {event_type}")
+
+        # Encaminha o evento recebido para todos os clientes WebSocket conectados
+        try:
+            await manager.broadcast_json(event_data)
+        except Exception as exc:
+            logger.error(f"Erro ao transmitir evento via WebSocket: {exc}", exc_info=True)
         
         return {
             "status": "received",
