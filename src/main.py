@@ -133,6 +133,7 @@ async def startup_event():
     import os
     from src.services.waha_auto_starter import start_waha_session_on_startup
     from src.infrastructure.database.mongodb import init_database
+    from src.infrastructure.services.dependency_container import get_initialize_session_usecase, get_session_initializer
     
     logger.info("🚀 WPP API iniciando...")
     
@@ -155,6 +156,32 @@ async def startup_event():
     logger.info(f"🔗 WEBHOOK_URL (env)={webhook_url}")
     logger.info(f"🔗 WEBHOOK_URL (config)={settings.WEBHOOK_URL}")
     logger.info(f"🤖 WAHA_AUTO_START={settings.WAHA_AUTO_START}")
+    
+    # 🆕 Inicializar sessão com NOWEB store
+    logger.info("🔐 Inicializando sessões com NOWEB store...")
+    try:
+        initializer = get_session_initializer()
+        session_name = os.getenv("WAHA_SESSION_NAME", "default")
+        
+        logger.info(f"📦 Garantindo sessão '{session_name}' com NOWEB store habilitado...")
+        result = await initializer.ensure_session_exists(
+            session_name=session_name,
+            config=None  # Usar config padrão
+        )
+        
+        if result:
+            store_enabled = (
+                result.get("config", {})
+                .get("noweb", {})
+                .get("store", {})
+                .get("enabled", False)
+            )
+            logger.info(f"✅ Sessão '{session_name}' inicializada - Store habilitado: {store_enabled}")
+        else:
+            logger.warning(f"⚠️ Falha ao inicializar sessão '{session_name}'")
+            
+    except Exception as e:
+        logger.error(f"❌ Erro ao inicializar sessão: {e}", exc_info=True)
     
     logger.info("🤖 Iniciando auto-start da sessão WAHA...")
     await start_waha_session_on_startup()

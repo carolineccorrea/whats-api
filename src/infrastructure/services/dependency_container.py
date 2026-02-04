@@ -5,6 +5,7 @@ Responsabilidade: Gerenciar ciclo de vida de serviços e use cases
 from functools import lru_cache
 from fastapi import Depends
 from src.infrastructure.adapters.waha_service import WAHAService
+from src.infrastructure.adapters.waha_session_initializer import WAHASessionInitializer
 from src.infrastructure.cache.cache_factory import get_cache_service
 from src.application.use_cases.get_chats import GetChatsUseCase
 from src.application.use_cases.get_chats_detailed import GetChatsDetailedUseCase
@@ -13,7 +14,9 @@ from src.application.use_cases.get_chat_messages import GetChatMessagesUseCase
 from src.application.use_cases.get_chat_picture import GetChatPictureUseCase
 from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
 from src.application.use_cases.send_message import SendMessageUseCase
+from src.application.use_cases.initialize_session import InitializeSessionUseCase
 from src.logger import get_logger
+import os
 
 logger = get_logger("dependency_container")
 
@@ -34,6 +37,15 @@ def get_cache() -> any:
     """Obtém instância singleton de Cache Service"""
     logger.info("📦 Inicializando Cache Service (singleton)")
     return get_cache_service()
+
+
+@lru_cache(maxsize=1)
+def get_session_initializer() -> WAHASessionInitializer:
+    """Obtém instância singleton de Session Initializer"""
+    logger.info("📦 Inicializando WAHASessionInitializer (singleton)")
+    waha_url = os.getenv("WAHA_URL", "https://waha-dev-5rg74alv5a-uc.a.run.app")
+    api_key = os.getenv("WAHA_API_KEY", "")
+    return WAHASessionInitializer(waha_url, api_key)
 
 
 # ============================================================================
@@ -92,6 +104,13 @@ def get_send_message_usecase(
     return SendMessageUseCase(service)
 
 
+def get_initialize_session_usecase(
+    initializer: WAHASessionInitializer = Depends(get_session_initializer)
+) -> InitializeSessionUseCase:
+    """Dependency: InitializeSessionUseCase"""
+    return InitializeSessionUseCase(initializer)
+
+
 # ============================================================================
 # HELPERS
 # ============================================================================
@@ -106,6 +125,7 @@ def reset_singletons():
     logger.warning("🔄 Resetando singletons do container")
     get_whatsapp_service.cache_clear()
     get_cache.cache_clear()
+    get_session_initializer.cache_clear()
 
 
 def get_all_services():
@@ -113,4 +133,6 @@ def get_all_services():
     return {
         "whatsapp_service": get_whatsapp_service(),
         "cache_service": get_cache(),
+        "session_initializer": get_session_initializer(),
     }
+
