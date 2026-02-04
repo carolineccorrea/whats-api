@@ -11,7 +11,7 @@ steps:
       - '-t'
       - 'gcr.io/$PROJECT_ID/wpp-api-unified:latest'
       - '-t'
-      - 'gcr.io/$PROJECT_ID/wpp-api-unified:$SHORT_SHA'
+      - 'gcr.io/$PROJECT_ID/wpp-api-unified:${SHORT_SHA:-latest}'
       - '-f'
       - 'Dockerfile.unified'
       - '.'
@@ -26,7 +26,7 @@ steps:
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'push'
-      - 'gcr.io/$PROJECT_ID/wpp-api-unified:$SHORT_SHA'
+      - 'gcr.io/$PROJECT_ID/wpp-api-unified:${SHORT_SHA:-latest}'
     
   # Passo 3: Deploy no Cloud Run
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
@@ -58,7 +58,6 @@ steps:
 # Imagens a serem salvas
 images:
   - 'gcr.io/$PROJECT_ID/wpp-api-unified:latest'
-  - 'gcr.io/$PROJECT_ID/wpp-api-unified:$SHORT_SHA'
 
 # Opções de build
 options:
