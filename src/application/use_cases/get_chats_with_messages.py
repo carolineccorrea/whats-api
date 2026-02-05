@@ -7,6 +7,7 @@ Lógica de Negócio:
 - Extrair última mensagem recebida (campo businessLogic)
 - Aplicar critérios de ordenação
 """
+import asyncio
 from typing import Dict, Any, Optional, List
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.logger import get_logger
@@ -19,6 +20,60 @@ class GetChatsWithMessagesUseCase:
     
     def __init__(self, whatsapp_service: IWhatsAppService):
         self.whatsapp_service = whatsapp_service
+    
+    async def _fetch_contact_names(
+        self, 
+        session: str, 
+        chat_ids: List[str]
+    ) -> Dict[str, str]:
+        """
+        Busca nomes reais de contatos em PARALELO para máxima eficiência.
+        
+        Lógica:
+        - Faz múltiplas requisições simultaneamente (1 round-trip de rede)
+        - Trata erros individuais sem falhar a operação inteira
+        - Fallback para nome atual do chat se não conseguir buscar
+        
+        Args:
+            session: Sessão do WAHA
+            chat_ids: Lista de IDs de chat para buscar contatos
+            
+        Returns:
+            Dict mapeando chat_id → nome real (ou None se erro)
+        """
+        if not chat_ids:
+            return {}
+        
+        logger.debug(f"🔄 Buscando {len(chat_ids)} contatos em paralelo...")
+        
+        # Criar tasks para todas as requisições
+        tasks = [
+            self.whatsapp_service.get_contact(session, chat_id)
+            for chat_id in chat_ids
+        ]
+        
+        # Executar tudo simultaneamente
+        responses = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        # Mapear responses para nomes
+        contact_map = {}
+        for chat_id, response in zip(chat_ids, responses):
+            try:
+                if isinstance(response, Exception):
+                    logger.debug(f"⚠️  Erro ao buscar contato {chat_id}: {response}")
+                    contact_map[chat_id] = None
+                elif isinstance(response, dict):
+                    # Prioridade: name > pushname > None
+                    name = response.get("name") or response.get("pushname")
+                    contact_map[chat_id] = name
+                else:
+                    contact_map[chat_id] = None
+            except Exception as e:
+                logger.debug(f"⚠️  Erro ao processar contato {chat_id}: {e}")
+                contact_map[chat_id] = None
+        
+        logger.debug(f"✅ {sum(1 for v in contact_map.values() if v)} contatos com nomes reais")
+        return contact_map
     
     def _extract_last_received_message(self, messages: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         """
@@ -91,7 +146,12 @@ class GetChatsWithMessagesUseCase:
         
         return clean
     
-    def _enrich_chat_data(self, chat_data: Dict[str, Any], messages: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def _enrich_chat_data(
+        self, 
+        chat_data: Dict[str, Any], 
+        messages: List[Dict[str, Any]],
+        contact_name: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         Enriquece os dados do chat com informações derivadas das mensagens.
         
@@ -99,16 +159,22 @@ class GetChatsWithMessagesUseCase:
         - Extrai última mensagem recebida
         - Conta mensagens recebidas vs enviadas
         - Remove campos internos/protocolo das mensagens (limpeza)
+        - Enriquece com nome real do contato se disponível
         
         Args:
             chat_data: Dados do chat
             messages: Lista de mensagens
+            contact_name: Nome real do contato (opcional)
             
         Returns:
             Dict enriquecido com campos derivados e mensagens limpas
         """
         # Limpar todas as mensagens antes de retornar
         clean_messages = [self._clean_message(msg) for msg in messages]
+        
+        # Atualizar nome do chat se conseguiu nome real
+        if contact_name and contact_name != "Unknown":
+            chat_data["name"] = contact_name
         
         result = {
             "chat": chat_data,
@@ -211,14 +277,26 @@ class GetChatsWithMessagesUseCase:
             
             # 2. Se sucesso, enriquecer dados com lógica de negócio
             if result.get("status") == "success":
-                enriched_data = []
+                data_items = result.get("data", [])
                 
-                for item in result.get("data", []):
+                # 2a. Extrair IDs de chat para busca paralela de contatos
+                chat_ids = [item.get("chat", {}).get("id") for item in data_items if item.get("chat")]
+                
+                # 2b. Buscar TODOS os nomes em paralelo (máxima eficiência)
+                contact_names = await self._fetch_contact_names(session, chat_ids)
+                
+                # 2c. Enriquecer cada chat com seu nome real
+                enriched_data = []
+                for item in data_items:
                     chat_data = item.get("chat")
                     messages = item.get("lastMessages", [])
+                    chat_id = chat_data.get("id") if chat_data else None
+                    
+                    # Buscar nome real do contato
+                    contact_name = contact_names.get(chat_id) if chat_id else None
                     
                     # Aplicar lógica de negócio para enriquecer o chat
-                    enriched_item = self._enrich_chat_data(chat_data, messages)
+                    enriched_item = self._enrich_chat_data(chat_data, messages, contact_name)
                     enriched_data.append(enriched_item)
                 
                 result["data"] = enriched_data
@@ -226,9 +304,11 @@ class GetChatsWithMessagesUseCase:
                 total_chats = result.get("pagination", {}).get("total_chats", 0)
                 data_count = len(enriched_data)
                 chats_with_received = sum(1 for item in enriched_data if item.get("lastReceivedMessage"))
+                chats_with_names = sum(1 for item in enriched_data if item.get("chat", {}).get("name") != "Unknown")
                 
                 logger.info(f"✅ GetChatsWithMessagesUseCase retornou {data_count} chats (total: {total_chats})")
                 logger.info(f"   {chats_with_received} chats com mensagens recebidas")
+                logger.info(f"   {chats_with_names} chats com nomes reais")
             else:
                 error = result.get("error", "Unknown error")
                 logger.warning(f"⚠️ GetChatsWithMessagesUseCase retornou erro: {error}")
