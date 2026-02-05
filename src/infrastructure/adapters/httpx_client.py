@@ -38,13 +38,25 @@ class HttpxClient(IHttpClient):
         # Log headers (sem expor API key completa)
         if headers:
             safe_headers = {k: (v[:4] + '***' if k.lower() == 'x-api-key' and v else v) for k, v in headers.items()}
-            logger.debug(f"📤 GET {url} headers: {safe_headers}")
+            logger.debug(f"📤 GET {url}")
+            logger.debug(f"   Headers: {safe_headers}")
         
         try:
             async with httpx.AsyncClient(verify=self.verify, timeout=timeout) as client:
                 response = await client.get(url, headers=headers)
                 response.raise_for_status()
-                return response.json()
+                
+                # Log resposta
+                logger.debug(f"📥 GET {url} -> Status {response.status_code}")
+                
+                try:
+                    result = response.json()
+                    logger.debug(f"   Response JSON: {str(result)[:200]}")
+                    return result
+                except Exception as json_err:
+                    logger.warning(f"⚠️ Erro ao parsear JSON: {json_err}")
+                    logger.warning(f"   Response text: {response.text[:200]}")
+                    raise
         except httpx.HTTPStatusError as e:
             logger.warning(f"❌ HTTP {e.response.status_code}: {url}")
             if e.response.status_code == 404:
