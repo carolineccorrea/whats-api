@@ -91,13 +91,18 @@ class GetContactsWithDataUseCase:
                 logger.warning("⚠️ Nenhum contato encontrado")
                 return result
             
-            # Converter para dicionários serializáveis
+            # Converter para dicionários seralizáveis
             contacts = []
             for chat in chats:
+                chat_id = chat.id
+                is_group = getattr(chat, 'is_group', None)
+                if is_group is None:
+                    is_group = str(chat_id).endswith("@g.us")
+
                 contact_data = {
-                    "id": chat.id,
-                    "name": chat.name or chat.id,  # Fallback para ID se name for null
-                    "is_group": getattr(chat, 'is_group', False),
+                    "id": chat_id,
+                    "name": chat.name or chat_id,  # Fallback para ID se name for null
+                    "is_group": is_group,
                     "unread_count": getattr(chat, 'unread_count', 0),
                     "last_message_at": getattr(chat, 'last_message_at', None),
                 }
@@ -232,10 +237,15 @@ class SyncContactsUseCase:
         # Converter para dicionários
         contacts = []
         for chat in chats:
+            chat_id = chat.id
+            is_group = getattr(chat, 'is_group', None)
+            if is_group is None:
+                is_group = str(chat_id).endswith("@g.us")
+
             contacts.append({
-                "id": chat.id,
-                "name": chat.name or chat.id,  # Fallback para ID se name for null
-                "is_group": getattr(chat, 'is_group', False),
+                "id": chat_id,
+                "name": chat.name or chat_id,  # Fallback para ID se name for null
+                "is_group": is_group,
                 "unread_count": getattr(chat, 'unread_count', 0),
             })
         

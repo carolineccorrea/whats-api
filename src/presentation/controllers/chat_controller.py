@@ -443,54 +443,6 @@ async def get_contacts_stats_endpoint(
         )
 
 
-@router.post("/contacts/fix-names",
-    summary="🔧 Corrigir Nomes Null",
-    description="Corrige contatos com name: null usando ID como fallback",
-    tags=["📇 Contatos"])
-async def fix_null_names_endpoint(
-    company_id: str = Query(..., description="ID da empresa")
-) -> Dict[str, Any]:
-    """Corrige contatos com name: null usando ID como fallback"""
-    try:
-        logger.info(f"🔧 Corrigindo nomes null: company={company_id}")
-
-        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
-
-        data_repo = await get_whatsapp_data_repository()
-
-        # Buscar contatos atuais
-        contacts = await data_repo.get_contacts(company_id, "default")
-        if not contacts:
-            return {"status": "error", "message": "Nenhum contato encontrado"}
-
-        # Corrigir nomes null
-        fixed_count = 0
-        for contact in contacts:
-            if contact.get("name") is None or contact.get("name") == "":
-                contact["name"] = contact.get("id", "Unknown")
-                fixed_count += 1
-
-        # Salvar contatos corrigidos
-        await data_repo.save_contacts(company_id, "default", contacts)
-
-        return {
-            "status": "success",
-            "message": f"{fixed_count} nomes corrigidos para empresa {company_id}",
-            "total_contacts": len(contacts),
-            "fixed_count": fixed_count
-        }
-
-    except Exception as e:
-        logger.error(f"❌ Erro ao corrigir nomes: {str(e)}", exc_info=True)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "status": "error",
-                "error": str(e)[:100]
-            }
-        )
-
-
 # ============================================================================
 # ENDPOINTS - GET CHAT PICTURE
 # ============================================================================
