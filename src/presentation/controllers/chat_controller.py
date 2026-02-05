@@ -65,35 +65,39 @@ async def get_chats_endpoint(
     try:
         logger.info(f"📥 GET /chats - sort_by={sort_by}, order={order}")
         
-        if sort_by:
-            chats = await usecase.execute(
-                session=session,
-                sort_by=sort_by,
-                order=order
-            )
-            logger.info(f"✅ {len(chats)} chats retornados")
-            return {
-                "status": "success",
-                "data": chats,
-                "count": len(chats),
-                "sort_by": sort_by,
-                "order": order
-            }
-        else:
-            chats = await usecase.execute(session=session)
-            return {
-                "success": True,
-                "chats": [chat.__dict__ for chat in chats],
-                "sort_by": "default"
-            }
+        chats = await usecase.execute(
+            session=session,
+            sort_by=sort_by,
+            order=order
+        )
+        
+        # Converter para dicts se necessário
+        chats_data = []
+        for chat in chats:
+            if hasattr(chat, '__dict__'):
+                chats_data.append(chat.__dict__)
+            elif isinstance(chat, dict):
+                chats_data.append(chat)
+            else:
+                chats_data.append({"id": str(chat)})
+        
+        logger.info(f"✅ {len(chats_data)} chats retornados")
+        return {
+            "status": "success",
+            "data": chats_data,
+            "count": len(chats_data),
+            "sort_by": sort_by or "default",
+            "order": order
+        }
     except Exception as e:
         logger.error(f"❌ Erro em get_chats_endpoint: {str(e)}", exc_info=True)
         return JSONResponse(
             status_code=200,
             content={
-                "success": True,
-                "chats": [],
-                "warning": "Lista de chats indisponível"
+                "status": "error",
+                "data": [],
+                "count": 0,
+                "warning": f"Lista de chats indisponível: {str(e)[:100]}"
             }
         )
 
