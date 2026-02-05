@@ -702,9 +702,19 @@ class WAHAService(IWhatsAppService):
                     logger.warning(f"Exception no gather para chat {chat.get('id')}: {messages}")
                     messages = []
                 
+                # Encontrar a última mensagem recebida (não enviada por você)
+                last_received_message = None
+                if messages:
+                    # Iterar de trás para frente para achar a última mensagem recebida
+                    for msg in reversed(messages):
+                        if isinstance(msg, dict) and not msg.get("fromMe", False):
+                            last_received_message = msg
+                            break
+                
                 result_data.append({
                     "chat": chat,
-                    "lastMessages": messages
+                    "lastMessages": messages,
+                    "lastReceivedMessage": last_received_message
                 })
             
             logger.info(f"✅ Retornando {len(result_data)} chats com mensagens")
