@@ -96,7 +96,7 @@ class GetContactsWithDataUseCase:
             for chat in chats:
                 contact_data = {
                     "id": chat.id,
-                    "name": chat.name,
+                    "name": chat.name or chat.id,  # Fallback para ID se name for null
                     "is_group": getattr(chat, 'is_group', False),
                     "unread_count": getattr(chat, 'unread_count', 0),
                     "last_message_at": getattr(chat, 'last_message_at', None),
@@ -234,7 +234,7 @@ class SyncContactsUseCase:
         for chat in chats:
             contacts.append({
                 "id": chat.id,
-                "name": chat.name,
+                "name": chat.name or chat.id,  # Fallback para ID se name for null
                 "is_group": getattr(chat, 'is_group', False),
                 "unread_count": getattr(chat, 'unread_count', 0),
             })
