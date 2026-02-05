@@ -4,7 +4,7 @@ Responsabilidade: Orquestrar inicialização de sessões com NOWEB store
 Depende de: SessionApiClient (sabe falar com WAHA)
 Não conhece: httpx, detalhes HTTP, ou como fazer requisições
 """
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from src.infrastructure.adapters.session_api_client import SessionApiClient
 from src.domain.interfaces.session_initializer import ISessionInitializer
 from src.logger import get_logger
@@ -105,6 +105,11 @@ class WAHASessionInitializer(ISessionInitializer):
     async def get_session_status(self, session_name: str) -> Optional[Dict[str, Any]]:
         """Obter status de uma sessão"""
         return await self.api_client.get_session(session_name)
+    
+    async def list_sessions(self) -> List[Dict[str, Any]]:
+        """Listar todas as sessões"""
+        logger.info(f"📋 Listando todas as sessões")
+        return await self.api_client.get_sessions()
     
     async def get_session_qr(self, session_name: str) -> Dict[str, Any]:
         """

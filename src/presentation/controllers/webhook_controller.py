@@ -90,14 +90,15 @@ async def receive_webhook(request: Request):
         raise HTTPException(status_code=500, detail="Webhook processing error")
 
 
-@router.get("/sessions")
-async def get_sessions():
-    """Get webhook events cache status."""
+@router.get("/webhook-events")
+async def get_webhook_events():
+    """Get webhook events cache status - utility endpoint for debugging."""
     return {
         "status": "ok",
         "webhook_cache_size": len(webhook_events_cache),
         "test_cache_size": len(test_messages_cache),
-        "total": len(webhook_events_cache) + len(test_messages_cache)
+        "total": len(webhook_events_cache) + len(test_messages_cache),
+        "note": "Use /api/sessions for actual WhatsApp session information"
     }
 
 
@@ -130,9 +131,9 @@ async def simulate_incoming_message():
     }
 
 
-@router.get("/get-messages")
-async def get_messages(limit: int = 10):
-    """Retorna as ultimas mensagens recebidas."""
+@router.get("/webhook-messages")
+async def get_webhook_messages(limit: int = 10):
+    """Retorna as ultimas mensagens recebidas via webhook (debug utility)."""
     try:
         all_messages = list(webhook_events_cache) + list(test_messages_cache)
         

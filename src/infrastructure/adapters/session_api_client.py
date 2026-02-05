@@ -3,7 +3,7 @@ Session API Client
 Responsabilidade: Conhecer a API WAHA (endpoints, formatos)
 Não conhece sobre retry, logging ou orquestração
 """
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from src.domain.interfaces.http_client import IHttpClient
 from src.logger import get_logger
 
@@ -46,6 +46,18 @@ class SessionApiClient:
         except Exception as e:
             logger.debug(f"Sessão {session_name} não encontrada: {e}")
             return None
+    
+    async def get_sessions(self) -> List[Dict[str, Any]]:
+        """Obter lista de todas as sessões"""
+        try:
+            url = f"{self.base_url}/api/sessions"
+            result = await self.http_client.get(url, headers=self.headers)
+            if isinstance(result, list):
+                return result
+            return []
+        except Exception as e:
+            logger.error(f"Erro ao listar sessões: {e}")
+            return []
     
     async def create_session(
         self,
