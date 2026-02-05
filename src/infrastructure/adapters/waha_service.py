@@ -632,7 +632,16 @@ class WAHAService(IWhatsAppService):
         message_count: int = 5
     ) -> Dict[str, Any]:
         """
-        Busca chats com últimas mensagens de forma paginada e otimizada.
+        Busca chats com últimas mensagens de forma paginada (dados brutos).
+        
+        RESPONSABILIDADE DESTE MÉTODO:
+        - Fazer requisições HTTP às APIs WAHA
+        - Paginar chats
+        - Buscar mensagens em paralelo
+        - Retornar dados estruturados (SEM enriquecimento de negócio)
+        
+        ENRIQUECIMENTO DE NEGÓCIO:
+        - Veja GetChatsWithMessagesUseCase para lógica de extração de lastReceivedMessage
         
         Args:
             session: Nome da sessão
@@ -643,7 +652,7 @@ class WAHAService(IWhatsAppService):
             message_count: Quantas últimas mensagens por chat (padrão 5)
             
         Returns:
-            Dict com chats, mensagens e info de paginação
+            Dict com chats brutos, mensagens e info de paginação
         """
         try:
             logger.info(f"📱 Buscando chats com mensagens - page={page}, page_size={page_size}, message_count={message_count}")
@@ -694,7 +703,7 @@ class WAHAService(IWhatsAppService):
             messages_tasks = [fetch_messages_for_chat(chat) for chat in chats_paginated]
             all_messages = await asyncio.gather(*messages_tasks, return_exceptions=True)
             
-            # 4. Montar resposta com chats + mensagens
+            # 4. Montar resposta com chats + mensagens (dados brutos)
             result_data = []
             for chat, messages in zip(chats_paginated, all_messages):
                 # Tratar exceções do gather
@@ -702,19 +711,9 @@ class WAHAService(IWhatsAppService):
                     logger.warning(f"Exception no gather para chat {chat.get('id')}: {messages}")
                     messages = []
                 
-                # Encontrar a última mensagem recebida (não enviada por você)
-                last_received_message = None
-                if messages:
-                    # Iterar de trás para frente para achar a última mensagem recebida
-                    for msg in reversed(messages):
-                        if isinstance(msg, dict) and not msg.get("fromMe", False):
-                            last_received_message = msg
-                            break
-                
                 result_data.append({
                     "chat": chat,
-                    "lastMessages": messages,
-                    "lastReceivedMessage": last_received_message
+                    "lastMessages": messages
                 })
             
             logger.info(f"✅ Retornando {len(result_data)} chats com mensagens")

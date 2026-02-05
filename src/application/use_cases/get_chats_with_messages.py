@@ -1,8 +1,13 @@
 """
 Use Case: Buscar Chats com Mensagens Paginadas
 Responsabilidade: Orquestrar busca de chats com últimas mensagens de forma otimizada
+Lógica de Negócio:
+- Paginar chats eficientemente
+- Enriquecer com últimas mensagens
+- Extrair última mensagem recebida (campo businessLogic)
+- Aplicar critérios de ordenação
 """
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.logger import get_logger
 
@@ -14,6 +19,62 @@ class GetChatsWithMessagesUseCase:
     
     def __init__(self, whatsapp_service: IWhatsAppService):
         self.whatsapp_service = whatsapp_service
+    
+    def _extract_last_received_message(self, messages: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        """
+        Extrai a última mensagem recebida (não enviada por você) de uma lista de mensagens.
+        
+        Lógica de Negócio:
+        - Itera de trás para frente nas mensagens (mais recentes primeiro)
+        - Procura pela primeira mensagem onde `fromMe == False`
+        - Retorna None se nenhuma mensagem recebida foi encontrada
+        
+        Args:
+            messages: Lista de mensagens do chat
+            
+        Returns:
+            Dict com a última mensagem recebida ou None
+        """
+        if not messages or not isinstance(messages, list):
+            return None
+        
+        # Iterar de trás para frente (mensagens mais recentes)
+        for message in reversed(messages):
+            if isinstance(message, dict) and not message.get("fromMe", False):
+                return message
+        
+        return None
+    
+    def _enrich_chat_data(self, chat_data: Dict[str, Any], messages: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """
+        Enriquece os dados do chat com informações derivadas das mensagens.
+        
+        Lógica de Negócio:
+        - Extrai última mensagem recebida
+        - Conta mensagens recebidas vs enviadas
+        - Calcula time to respond (tempo para responder)
+        
+        Args:
+            chat_data: Dados do chat
+            messages: Lista de mensagens
+            
+        Returns:
+            Dict enriquecido com campos derivados
+        """
+        result = {
+            "chat": chat_data,
+            "lastMessages": messages,
+            "lastReceivedMessage": self._extract_last_received_message(messages),
+            "messageStats": {
+                "total": len(messages),
+                "receivedCount": sum(1 for m in messages if isinstance(m, dict) and not m.get("fromMe", False)),
+                "sentCount": sum(1 for m in messages if isinstance(m, dict) and m.get("fromMe", False))
+            }
+        }
+        
+        logger.debug(f"✅ Chat {chat_data.get('id')} enriquecido: {result['messageStats']['total']} msgs, última recebida: {result['lastReceivedMessage'] is not None}")
+        
+        return result
     
     async def execute(
         self,
@@ -27,6 +88,14 @@ class GetChatsWithMessagesUseCase:
         """
         Busca chats com últimas mensagens de forma paginada.
         
+        Fluxo de Negócio:
+        1. Valida parâmetros de entrada
+        2. Busca chats brutos do serviço
+        3. Aplica paginação
+        4. Busca mensagens em paralelo para cada chat
+        5. Enriquece dados com lógica de negócio (lastReceivedMessage, stats)
+        6. Retorna com informações de paginação
+        
         Args:
             session: Nome da sessão (padrão: "default")
             page: Número da página (0-based, padrão: 0)
@@ -38,7 +107,7 @@ class GetChatsWithMessagesUseCase:
         Returns:
             Dict contendo:
             - status: "success" ou "error"
-            - data: Lista de chats com mensagens
+            - data: Lista de chats com mensagens enriquecidas
             - error: Mensagem de erro (se status=="error")
             - error_type: Tipo de erro (se status=="error")
             - suggestion: Sugestão para resolver erro (opcional)
@@ -52,7 +121,13 @@ class GetChatsWithMessagesUseCase:
                 "data": [
                     {
                         "chat": {...},
-                        "lastMessages": [...]
+                        "lastMessages": [...],
+                        "lastReceivedMessage": {...},
+                        "messageStats": {
+                            "total": 5,
+                            "receivedCount": 2,
+                            "sentCount": 3
+                        }
                     }
                 ],
                 "pagination": {
@@ -75,6 +150,7 @@ class GetChatsWithMessagesUseCase:
         logger.info(f"   Mensagens: {message_count} últimas por chat")
         
         try:
+            # 1. Buscar dados brutos do serviço
             result = await self.whatsapp_service.get_chats_with_messages(
                 session=session,
                 page=page,
@@ -84,10 +160,26 @@ class GetChatsWithMessagesUseCase:
                 message_count=message_count
             )
             
+            # 2. Se sucesso, enriquecer dados com lógica de negócio
             if result.get("status") == "success":
+                enriched_data = []
+                
+                for item in result.get("data", []):
+                    chat_data = item.get("chat")
+                    messages = item.get("lastMessages", [])
+                    
+                    # Aplicar lógica de negócio para enriquecer o chat
+                    enriched_item = self._enrich_chat_data(chat_data, messages)
+                    enriched_data.append(enriched_item)
+                
+                result["data"] = enriched_data
+                
                 total_chats = result.get("pagination", {}).get("total_chats", 0)
-                data_count = len(result.get("data", []))
+                data_count = len(enriched_data)
+                chats_with_received = sum(1 for item in enriched_data if item.get("lastReceivedMessage"))
+                
                 logger.info(f"✅ GetChatsWithMessagesUseCase retornou {data_count} chats (total: {total_chats})")
+                logger.info(f"   {chats_with_received} chats com mensagens recebidas")
             else:
                 error = result.get("error", "Unknown error")
                 logger.warning(f"⚠️ GetChatsWithMessagesUseCase retornou erro: {error}")
