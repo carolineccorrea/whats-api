@@ -41,9 +41,55 @@ class GetChatsWithMessagesUseCase:
         # Iterar de trás para frente (mensagens mais recentes)
         for message in reversed(messages):
             if isinstance(message, dict) and not message.get("fromMe", False):
-                return message
+                return self._clean_message(message)
         
         return None
+    
+    def _clean_message(self, message: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Remove campos desnecessários/internos da mensagem para resposta limpa.
+        
+        Campos mantidos:
+        - id, timestamp, from, fromMe, source
+        - body, hasMedia, media (informações essenciais)
+        - ack, ackName (status de entrega)
+        
+        Campos removidos:
+        - _data (implementação interna do protocolo)
+        - location, vCards, replyTo (sempre vazios)
+        - mediaKeyTimestamp, messageSecret, originalSelfAuthorUserJidString (protocolares)
+        - status, messageC2STimestamp, isMentionedInStatus (internos)
+        - userReceipt, reportingTokenInfo (internos)
+        """
+        clean = {
+            "id": message.get("id"),
+            "timestamp": message.get("timestamp"),
+            "from": message.get("from"),
+            "fromMe": message.get("fromMe"),
+            "source": message.get("source"),
+            "body": message.get("body"),
+            "hasMedia": message.get("hasMedia"),
+        }
+        
+        # Incluir media apenas se existir e não tiver erro
+        media = message.get("media")
+        if media and isinstance(media, dict) and "error" not in media:
+            clean["media"] = {
+                "url": media.get("url"),
+                "filename": media.get("filename"),
+                "mimetype": media.get("mimetype"),
+            }
+        elif message.get("hasMedia"):
+            clean["media"] = None  # Media não disponível
+        
+        # Incluir ack apenas se houver
+        if message.get("ack") is not None:
+            clean["ack"] = {
+                "status": message.get("ack"),
+                "statusName": message.get("ackName", "UNKNOWN"),
+            }
+        
+        return clean
     
     def _enrich_chat_data(self, chat_data: Dict[str, Any], messages: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
@@ -52,18 +98,21 @@ class GetChatsWithMessagesUseCase:
         Lógica de Negócio:
         - Extrai última mensagem recebida
         - Conta mensagens recebidas vs enviadas
-        - Calcula time to respond (tempo para responder)
+        - Remove campos internos/protocolo das mensagens (limpeza)
         
         Args:
             chat_data: Dados do chat
             messages: Lista de mensagens
             
         Returns:
-            Dict enriquecido com campos derivados
+            Dict enriquecido com campos derivados e mensagens limpas
         """
+        # Limpar todas as mensagens antes de retornar
+        clean_messages = [self._clean_message(msg) for msg in messages]
+        
         result = {
             "chat": chat_data,
-            "lastMessages": messages,
+            "lastMessages": clean_messages,
             "lastReceivedMessage": self._extract_last_received_message(messages),
             "messageStats": {
                 "total": len(messages),
