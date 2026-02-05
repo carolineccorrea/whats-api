@@ -63,6 +63,8 @@ class GetContactsWithDataUseCase:
             "count": 0
         }
         
+        saved_contacts_map: Dict[str, str] = {}
+
         # 1. Tentar banco primeiro (se não forçar refresh)
         if not force_refresh:
             saved_contacts = await self.data_repository.get_contacts(company_id, session)
@@ -77,6 +79,9 @@ class GetContactsWithDataUseCase:
                     contact_id = contact.get("id")
                     name = contact.get("name")
                     is_group = contact.get("is_group")
+
+                    if contact_id and name not in (None, "", "Unknown"):
+                        saved_contacts_map[contact_id] = name
 
                     if contact_id and str(contact_id).endswith("@g.us"):
                         if is_group is not True:
@@ -115,6 +120,16 @@ class GetContactsWithDataUseCase:
                 
                 return result
         
+        # Se não houver mapa ainda, tentar buscar nomes salvos
+        if not saved_contacts_map:
+            existing_contacts = await self.data_repository.get_contacts(company_id, session)
+            if existing_contacts:
+                for contact in existing_contacts:
+                    contact_id = contact.get("id")
+                    name = contact.get("name")
+                    if contact_id and name not in (None, "", "Unknown"):
+                        saved_contacts_map[contact_id] = name
+
         # 2. Buscar do WAHA
         logger.info(f"📡 Buscando contatos do WAHA...")
         try:
@@ -146,7 +161,7 @@ class GetContactsWithDataUseCase:
                     is_group = False
 
                 if name in (None, "", "Unknown") and chat_id:
-                    name = chat_id
+                    name = saved_contacts_map.get(chat_id, chat_id)
 
                 contact_data = {
                     "id": chat_id,
@@ -277,6 +292,16 @@ class SyncContactsUseCase:
         """
         logger.info(f"🔄 Sincronizando contatos: company={company_id}, session={session}")
         
+        # Preservar nomes existentes quando WAHA não retorna nome
+        saved_contacts_map: Dict[str, str] = {}
+        existing_contacts = await self.data_repository.get_contacts(company_id, session)
+        if existing_contacts:
+            for contact in existing_contacts:
+                contact_id = contact.get("id")
+                name = contact.get("name")
+                if contact_id and name not in (None, "", "Unknown"):
+                    saved_contacts_map[contact_id] = name
+
         # Buscar do WAHA
         chats = await self.whatsapp_service.get_chats(session)
         
@@ -303,7 +328,7 @@ class SyncContactsUseCase:
                 is_group = False
 
             if name in (None, "", "Unknown") and chat_id:
-                name = chat_id
+                name = saved_contacts_map.get(chat_id, chat_id)
 
             contacts.append({
                 "id": chat_id,
@@ -322,9 +347,10 @@ class SyncContactsUseCase:
             pictures = {}
             for chat in chats:
                 try:
-                    result = await self.whatsapp_service.get_chat_picture(session, chat.id)
+                    chat_id = chat.get("id") if isinstance(chat, dict) else chat.id
+                    result = await self.whatsapp_service.get_chat_picture(session, chat_id)
                     if result and "picture" in result:
-                        pictures[chat.id] = result["picture"]
+                        pictures[chat_id] = result["picture"]
                 except:
                     pass
             
