@@ -115,11 +115,17 @@ class WAHASessionInitializer(ISessionInitializer):
         """
         Obter QR code de uma sessão.
         
+        Segue a documentação do WAHA:
+        https://waha.devlike.pro/docs/how-to/sessions/#get-qr
+        
         Args:
             session_name: Nome da sessão
             
         Returns:
-            Dicionário com status e QR code em base64
+            Dicionário com:
+            - status: "SCAN_QR_CODE" ou outro status
+            - qrcode: base64 encoded image (se disponível)
+            - message: descrição
         """
         logger.info(f"📲 Obtendo QR code para sessão: {session_name}")
         
@@ -149,41 +155,41 @@ class WAHASessionInitializer(ISessionInitializer):
             except Exception as e:
                 logger.error(f"Erro ao iniciar sessão automaticamente: {e}")
         
-        # Se está esperando QR code, retornar
+        # Se está esperando QR code, obter do WAHA
         if status == "SCAN_QR_CODE":
             # Tentar buscar o QR code direto do endpoint de autenticação do WAHA
+            # GET /api/{session}/auth/qr?format=image com Accept: application/json
             try:
                 qr_response = await self.api_client.get_qr_code(session_name)
-                if isinstance(qr_response, dict) and "data" in qr_response:
-                    logger.info(f"✅ QR code obtido com sucesso para {session_name}")
-                    return {
-                        "status": "SCAN_QR_CODE",
-                        "qrcode": qr_response["data"],
-                        "message": "QR Code extraído com sucesso"
-                    }
+                
+                # Resposta esperada: { "mimetype": "image/png", "data": "base64..." }
+                if isinstance(qr_response, dict):
+                    if "data" in qr_response:
+                        logger.info(f"✅ QR code obtido com sucesso para {session_name}")
+                        return {
+                            "status": "SCAN_QR_CODE",
+                            "qrcode": qr_response["data"],
+                            "mimetype": qr_response.get("mimetype", "image/png"),
+                            "message": "QR Code obtido com sucesso - escaneie com seu celular"
+                        }
+                    else:
+                        logger.warning(f"⚠️ Resposta do QR code não contém 'data': {qr_response}")
             except Exception as e:
-                logger.warning(f"Erro ao buscar QR code do endpoint: {e}")
+                logger.warning(f"⚠️ Erro ao buscar QR code do endpoint: {e}")
             
-            # Fallback para o campo qrcode no objeto da sessão
-            if "qrcode" in session_info:
-                logger.info(f"✅ QR code obtido do objeto da sessão para {session_name}")
-                return {
-                    "status": "SCAN_QR_CODE",
-                    "qrcode": session_info["qrcode"],
-                    "message": "QR Code extraído do objeto da sessão"
-                }
-            
-            # Se não encontrou QR code ainda
-            logger.warning(f"⚠️ Sessão em SCAN_QR_CODE mas QR code não disponível ainda")
+            # Se não conseguiu via endpoint, retornar mensagem de espera
+            logger.warning(f"⚠️ QR code ainda não disponível para {session_name}")
             return {
                 "status": "SCAN_QR_CODE",
-                "message": "Sessão está em SCAN_QR_CODE mas o QR Code ainda não está disponível. Tente novamente em alguns segundos."
+                "qrcode": None,
+                "message": "Sessão em SCAN_QR_CODE - QR code será gerado em breve. Tente novamente em alguns segundos."
             }
         
         # Se não está em SCAN_QR_CODE
         logger.info(f"Sessão {session_name} está em {status}, não precisa de QR code")
         return {
             "status": status,
+            "qrcode": None,
             "message": f"Sessão não está em estado de scan. Status atual: {status}"
         }
     

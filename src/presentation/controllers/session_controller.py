@@ -69,8 +69,9 @@ class QRCodeResponse(BaseModel):
     """Response para obter QR code"""
     status: str = Field(..., description="'success' ou 'error'")
     session_name: str = Field(..., description="Nome da sessão")
-    session_status: str = Field(..., description="Status da sessão")
-    qrcode: Optional[str] = Field(None, description="QR code em base64")
+    session_status: str = Field(..., description="Status da sessão (SCAN_QR_CODE, WORKING, etc)")
+    qrcode: Optional[str] = Field(None, description="QR code em base64 (data URI ou raw base64)")
+    mimetype: Optional[str] = Field(None, description="Tipo MIME da imagem")
     message: str = Field(..., description="Mensagem descritiva")
 
 
@@ -236,7 +237,7 @@ async def get_session_status(
     "/api/sessions/{session_name}/qr",
     response_model=QRCodeResponse,
     summary="Obter QR Code de Sessão",
-    description="Obtém o QR code para escanear e conectar a sessão"
+    description="Obtém o QR code em base64 para escanear e autenticar a sessão - Siga docs do WAHA"
 )
 async def get_session_qr(
     session_name: str,
@@ -245,23 +246,35 @@ async def get_session_qr(
     """
     Obtém o QR code de uma sessão.
     
+    Sigue a documentação oficial do WAHA:
+    https://waha.devlike.pro/docs/how-to/sessions/#get-qr
+    
+    - Se status == SCAN_QR_CODE: retorna QR code em base64
+    - Se status diferente: informa que não precisa de QR code
+    - QR code expira em 60 segundos para o primeiro, depois 20 segundos
+    
     Args:
         session_name: Nome da sessão
         
     Returns:
-        QRCodeResponse com QR code em base64
+        QRCodeResponse com QR code em base64 (se disponível)
     """
     logger.info(f"📥 GET /api/sessions/{session_name}/qr")
     
     try:
         qr_data = await initializer.get_session_qr(session_name)
         
-        logger.info(f"✅ QR code obtido para {session_name}")
+        if qr_data.get("status") == "SCAN_QR_CODE":
+            logger.info(f"✅ QR code obtido para {session_name}")
+        else:
+            logger.info(f"⚠️ Sessão {session_name} não precisa de QR: {qr_data.get('status')}")
+        
         return QRCodeResponse(
             status="success",
             session_name=session_name,
             session_status=qr_data.get("status"),
             qrcode=qr_data.get("qrcode"),
+            mimetype=qr_data.get("mimetype"),
             message=qr_data.get("message", "QR code obtido com sucesso")
         )
         

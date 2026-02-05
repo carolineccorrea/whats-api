@@ -120,14 +120,24 @@ class SessionApiClient:
     
     async def get_qr_code(self, session_name: str) -> Dict[str, Any]:
         """
-        Obter QR code de autenticação.
+        Obter QR code de autenticação em base64.
+        
+        Segue a documentação do WAHA:
+        - GET /api/{session}/auth/qr com Accept: application/json retorna base64
+        - Resposta: { "mimetype": "image/png", "data": "base64-encoded-data" }
         
         Returns:
-            Dict com QR code em base64
+            Dict com mimetype e data (base64)
         """
         url = f"{self.base_url}/api/{session_name}/auth/qr"
         
-        logger.debug(f"📲 Obtendo QR code para: {session_name}")
-        result = await self.http_client.get(url, headers=self.headers)
+        # Headers específicos para obter QR em base64 conforme docs do WAHA
+        qr_headers = {
+            "X-Api-Key": self.api_key,
+            "Accept": "application/json"
+        }
+        
+        logger.debug(f"📲 Obtendo QR code (base64) para: {session_name}")
+        result = await self.http_client.get(url, headers=qr_headers)
         logger.debug(f"✅ QR code obtido para: {session_name}")
         return result
