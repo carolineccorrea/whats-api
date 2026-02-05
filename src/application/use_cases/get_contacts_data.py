@@ -94,17 +94,28 @@ class GetContactsWithDataUseCase:
             # Converter para dicionários seralizáveis
             contacts = []
             for chat in chats:
-                chat_id = chat.id
-                is_group = getattr(chat, 'is_group', None)
-                if is_group is None:
+                if isinstance(chat, dict):
+                    chat_id = chat.get("id")
+                    name = chat.get("name")
+                    is_group = chat.get("is_group", chat.get("isGroup"))
+                    unread_count = chat.get("unread_count", chat.get("unreadCount", 0))
+                    last_message_at = chat.get("last_message_at")
+                else:
+                    chat_id = chat.id
+                    name = chat.name
+                    is_group = getattr(chat, 'is_group', None)
+                    unread_count = getattr(chat, 'unread_count', 0)
+                    last_message_at = getattr(chat, 'last_message_at', None)
+
+                if is_group is None and chat_id:
                     is_group = str(chat_id).endswith("@g.us")
 
                 contact_data = {
                     "id": chat_id,
-                    "name": chat.name or chat_id,  # Fallback para ID se name for null
-                    "is_group": is_group,
-                    "unread_count": getattr(chat, 'unread_count', 0),
-                    "last_message_at": getattr(chat, 'last_message_at', None),
+                    "name": name or chat_id,  # Fallback para ID se name for null
+                    "is_group": bool(is_group),
+                    "unread_count": unread_count,
+                    "last_message_at": last_message_at,
                 }
                 contacts.append(contact_data)
             
@@ -237,16 +248,25 @@ class SyncContactsUseCase:
         # Converter para dicionários
         contacts = []
         for chat in chats:
-            chat_id = chat.id
-            is_group = getattr(chat, 'is_group', None)
-            if is_group is None:
+            if isinstance(chat, dict):
+                chat_id = chat.get("id")
+                name = chat.get("name")
+                is_group = chat.get("is_group", chat.get("isGroup"))
+                unread_count = chat.get("unread_count", chat.get("unreadCount", 0))
+            else:
+                chat_id = chat.id
+                name = chat.name
+                is_group = getattr(chat, 'is_group', None)
+                unread_count = getattr(chat, 'unread_count', 0)
+
+            if is_group is None and chat_id:
                 is_group = str(chat_id).endswith("@g.us")
 
             contacts.append({
                 "id": chat_id,
-                "name": chat.name or chat_id,  # Fallback para ID se name for null
-                "is_group": is_group,
-                "unread_count": getattr(chat, 'unread_count', 0),
+                "name": name or chat_id,  # Fallback para ID se name for null
+                "is_group": bool(is_group),
+                "unread_count": unread_count,
             })
         
         # Salvar contatos
