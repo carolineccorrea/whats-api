@@ -145,6 +145,11 @@ async def startup_event():
     try:
         await init_database()
         logger.info("✅ MongoDB conectado com sucesso")
+        
+        # Inicializar repositório de dados do WhatsApp
+        from src.infrastructure.repositories.whatsapp_data_repository import init_whatsapp_data_repository
+        await init_whatsapp_data_repository()
+        logger.info("✅ WhatsApp Data Repository inicializado")
     except Exception as e:
         logger.error(f"❌ Erro ao conectar MongoDB: {e}")
     

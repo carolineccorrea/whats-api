@@ -256,6 +256,223 @@ async def get_chat_messages_endpoint(
 
 
 # ============================================================================
+# ENDPOINTS - CONTATOS PERSISTENTES (MongoDB)
+# ============================================================================
+
+@router.get("/contacts",
+    summary="📇 Listar Contatos (MongoDB)",
+    description="""
+    Obtém lista de contatos com **dados persistentes no MongoDB**.
+    
+    ## ⚡ **Benefícios:**
+    - **Reduz requisições** para o WhatsApp
+    - **Dados persistentes** entre restarts
+    - **Fotos salvas** permanentemente
+    
+    ## 🔑 **Parâmetros:**
+    - **company_id**: Identificador da empresa (obrigatório para multi-tenant)
+    - **include_pictures**: Se deve incluir fotos de perfil
+    - **force_refresh**: Ignora dados salvos e busca do WhatsApp
+    """,
+    tags=["💬 Chats", "📇 Contatos"])
+async def get_contacts_endpoint(
+    company_id: str = Query(..., description="ID da empresa (obrigatório)"),
+    session: str = Query("default", description="Sessão WhatsApp"),
+    include_pictures: bool = Query(False, description="Incluir fotos de perfil"),
+    force_refresh: bool = Query(False, description="Forçar busca do WhatsApp")
+) -> Dict[str, Any]:
+    """Buscar contatos com dados persistentes"""
+    try:
+        logger.info(f"📥 GET /contacts - company={company_id}, session={session}")
+        
+        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        from src.infrastructure.services.dependency_container import get_whatsapp_service
+        from src.application.use_cases.get_contacts_data import GetContactsWithDataUseCase
+        
+        data_repo = await get_whatsapp_data_repository()
+        whatsapp_service = get_whatsapp_service()
+        
+        usecase = GetContactsWithDataUseCase(
+            whatsapp_service=whatsapp_service,
+            data_repository=data_repo
+        )
+        
+        result = await usecase.execute(
+            company_id=company_id,
+            session=session,
+            include_pictures=include_pictures,
+            force_refresh=force_refresh
+        )
+        
+        return {
+            "status": "success",
+            **result
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Erro em get_contacts: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": str(e)[:100]
+            }
+        )
+
+
+@router.post("/contacts/sync",
+    summary="🔄 Sincronizar Contatos",
+    description="""
+    Força sincronização de contatos do WhatsApp para o MongoDB.
+    Use quando precisar atualizar os dados.
+    """,
+    tags=["💬 Chats", "📇 Contatos"])
+async def sync_contacts_endpoint(
+    company_id: str = Query(..., description="ID da empresa"),
+    session: str = Query("default", description="Sessão WhatsApp"),
+    sync_pictures: bool = Query(True, description="Sincronizar fotos também")
+) -> Dict[str, Any]:
+    """Sincronizar contatos do WhatsApp para MongoDB"""
+    try:
+        logger.info(f"🔄 POST /contacts/sync - company={company_id}")
+        
+        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        from src.infrastructure.services.dependency_container import get_whatsapp_service
+        from src.application.use_cases.get_contacts_data import SyncContactsUseCase
+        
+        data_repo = await get_whatsapp_data_repository()
+        whatsapp_service = get_whatsapp_service()
+        
+        usecase = SyncContactsUseCase(
+            whatsapp_service=whatsapp_service,
+            data_repository=data_repo
+        )
+        
+        result = await usecase.execute(
+            company_id=company_id,
+            session=session,
+            sync_pictures=sync_pictures
+        )
+        
+        return {
+            "status": "success",
+            **result
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Erro em sync_contacts: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": str(e)[:100]
+            }
+        )
+
+
+@router.get("/contacts/pictures",
+    summary="📸 Fotos de Contatos",
+    description="Obtém fotos de perfil salvas no MongoDB",
+    tags=["💬 Chats", "📇 Contatos", "🖼️ Mídias"])
+async def get_contacts_pictures_endpoint(
+    company_id: str = Query(..., description="ID da empresa"),
+    chat_ids: str = Query(None, description="IDs dos chats separados por vírgula (opcional)")
+) -> Dict[str, Any]:
+    """Buscar fotos de contatos salvas"""
+    try:
+        logger.info(f"📥 GET /contacts/pictures - company={company_id}")
+        
+        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        
+        data_repo = await get_whatsapp_data_repository()
+        
+        if chat_ids:
+            ids_list = [cid.strip() for cid in chat_ids.split(",")]
+            pictures = await data_repo.get_pictures_bulk(company_id, ids_list)
+        else:
+            pictures = await data_repo.get_all_pictures(company_id)
+        
+        return {
+            "status": "success",
+            "pictures": pictures,
+            "count": len(pictures)
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Erro em get_contacts_pictures: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": str(e)[:100]
+            }
+        )
+
+
+@router.get("/contacts/stats",
+    summary="📊 Estatísticas de Dados",
+    description="Retorna estatísticas dos dados salvos no MongoDB",
+    tags=["💬 Chats", "📇 Contatos"])
+async def get_contacts_stats_endpoint(
+    company_id: str = Query(None, description="ID da empresa (opcional)")
+) -> Dict[str, Any]:
+    """Ver estatísticas dos dados salvos"""
+    try:
+        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        
+        data_repo = await get_whatsapp_data_repository()
+        stats = await data_repo.get_stats(company_id)
+        
+        return {
+            "status": "success",
+            **stats
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Erro em get_contacts_stats: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": str(e)[:100]
+            }
+        )
+
+
+@router.delete("/contacts",
+    summary="🗑️ Limpar Dados de Contatos",
+    description="Remove todos os dados salvos de uma empresa",
+    tags=["💬 Chats", "📇 Contatos"])
+async def clear_contacts_endpoint(
+    company_id: str = Query(..., description="ID da empresa")
+) -> Dict[str, Any]:
+    """Limpar dados de contatos de uma empresa"""
+    try:
+        logger.info(f"🗑️ DELETE /contacts - company={company_id}")
+        
+        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        
+        data_repo = await get_whatsapp_data_repository()
+        result = await data_repo.clear_company_data(company_id)
+        
+        return {
+            "status": "success",
+            "message": f"Dados limpos para empresa {company_id}",
+            "deleted": result
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Erro ao limpar dados: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": str(e)[:100]
+            }
+        )
+
+
+# ============================================================================
 # ENDPOINTS - GET CHAT PICTURE
 # ============================================================================
 
@@ -293,3 +510,4 @@ async def get_chat_picture_endpoint(
                 "data": []
             }
         )
+
