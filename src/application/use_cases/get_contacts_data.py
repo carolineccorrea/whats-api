@@ -107,8 +107,13 @@ class GetContactsWithDataUseCase:
                     unread_count = getattr(chat, 'unread_count', 0)
                     last_message_at = getattr(chat, 'last_message_at', None)
 
-                if is_group is None and chat_id:
-                    is_group = str(chat_id).endswith("@g.us")
+                if chat_id and str(chat_id).endswith("@g.us"):
+                    is_group = True
+                elif is_group is None:
+                    is_group = False
+
+                if name in (None, "", "Unknown") and chat_id:
+                    name = chat_id
 
                 contact_data = {
                     "id": chat_id,
@@ -259,8 +264,13 @@ class SyncContactsUseCase:
                 is_group = getattr(chat, 'is_group', None)
                 unread_count = getattr(chat, 'unread_count', 0)
 
-            if is_group is None and chat_id:
-                is_group = str(chat_id).endswith("@g.us")
+            if chat_id and str(chat_id).endswith("@g.us"):
+                is_group = True
+            elif is_group is None:
+                is_group = False
+
+            if name in (None, "", "Unknown") and chat_id:
+                name = chat_id
 
             contacts.append({
                 "id": chat_id,
