@@ -70,20 +70,26 @@ class WAHASessionAutoStarter:
             return None
     
     async def start_session(self) -> bool:
-        """Inicia a sessão WAHA com NOWEB store habilitado"""
+        """Inicia a sessão WAHA com NOWEB store habilitado e restart automático"""
         try:
             logger.info(f"🚀 Iniciando sessão '{self.session_name}' com NOWEB store...")
             
             # Payload com NOWEB store habilitado desde o início
             # CRÍTICO: O store só funciona se configurado NA CRIAÇÃO da sessão
+            # CRÍTICO: start=true garante que a sessão inicie automaticamente
             payload = {
                 "name": self.session_name,
+                "start": True,  # Iniciar automaticamente
                 "config": {
                     "noweb": {
                         "store": {
                             "enabled": True,
                             "fullSync": True
                         }
+                    },
+                    # CRÍTICO: Isso faz a sessão reiniciar automaticamente após restart do container
+                    "metadata": {
+                        "autoRestart": True
                     }
                 }
             }
@@ -230,6 +236,8 @@ class WAHASessionAutoStarter:
         1. Aguarda WAHA ficar disponível
         2. Verifica status da sessão
         3. Inicia sessão se necessário (sempre com webhook configurado)
+        
+        IMPORTANTE: Nunca reinicia sessão que já está autenticada!
         """
         logger.info("🤖 Iniciando processo de auto-start da sessão WAHA...")
         
@@ -237,11 +245,30 @@ class WAHASessionAutoStarter:
             return False
         
         session_status = await self.get_session_status()
+        
         if session_status is None:
             logger.info("🆕 Sessão não existe - criando nova sessão com webhook...")
             return await self.start_session()
+        
+        # CRÍTICO: Se está WORKING, apenas garantir webhook e NÃO tocar na sessão
+        if session_status == 'WORKING':
+            logger.info("🎉 Sessão WAHA está WORKING - mantendo conexão ativa!")
+            logger.info("📌 Garantindo que webhook está configurado...")
+            await self.ensure_webhook_configured()
+            return True
+        
+        # Se está esperando QR Code, também não reiniciar
+        if session_status == 'SCAN_QR_CODE':
+            logger.warning("⚠️ Aguardando scan do QR code... NÃO reiniciando para não perder o código!")
+            return True
+        
+        # Se está iniciando, aguardar
+        if session_status == 'STARTING':
+            logger.info("⏳ Sessão está iniciando... aguardando...")
+            return True
             
-        elif session_status in ['STOPPED', 'FAILED']:
+        # Somente reinicia se STOPPED ou FAILED
+        if session_status in ['STOPPED', 'FAILED']:
             logger.info(f"🔄 Sessão está {session_status} - reiniciando com webhook...")
             # Parar a sessão antes de reiniciar
             try:
@@ -254,19 +281,11 @@ class WAHASessionAutoStarter:
             except:
                 pass
             return await self.start_session()
-            
-        elif session_status in ['STARTING', 'SCAN_QR_CODE', 'WORKING']:
-            logger.info(f"✅ Sessão já está ativa ({session_status})")
-            if session_status == 'WORKING':
-                logger.info("🎉 Sessão WAHA está funcionando normalmente - mantendo conexão ativa!")
-            elif session_status == 'SCAN_QR_CODE':
-                logger.warning("⚠️ Aguardando scan do QR code... Não reiniciando para não perder o código")
-            # NÃO reinicia a sessão se já está ativa - mantém conexão permanente!
-            return True
-            
-        else:
-            logger.info(f"❓ Status desconhecido ({session_status}) - iniciando com webhook...")
-            return await self.start_session()
+        
+        # Status desconhecido - logar mas não reiniciar
+        logger.warning(f"❓ Status desconhecido ({session_status}) - verificando webhook apenas...")
+        await self.ensure_webhook_configured()
+        return True
     
     async def monitor_and_recover_session(self):
         """
@@ -274,19 +293,22 @@ class WAHASessionAutoStarter:
         Executa em loop infinito durante toda a vida da aplicação.
         
         Estratégia:
-        - Check a cada 30 segundos se a sessão está OK
+        - Check a cada 60 segundos se a sessão está OK
         - Se FAILED, tenta reiniciar imediatamente
         - Implementa exponential backoff para falhas repetidas
+        - NÃO reconfigura webhook constantemente (só na criação)
         """
         logger.info(f"🔍 Monitor de sessão iniciado para '{self.session_name}'")
         
         consecutive_failures = 0
         max_consecutive_failures = 3
         base_retry_delay = 5.0
+        last_webhook_check = 0
+        webhook_check_interval = 300  # Verificar webhook a cada 5 minutos, não a cada 30s
         
         while True:
             try:
-                await asyncio.sleep(30)  # Check a cada 30 segundos
+                await asyncio.sleep(60)  # Check a cada 60 segundos (menos agressivo)
                 
                 session_status = await self.get_session_status()
                 
@@ -337,13 +359,20 @@ class WAHASessionAutoStarter:
                 elif session_status in ["WORKING", "SCAN_QR_CODE", "STARTING"]:
                     # Sessão está saudável
                     consecutive_failures = 0
-                    # Se estiver WORKING, garantir que o webhook está configurado
+                    
+                    # Se estiver WORKING, verificar webhook apenas periodicamente (não a cada check)
                     if session_status == "WORKING":
-                        logger.debug(f"✅ Sessão '{self.session_name}' está OK (WORKING) - verificando webhook")
-                        try:
-                            await self.ensure_webhook_configured()
-                        except Exception as e:
-                            logger.warning(f"⚠️ Erro ao garantir webhook: {e}")
+                        import time
+                        current_time = time.time()
+                        if current_time - last_webhook_check > webhook_check_interval:
+                            logger.debug(f"✅ Sessão '{self.session_name}' está OK (WORKING) - verificando webhook")
+                            try:
+                                await self.ensure_webhook_configured()
+                                last_webhook_check = current_time
+                            except Exception as e:
+                                logger.warning(f"⚠️ Erro ao garantir webhook: {e}")
+                    elif session_status == "SCAN_QR_CODE":
+                        logger.info(f"📱 Sessão '{self.session_name}' aguardando QR code")
                     else:
                         logger.debug(f"✅ Sessão '{self.session_name}' está OK ({session_status})")
                 

@@ -1,22 +1,37 @@
 services:
   # WAHA - WhatsApp HTTP API
   waha:
-    image: devlikeapro/waha:latest
+    image: devlikeapro/waha:noweb
     platform: linux/amd64
     container_name: wpp-api-waha
     ports:
       - "3000:3000"
     environment:
+      # Auth
+      - WAHA_API_KEY=${WAHA_API_KEY:-fdeed84e8b604aaa844878abd9983878}
       - WHATSAPP_SWAGGER_CONFIG_BEARER_TOKEN=${WHATSAPP_SWAGGER_PASSWORD:-ffd8da2fe9dc4a51b27679495a78055b}
       - WHATSAPP_API_ENABLE_SWAGGER=true
       - WHATSAPP_API_WORKERS=1
       - WHATSAPP_PORTS=3000
+      # Engine - NOWEB é mais leve e estável
+      - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      # ========================================
+      # CRÍTICO: Configurações de persistência
+      # ========================================
+      # Reiniciar todas as sessões automaticamente ao iniciar
+      - WHATSAPP_RESTART_ALL_SESSIONS=true
+      # NOWEB Store - mantém dados de auth em memória/disco
+      - WHATSAPP_NOWEB_STORE_ENABLED=true
+      - WHATSAPP_NOWEB_STORE_FULL_SYNC=true
+      # Webhook
       - WHATSAPP_HOOK_URL=${WEBHOOK_URL:-http://wpp-api:8000/webhook}
-      - WHATSAPP_HOOK_EVENTS=message,message.any
+      - WHATSAPP_HOOK_EVENTS=message,message.any,session.status
       - WHATSAPP_HOOK_RETRIES_POLICY=exponential
       - WHATSAPP_HOOK_RETRIES_ATTEMPTS=15
       - WHATSAPP_HOOK_RETRIES_DELAY_SECONDS=2
     volumes:
+      # CRÍTICO: Volume para persistir sessões entre restarts
+      - waha_sessions:/app/.sessions
       - waha_sessions:/root/.waha
     networks:
       - wpp-network
