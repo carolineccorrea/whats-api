@@ -138,6 +138,15 @@ class SessionApiClient:
         }
         
         logger.debug(f"📲 Obtendo QR code (base64) para: {session_name}")
-        result = await self.http_client.get(url, headers=qr_headers)
-        logger.debug(f"✅ QR code obtido para: {session_name}")
-        return result
+        logger.debug(f"   URL: {url}")
+        logger.debug(f"   Headers: X-Api-Key: ***{self.api_key[-4:]}, Accept: application/json")
+        
+        try:
+            result = await self.http_client.get(url, headers=qr_headers)
+            logger.debug(f"✅ QR code obtido para: {session_name}")
+            logger.debug(f"   Response type: {type(result)}")
+            logger.debug(f"   Response keys: {result.keys() if isinstance(result, dict) else 'N/A'}")
+            return result
+        except Exception as e:
+            logger.error(f"❌ Erro ao obter QR code: {e}")
+            raise
