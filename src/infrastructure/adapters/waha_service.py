@@ -610,6 +610,42 @@ class WAHAService(IWhatsAppService):
             import traceback
             logger.error(f"Stack trace: {traceback.format_exc()}")
             return {"chatId": chat_id, "error": str(e)}
+    
+    async def get_contact(self, session: str, contact_id: str) -> Dict[str, Any]:
+        """
+        Busca informações de um contato (nome real, etc).
+        
+        Endpoint WAHA: GET /api/contacts?session=default&contactId=5524998808299@c.us
+        
+        Args:
+            session: Nome da sessão
+            contact_id: ID do contato (formato: 5524998808299@c.us ou similar)
+            
+        Returns:
+            Dict com dados do contato: {id, name, pushname, ...}
+        """
+        try:
+            logger.debug(f"🔍 Buscando contato: {contact_id}")
+            
+            # Usar endpoint /api/contacts com query params
+            response = await self.client.request(
+                "GET",
+                "/api/contacts",
+                params={"session": session, "contactId": contact_id}
+            )
+            
+            logger.debug(f"✅ Contato {contact_id} retornou: {type(response).__name__}")
+            
+            # Se é dict e não tem erro
+            if isinstance(response, dict) and not response.get("error"):
+                return response
+            else:
+                logger.debug(f"⚠️  Erro ao buscar contato {contact_id}: {response.get('error', 'Unknown error')}")
+                return {}
+                
+        except Exception as e:
+            logger.debug(f"⚠️  Exceção ao buscar contato {contact_id}: {e}")
+            return {}
 
     async def send_message(self, session: str, chat_id: str, message: str) -> Dict[str, Any]:
         return await self.client.request(

@@ -12,6 +12,11 @@ class IWhatsAppService(ABC):
     async def get_chat_picture(self, session: str, chat_id: str) -> Dict[str, Any]:
         """Get picture for a specific chat"""
         pass
+    
+    @abstractmethod
+    async def get_contact(self, session: str, contact_id: str) -> Dict[str, Any]:
+        """Get contact information (name, pushname, etc)"""
+        pass
 
     @abstractmethod
     async def send_message(self, session: str, chat_id: str, message: str) -> Dict[str, Any]:
