@@ -30,6 +30,7 @@ class GetChatsWithMessagesUseCase:
         Busca nomes reais de contatos em PARALELO para máxima eficiência.
         
         Lógica:
+        - Converte IDs do formato @s.whatsapp.net → @c.us (necessário para API)
         - Faz múltiplas requisições simultaneamente (1 round-trip de rede)
         - Trata erros individuais sem falhar a operação inteira
         - Fallback para nome atual do chat se não conseguir buscar
@@ -48,7 +49,7 @@ class GetChatsWithMessagesUseCase:
         
         # Criar tasks para todas as requisições
         tasks = [
-            self.whatsapp_service.get_contact(session, chat_id)
+            self.whatsapp_service.get_contact(session, self._normalize_contact_id(chat_id))
             for chat_id in chat_ids
         ]
         
@@ -74,6 +75,27 @@ class GetChatsWithMessagesUseCase:
         
         logger.debug(f"✅ {sum(1 for v in contact_map.values() if v)} contatos com nomes reais")
         return contact_map
+    
+    def _normalize_contact_id(self, chat_id: str) -> str:
+        """
+        Normaliza ID do chat para formato esperado pela API WAHA.
+        
+        Conversão:
+        - 5521990760676@s.whatsapp.net → 5521990760676@c.us (contato individual)
+        - 120363341156937299@g.us → sem mudança (grupo)
+        - 192268556357638@lid → sem mudança (lead/ID alternativo)
+        
+        Args:
+            chat_id: ID original do chat
+            
+        Returns:
+            ID normalizado para requisição WAHA
+        """
+        if "@s.whatsapp.net" in chat_id:
+            normalized = chat_id.replace("@s.whatsapp.net", "@c.us")
+            logger.debug(f"🔄 Normalizando contato: {chat_id} → {normalized}")
+            return normalized
+        return chat_id
     
     def _extract_last_received_message(self, messages: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         """
