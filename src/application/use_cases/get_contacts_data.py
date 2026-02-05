@@ -69,9 +69,42 @@ class GetContactsWithDataUseCase:
             
             if saved_contacts:
                 logger.info(f"✅ Usando dados salvos: {len(saved_contacts)} contatos")
-                result["contacts"] = saved_contacts
+
+                # Normalizar dados salvos (name/is_group)
+                normalized_contacts = []
+                has_changes = False
+                for contact in saved_contacts:
+                    contact_id = contact.get("id")
+                    name = contact.get("name")
+                    is_group = contact.get("is_group")
+
+                    if contact_id and str(contact_id).endswith("@g.us"):
+                        if is_group is not True:
+                            is_group = True
+                            has_changes = True
+                    elif is_group is None:
+                        is_group = False
+
+                    if name in (None, "", "Unknown") and contact_id:
+                        name = contact_id
+                        has_changes = True
+
+                    normalized_contacts.append({
+                        **contact,
+                        "name": name,
+                        "is_group": bool(is_group)
+                    })
+
+                if has_changes:
+                    await self.data_repository.save_contacts(
+                        company_id=company_id,
+                        session=session,
+                        contacts=normalized_contacts
+                    )
+
+                result["contacts"] = normalized_contacts
                 result["from_database"] = True
-                result["count"] = len(saved_contacts)
+                result["count"] = len(normalized_contacts)
                 
                 # Se precisa de fotos, buscar do banco também
                 if include_pictures:
