@@ -106,6 +106,82 @@ class WAHASessionInitializer(ISessionInitializer):
         """Obter status de uma sessão"""
         return await self.api_client.get_session(session_name)
     
+    async def get_session_qr(self, session_name: str) -> Dict[str, Any]:
+        """
+        Obter QR code de uma sessão.
+        
+        Args:
+            session_name: Nome da sessão
+            
+        Returns:
+            Dicionário com status e QR code em base64
+        """
+        logger.info(f"📲 Obtendo QR code para sessão: {session_name}")
+        
+        # Obter status da sessão
+        session_info = await self.api_client.get_session(session_name)
+        if not session_info:
+            logger.error(f"❌ Sessão {session_name} não encontrada")
+            return {
+                "status": "error",
+                "message": f"Sessão {session_name} não encontrada"
+            }
+        
+        status = session_info.get("status", "UNKNOWN")
+        logger.info(f"Session {session_name} status: {status}")
+        
+        # Se sessão está parada, tentar iniciar
+        if status == "STOPPED":
+            logger.info(f"Sessão {session_name} está STOPPED, iniciando automaticamente...")
+            try:
+                await self.api_client.start_session(session_name)
+                # Aguardar um pouco e verificar novamente
+                import asyncio
+                await asyncio.sleep(5)
+                session_info = await self.api_client.get_session(session_name)
+                status = session_info.get("status", "UNKNOWN")
+                logger.info(f"Novo status após start: {status}")
+            except Exception as e:
+                logger.error(f"Erro ao iniciar sessão automaticamente: {e}")
+        
+        # Se está esperando QR code, retornar
+        if status == "SCAN_QR_CODE":
+            # Tentar buscar o QR code direto do endpoint de autenticação do WAHA
+            try:
+                qr_response = await self.api_client.get_qr_code(session_name)
+                if isinstance(qr_response, dict) and "data" in qr_response:
+                    logger.info(f"✅ QR code obtido com sucesso para {session_name}")
+                    return {
+                        "status": "SCAN_QR_CODE",
+                        "qrcode": qr_response["data"],
+                        "message": "QR Code extraído com sucesso"
+                    }
+            except Exception as e:
+                logger.warning(f"Erro ao buscar QR code do endpoint: {e}")
+            
+            # Fallback para o campo qrcode no objeto da sessão
+            if "qrcode" in session_info:
+                logger.info(f"✅ QR code obtido do objeto da sessão para {session_name}")
+                return {
+                    "status": "SCAN_QR_CODE",
+                    "qrcode": session_info["qrcode"],
+                    "message": "QR Code extraído do objeto da sessão"
+                }
+            
+            # Se não encontrou QR code ainda
+            logger.warning(f"⚠️ Sessão em SCAN_QR_CODE mas QR code não disponível ainda")
+            return {
+                "status": "SCAN_QR_CODE",
+                "message": "Sessão está em SCAN_QR_CODE mas o QR Code ainda não está disponível. Tente novamente em alguns segundos."
+            }
+        
+        # Se não está em SCAN_QR_CODE
+        logger.info(f"Sessão {session_name} está em {status}, não precisa de QR code")
+        return {
+            "status": status,
+            "message": f"Sessão não está em estado de scan. Status atual: {status}"
+        }
+    
     async def delete_session(self, session_name: str) -> bool:
         """Deletar uma sessão"""
         return await self.api_client.delete_session(session_name)

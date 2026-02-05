@@ -92,3 +92,30 @@ class SessionApiClient:
         if success:
             logger.debug(f"✅ Sessão deletada: {session_name}")
         return success
+    
+    async def start_session(self, session_name: str) -> Dict[str, Any]:
+        """Iniciar sessão"""
+        url = f"{self.base_url}/api/sessions/{session_name}/start"
+        
+        logger.debug(f"▶️  Iniciando sessão: {session_name}")
+        result = await self.http_client.post(
+            url,
+            headers=self.headers,
+            json={}
+        )
+        logger.debug(f"✅ Sessão iniciada: {session_name}")
+        return result
+    
+    async def get_qr_code(self, session_name: str) -> Dict[str, Any]:
+        """
+        Obter QR code de autenticação.
+        
+        Returns:
+            Dict com QR code em base64
+        """
+        url = f"{self.base_url}/api/{session_name}/auth/qr"
+        
+        logger.debug(f"📲 Obtendo QR code para: {session_name}")
+        result = await self.http_client.get(url, headers=self.headers)
+        logger.debug(f"✅ QR code obtido para: {session_name}")
+        return result

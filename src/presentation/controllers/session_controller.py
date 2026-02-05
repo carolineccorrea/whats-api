@@ -59,6 +59,15 @@ class SessionResponse(BaseModel):
     config: Optional[Dict[str, Any]] = Field(None, description="Configuração da sessão")
 
 
+class QRCodeResponse(BaseModel):
+    """Response para obter QR code"""
+    status: str = Field(..., description="'success' ou 'error'")
+    session_name: str = Field(..., description="Nome da sessão")
+    session_status: str = Field(..., description="Status da sessão")
+    qrcode: Optional[str] = Field(None, description="QR code em base64")
+    message: str = Field(..., description="Mensagem descritiva")
+
+
 # ============================================================================
 # ENDPOINTS
 # ============================================================================
@@ -175,6 +184,47 @@ async def get_session_status(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro ao obter status: {str(e)}"
+        )
+
+
+@router.get(
+    "/api/sessions/{session_name}/qr",
+    response_model=QRCodeResponse,
+    summary="Obter QR Code de Sessão",
+    description="Obtém o QR code para escanear e conectar a sessão"
+)
+async def get_session_qr(
+    session_name: str,
+    initializer: WAHASessionInitializer = Depends(get_session_initializer)
+) -> QRCodeResponse:
+    """
+    Obtém o QR code de uma sessão.
+    
+    Args:
+        session_name: Nome da sessão
+        
+    Returns:
+        QRCodeResponse com QR code em base64
+    """
+    logger.info(f"📥 GET /api/sessions/{session_name}/qr")
+    
+    try:
+        qr_data = await initializer.get_session_qr(session_name)
+        
+        logger.info(f"✅ QR code obtido para {session_name}")
+        return QRCodeResponse(
+            status="success",
+            session_name=session_name,
+            session_status=qr_data.get("status"),
+            qrcode=qr_data.get("qrcode"),
+            message=qr_data.get("message", "QR code obtido com sucesso")
+        )
+        
+    except Exception as e:
+        logger.error(f"❌ Erro ao obter QR code: {str(e)}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao obter QR code: {str(e)}"
         )
 
 
