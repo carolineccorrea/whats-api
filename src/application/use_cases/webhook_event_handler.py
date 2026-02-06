@@ -1,6 +1,7 @@
 from typing import Dict, Any
 from src.domain.interfaces.message_service import IMessageService
 from src.domain.interfaces.websocket_manager import IWebSocketManager
+from src.infrastructure.cache.message_history_cache import MessageHistoryCache
 import logging
 from datetime import datetime
 import json
@@ -20,9 +21,11 @@ class WebhookEventHandler:
     
     def __init__(self, 
                  message_service: IMessageService, 
-                 websocket_manager: IWebSocketManager):
+                 websocket_manager: IWebSocketManager,
+                 message_cache: MessageHistoryCache = None):
         self.message_service = message_service
         self.websocket_manager = websocket_manager
+        self.message_cache = message_cache
 
     async def handle_event(self, event_data: Dict[str, Any]) -> Dict[str, str]:
         """Processa evento recebido do WAHA"""
@@ -80,6 +83,32 @@ class WebhookEventHandler:
             direction = "📤 Saída" if from_me else "📨 Entrada"
             from_display = from_user[:20] if from_user else "Unknown"
             logger.info(f"{direction}: [{session}] {from_display}... - {body[:50]}...")
+            
+            # Salvar no Redis se temos message_cache e company_id
+            # company_id vem do contexto/evento ou usa "default"
+            if self.message_cache and chat_id:
+                company_id = event_data.get("company_id", "default")
+                message_data = {
+                    "id": message_id,
+                    "chatId": chat_id,
+                    "from": from_user,
+                    "body": body,
+                    "timestamp": timestamp or int(datetime.now().timestamp()),
+                    "fromMe": from_me,
+                    "hasMedia": event_data.get("hasMedia", False),
+                    "type": event_data.get("type", "chat"),
+                }
+                
+                saved = await self.message_cache.save_message(
+                    company_id=company_id,
+                    chat_id=chat_id,
+                    message=message_data
+                )
+                
+                if saved:
+                    logger.debug(f"💾 Mensagem salva no Redis para {chat_id}")
+                else:
+                    logger.warning(f"⚠️ Falha ao salvar mensagem no Redis para {chat_id}")
             
             if not from_me:
                 # Mensagem recebida de um usuário

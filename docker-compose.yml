@@ -43,7 +43,7 @@ services:
       retries: 3
       start_period: 40s
 
-  # Redis - Cache
+  # Redis - Cache geral (WAHA, dados de sessão, etc)
   redis:
     image: redis:7-alpine
     container_name: wpp-api-redis
@@ -51,6 +51,24 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    networks:
+      - wpp-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Redis Message History - Histórico de mensagens por contato (SortedSets)
+  redis-messages:
+    image: redis:7-alpine
+    container_name: wpp-api-redis-messages
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_messages_data:/data
     networks:
       - wpp-network
     restart: unless-stopped
@@ -73,6 +91,7 @@ services:
       - WAHA_BASE_URL=http://waha:3000
       - WAHA_API_KEY=${WAHA_API_KEY:-f1415a892fd9406053d34a62424d0e6da189f3e0aab95a27c28b704fb60e1682d423b93e3cd1e3cf804c732226854069f06e14e774a4bcdbe3dfe93e0c0f0297}
       - REDIS_URL=redis://redis:6379
+      - REDIS_MESSAGES_URL=redis://redis-messages:6379
       - MONGODB_URI=${MONGODB_URI:-mongodb://localhost:27017}
       - MONGODB_DATABASE=wpp_database
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:-your-super-secret-jwt-key-change-this-in-production-min-32-chars}
@@ -83,6 +102,8 @@ services:
       - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:8000/webhook}
     depends_on:
       redis:
+        condition: service_healthy
+      redis-messages:
         condition: service_healthy
       waha:
         condition: service_healthy
@@ -116,6 +137,7 @@ services:
 volumes:
   waha_sessions:
   redis_data:
+  redis_messages_data:
   # mongodb_data:
 
 networks:

@@ -34,6 +34,10 @@ class Settings:
     MONGODB_URI: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
     MONGODB_DATABASE: str = os.getenv("MONGODB_DATABASE", "database_chatbot")
     
+    # Redis settings
+    REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379")
+    REDIS_MESSAGES_URL: str = os.getenv("REDIS_MESSAGES_URL", "redis://localhost:6380")
+    
     # JWT settings
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
@@ -56,6 +60,8 @@ class Settings:
             "WAHA_AUTO_START_SESSION": self.WAHA_AUTO_START_SESSION,
             "MONGODB_URI": self.MONGODB_URI,
             "MONGODB_DATABASE": self.MONGODB_DATABASE,
+            "REDIS_URL": self.REDIS_URL,
+            "REDIS_MESSAGES_URL": self.REDIS_MESSAGES_URL,
             "JWT_SECRET_KEY": self.JWT_SECRET_KEY,
             "JWT_ALGORITHM": self.JWT_ALGORITHM,
             "JWT_ACCESS_TOKEN_EXPIRE_MINUTES": self.JWT_ACCESS_TOKEN_EXPIRE_MINUTES,
