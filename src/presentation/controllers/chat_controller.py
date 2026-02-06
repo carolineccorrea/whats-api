@@ -482,3 +482,122 @@ async def get_chat_picture_endpoint(
             }
         )
 
+
+# ============================================================================
+# ENDPOINTS - CONTACT HISTORY (Redis Sorted Sets)
+# ============================================================================
+
+@router.get("/contacts/{chat_id}/history",
+    summary="💬 Histórico de Mensagens por Contato",
+    description="""
+    Obtém histórico de mensagens com cache Redis (Sorted Sets).
+    
+    ## ⚡ Otimizações:
+    - **Fast path**: Cache Redis (~1ms)
+    - **Slow path**: Fallback WAHA (~500-2000ms) com auto-caching
+    - **TTL 24h**: Auto-renovação a cada acesso
+    """,
+    tags=["💬 Chats", "💭 Histórico"])
+async def get_contact_history_endpoint(
+    chat_id: str,
+    company_id: str = Query(..., description="ID da empresa"),
+    session: str = Query("default", description="Sessão WhatsApp"),
+    limit: int = Query(30, ge=1, le=50, description="Max mensagens (1-50)"),
+    force_refresh: bool = Query(False, description="Forçar refresh do WAHA")
+) -> Dict[str, Any]:
+    """Buscar histórico com cache Redis"""
+    try:
+        from src.infrastructure.cache.message_history_cache import get_message_history_cache
+        from src.infrastructure.services.dependency_container import get_whatsapp_service
+        from src.application.use_cases.get_contact_history import GetContactHistoryUseCase
+        
+        message_cache = get_message_history_cache()
+        whatsapp_service = get_whatsapp_service()
+        usecase = GetContactHistoryUseCase(whatsapp_service, message_cache)
+        
+        result = await usecase.execute(
+            company_id=company_id,
+            chat_id=chat_id,
+            session=session,
+            limit=limit,
+            force_refresh=force_refresh
+        )
+        
+        return result
+        
+    except Exception as e:
+        logger.error(f"❌ Erro em get_contact_history_endpoint: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": str(e)[:200],
+                "chat_id": chat_id,
+                "messages": []
+            }
+        )
+
+
+@router.delete("/contacts/{chat_id}/history",
+    summary="🗑️ Limpar Histórico",
+    description="Remove histórico cacheado em Redis para um contato",
+    tags=["💬 Chats", "💭 Histórico"])
+async def delete_contact_history_endpoint(
+    chat_id: str,
+    company_id: str = Query(..., description="ID da empresa")
+) -> Dict[str, Any]:
+    """Limpar histórico de um contato"""
+    try:
+        from src.infrastructure.cache.message_history_cache import get_message_history_cache
+        
+        message_cache = get_message_history_cache()
+        success = await message_cache.clear_contact_history(company_id, chat_id)
+        
+        return {
+            "status": "success" if success else "error",
+            "chat_id": chat_id,
+            "cleared": success
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Erro em delete_contact_history_endpoint: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": str(e)[:200],
+                "chat_id": chat_id
+            }
+        )
+
+
+@router.get("/contacts/history/stats",
+    summary="📊 Estatísticas do Cache de Histórico",
+    description="Retorna estatísticas do Redis de histórico de mensagens",
+    tags=["💬 Chats", "💭 Histórico"])
+async def get_history_stats_endpoint(
+    company_id: str = Query(None, description="ID da empresa (opcional)")
+) -> Dict[str, Any]:
+    """Estatísticas do cache de histórico"""
+    try:
+        from src.infrastructure.cache.message_history_cache import get_message_history_cache
+        
+        message_cache = get_message_history_cache()
+        stats = await message_cache.get_stats(company_id)
+        
+        return {
+            "status": "success",
+            **stats
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Erro em get_history_stats_endpoint: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": str(e)[:200]
+            }
+        )
+
+
