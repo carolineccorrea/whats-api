@@ -9,6 +9,7 @@ from src.infrastructure.adapters.waha_service import WAHAService
 from src.infrastructure.adapters.waha_session_initializer import WAHASessionInitializer
 from src.infrastructure.adapters.httpx_client import HttpxClient
 from src.infrastructure.adapters.session_api_client import SessionApiClient
+from src.infrastructure.adapters.waha_message_service import WAHAMessageService
 from src.infrastructure.cache.cache_factory import get_cache_service
 from src.application.use_cases.get_chats import GetChatsUseCase
 from src.application.use_cases.get_chats_detailed import GetChatsDetailedUseCase
@@ -48,6 +49,13 @@ def get_http_client() -> HttpxClient:
     """Obtém instância singleton de HTTP Client"""
     logger.info("📦 Inicializando HttpxClient (singleton)")
     return HttpxClient(verify=False, timeout=10.0)
+
+
+@lru_cache(maxsize=1)
+def get_message_service() -> WAHAMessageService:
+    """Obtém instância singleton de Message Service"""
+    logger.info("📦 Inicializando WAHAMessageService (singleton)")
+    return WAHAMessageService()
 
 
 @lru_cache(maxsize=1)
@@ -117,12 +125,10 @@ def get_all_chat_pictures_usecase(
 
 
 def get_send_message_usecase(
-    service: WAHAService = Depends(get_whatsapp_service)
+    message_service: WAHAMessageService = Depends(get_message_service)
 ) -> SendMessageUseCase:
     """Dependency: SendMessageUseCase"""
-    # SendMessageUseCase espera IMessageService, não IWhatsAppService
-    # Precisamos adaptar aqui ou criar um MessageService adapter
-    return SendMessageUseCase(service)
+    return SendMessageUseCase(message_service)
 
 
 def get_initialize_session_usecase(
