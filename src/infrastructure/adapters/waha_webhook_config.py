@@ -12,10 +12,9 @@ from src.infrastructure.adapters.waha_client import WAHAClient
 
 logger = logging.getLogger(__name__)
 
-# Carregar variáveis de ambiente
-NGROK_PUBLIC_URL = os.getenv("NGROK_PUBLIC_URL", "http://localhost:8000")
-WEBHOOK_PATH = os.getenv("WEBHOOK_PATH", "/webhook")
-WEBHOOK_URL = os.getenv("WEBHOOK_URL", f"{NGROK_PUBLIC_URL}{WEBHOOK_PATH}")
+# Webhook URL - usa settings que já tem fallback para Cloud Run DEV
+from src.config import settings as _settings
+WEBHOOK_URL = _settings.WEBHOOK_URL
 
 
 class WAHAWebhookConfig:
@@ -29,7 +28,7 @@ class WAHAWebhookConfig:
         config = WAHAWebhookConfig()
         await config.configure_webhook_for_session(
             session_name="default",
-            webhook_url="http://localhost:8000/webhook",
+            webhook_url=WEBHOOK_URL,
             events=["message"]
         )
     """
@@ -65,7 +64,7 @@ class WAHAWebhookConfig:
         
         Args:
             session_name: Nome da sessão (ex: "default")
-            webhook_url: URL do webhook local (ex: "http://localhost:8000/webhook")
+            webhook_url: URL do webhook (usa settings.WEBHOOK_URL como padrão)
             events: Lista de eventos para subscrever (padrão: ["message"])
             retries: Configuração de retries para webhooks
             hmac_key: Chave HMAC opcional para autenticação
@@ -262,7 +261,7 @@ class WAHAWebhookConfig:
             "config": {
                 "webhooks": [
                     {
-                        "url": "http://localhost:8000/webhook",
+                        "url": WEBHOOK_URL,
                         "events": ["message"],
                         "retries": {
                             "policy": "exponential",

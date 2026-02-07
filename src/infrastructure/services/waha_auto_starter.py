@@ -12,8 +12,8 @@ from src.config import settings
 
 logger = logging.getLogger("waha_auto_starter")
 
-# Webhook URL - prioriza variável de ambiente, depois fallback
-WEBHOOK_URL = os.getenv("WEBHOOK_URL", "http://localhost:8000/webhook")
+# Webhook URL - usa settings que já tem fallback para Cloud Run DEV
+WEBHOOK_URL = settings.WEBHOOK_URL
 
 class WAHASessionAutoStarter:
     """Classe responsável por gerenciar o auto-start da sessão WAHA"""

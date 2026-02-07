@@ -7,6 +7,7 @@ Não conhece: httpx, detalhes HTTP, ou como fazer requisições
 from typing import Dict, Any, Optional, List
 from src.infrastructure.adapters.session_api_client import SessionApiClient
 from src.domain.interfaces.session_initializer import ISessionInitializer
+from src.config import settings
 from src.logger import get_logger
 
 logger = get_logger("waha_session_initializer")
@@ -63,7 +64,7 @@ class WAHASessionInitializer(ISessionInitializer):
             },
             "webhooks": [
                 {
-                    "url": "http://localhost:8000/webhook",
+                    "url": settings.WEBHOOK_URL,
                     "events": ["message", "message.any", "message.ack", "session.status"]
                 }
             ]
