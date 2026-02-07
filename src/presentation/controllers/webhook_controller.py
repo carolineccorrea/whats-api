@@ -103,10 +103,10 @@ async def websocket_status():
     }
 
 
-@router.get("/redis-status", summary="Diagnóstico Redis")
+@router.get("/redis-status", summary="Diagnóstico Redis/Upstash")
 async def redis_status():
     """
-    Diagnóstico completo do Redis:
+    Diagnóstico completo do Redis/Upstash:
     - Conexão ativa?
     - URL configurada
     - Stats de operações
@@ -114,8 +114,13 @@ async def redis_status():
     """
     from src.config import settings
     
+    # Determinar qual sistema está em uso
+    using_upstash = bool(settings.UPSTASH_REDIS_REST_URL and settings.UPSTASH_REDIS_REST_TOKEN)
+    
     result = {
-        "redis_url": settings.REDIS_MESSAGES_URL,
+        "provider": "Upstash" if using_upstash else "Redis (local)",
+        "upstash_url": settings.UPSTASH_REDIS_REST_URL if using_upstash else None,
+        "redis_url": settings.REDIS_MESSAGES_URL if not using_upstash else None,
         "cache_instance": message_cache is not None,
         "connected": False,
         "error": None,
@@ -124,6 +129,10 @@ async def redis_status():
     
     if not message_cache:
         result["error"] = "MessageHistoryCache not initialized"
+        return result
+    
+    if not message_cache._initialized:
+        result["error"] = "Cache provider (Redis/Upstash) not initialized"
         return result
     
     try:
