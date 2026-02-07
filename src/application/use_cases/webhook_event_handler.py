@@ -2,11 +2,11 @@ from typing import Dict, Any
 from src.domain.interfaces.message_service import IMessageService
 from src.domain.interfaces.websocket_manager import IWebSocketManager
 from src.infrastructure.cache.message_history_cache import MessageHistoryCache
-import logging
+from src.logger import get_logger
 from datetime import datetime
 import json
 
-logger = logging.getLogger(__name__)
+logger = get_logger("webhook_event_handler")
 
 class WebhookEventHandler:
     """
