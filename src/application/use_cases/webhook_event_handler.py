@@ -38,13 +38,7 @@ class WebhookEventHandler:
             event_type = event_data.get("event", "unknown")
             session = event_data.get("session", "default")
             
-            sys.stderr.write(f"📡 Webhook recebido: evento={event_type}, session={session}\n")
-            sys.stderr.write(f"🔍 ESTRUTURA COMPLETA DO EVENT_DATA:\n")
-            sys.stderr.write(f"{json.dumps(event_data, indent=2, default=str)}\n")
-            sys.stderr.write("="*80 + "\n\n")
-            sys.stderr.flush()
-            
-            logger.debug(f"   Dados: {event_data}")
+            logger.debug(f"   Evento: {event_type}")
             
             # Rotear evento para handler específico
             if event_type == "message":
@@ -57,7 +51,6 @@ class WebhookEventHandler:
                 logger.warning(f"⚠️ Evento desconhecido: {event_type}")
             
             # Transmitir evento para todos os clientes WebSocket
-            print(f"DEBUG: Transmitindo para WebSocket: {len(self.websocket_manager.active_connections)} clientes")
             # Estrutura exata do WAHA com 'payload' contendo os dados específicos do evento
             await self.websocket_manager.broadcast_json(event_data)
             
@@ -72,12 +65,15 @@ class WebhookEventHandler:
         """Processa novo evento de mensagem"""
         try:
             session = event_data.get("session", "default")
-            chat_id = event_data.get("chatId")
-            from_user = event_data.get("from")
-            message_id = event_data.get("messageId")
-            body = event_data.get("body", "")
-            from_me = event_data.get("fromMe", False)
-            timestamp = event_data.get("timestamp")
+            payload = event_data.get("payload", {})
+            
+            # Extrair dados do payload (estrutura correta do WAHA)
+            chat_id = payload.get("chatId")
+            from_user = payload.get("from")
+            message_id = payload.get("id")
+            body = payload.get("body", "")
+            from_me = payload.get("fromMe", False)
+            timestamp = payload.get("timestamp")
             
             # Log da mensagem
             direction = "📤 Saída" if from_me else "📨 Entrada"
@@ -95,8 +91,8 @@ class WebhookEventHandler:
                     "body": body,
                     "timestamp": timestamp or int(datetime.now().timestamp()),
                     "fromMe": from_me,
-                    "hasMedia": event_data.get("hasMedia", False),
-                    "type": event_data.get("type", "chat"),
+                    "hasMedia": payload.get("hasMedia", False),
+                    "type": payload.get("type", "chat"),
                 }
                 
                 saved = await self.message_cache.save_message(
@@ -130,8 +126,9 @@ class WebhookEventHandler:
     async def _handle_message_status(self, event_data: Dict[str, Any]):
         """Processa mudança de status de mensagem"""
         try:
-            message_id = event_data.get("messageId")
-            status = event_data.get("status")
+            payload = event_data.get("payload", {})
+            message_id = payload.get("id")
+            status = payload.get("status") or event_data.get("status")  # fallback para event_data
             
             status_emoji = {
                 "pending": "⏳",
@@ -152,7 +149,8 @@ class WebhookEventHandler:
         """Processa mudança de status da sessão"""
         try:
             session = event_data.get("session", "default")
-            status = event_data.get("status")
+            payload = event_data.get("payload", {})
+            status = payload.get("status") or event_data.get("status")  # fallback para event_data
             
             status_emoji = {
                 "STARTING": "🚀",
