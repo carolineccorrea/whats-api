@@ -11,6 +11,13 @@ API REST poderosa para WhatsApp com suporte a **webhooks em tempo real**, **cach
 - [Webhook](#webhook)
 - [Troubleshooting](#troubleshooting)
 
+## 📚 Documentação
+
+- [Arquitetura do Sistema](docs/architecture.md)
+- [Guia de Desenvolvimento](docs/development-guide.md)
+- [Referência da API](docs/api-reference.md)
+- [Guia de Segurança](docs/security-guide.md)
+
 ---
 
 ## 🚀 Início Rápido

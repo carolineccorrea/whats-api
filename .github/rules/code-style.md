@@ -23,6 +23,7 @@
 - Evite dependências circulares
 
 ## Documentação
+- Toda documentação deve estar dentro de /docs
 - Adicione docstrings a todas as funções, classes e módulos públicos
 - Use docstrings no estilo Google
 - Documente algoritmos complexos e regras de negócio

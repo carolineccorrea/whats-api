@@ -32,6 +32,9 @@ MANIFEST
 .env
 .env.local
 .env.production
+waha.env
+*.env
+!*.env.example
 
 # IDE
 .vscode/
