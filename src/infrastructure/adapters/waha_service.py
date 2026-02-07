@@ -285,7 +285,22 @@ class WAHAService(IWhatsAppService):
                 return []
 
             logger.info(f"Encontradas {len(response)} mensagens para o chat {chat_id}")
-            return response
+            
+            # Ordenar mensagens por timestamp (mais recente primeiro)
+            # Garante sincronização entre histórico e dashboard
+            sorted_messages = sorted(
+                response,
+                key=lambda msg: msg.get("timestamp", 0),
+                reverse=True  # desc: mais recente primeiro
+            )
+            
+            logger.debug(f"✅ Mensagens ordenadas por timestamp (desc)")
+            if sorted_messages:
+                first_ts = sorted_messages[0].get("timestamp", 0)
+                last_ts = sorted_messages[-1].get("timestamp", 0)
+                logger.debug(f"   Primeira msg: {first_ts}, Última msg: {last_ts}")
+            
+            return sorted_messages
         except Exception as e:
             logger.error(f"Erro ao buscar mensagens: {str(e)}")
             raise
@@ -724,8 +739,16 @@ class WAHAService(IWhatsAppService):
                         logger.warning(f"Resposta inesperada para mensagens do chat {chat_data['id']}")
                         return []
 
-                    # Pegar apenas as últimas N mensagens
-                    last_messages = messages[-message_count:] if len(messages) > 0 else []
+                    # Ordenar por timestamp (desc - mais recente primeiro)
+                    # Garante sincronização entre histórico e dashboard
+                    sorted_messages = sorted(
+                        messages,
+                        key=lambda msg: msg.get("timestamp", 0),
+                        reverse=True  # desc: mais recente primeiro
+                    )
+
+                    # Pegar apenas as últimas N mensagens (já ordenadas)
+                    last_messages = sorted_messages[:message_count] if len(sorted_messages) > 0 else []
                     logger.debug(f"✅ Recuperadas {len(last_messages)} mensagens do chat {chat_data['id']}")
                     return last_messages
 

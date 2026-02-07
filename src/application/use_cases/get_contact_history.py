@@ -184,5 +184,5 @@ class GetContactHistoryUseCase:
                 "limit_requested": limit,
                 "cached_count": cached_count,
             },
-            "last_message": messages[-1] if messages else None,
+            "last_message": messages[0] if messages else None,  # messages[0] pois estão ordenadas desc
         }

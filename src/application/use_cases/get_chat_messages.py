@@ -30,7 +30,7 @@ class GetChatMessagesUseCase:
             limit: Limite de mensagens (padrão: 100)
 
         Returns:
-            Lista de mensagens ordenada cronologicamente
+            Lista de mensagens ordenada por timestamp (desc - mais recente primeiro)
 
         Raises:
             Exception: Se houver erro na busca
@@ -48,6 +48,14 @@ class GetChatMessagesUseCase:
             )
 
             logger.info(f"✅ GetChatMessagesUseCase retornou {len(messages)} mensagens")
+            
+            # Log de debug para verificar ordenação
+            if messages and len(messages) > 0:
+                first_msg = messages[0]
+                last_msg = messages[-1]
+                logger.debug(f"   Primeira mensagem (timestamp): {first_msg.get('timestamp', 0)}")
+                logger.debug(f"   Última mensagem (timestamp): {last_msg.get('timestamp', 0)}")
+            
             return messages
 
         except Exception as e:

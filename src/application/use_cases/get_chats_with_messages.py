@@ -102,12 +102,12 @@ class GetChatsWithMessagesUseCase:
         Extrai a última mensagem recebida (não enviada por você) de uma lista de mensagens.
 
         Lógica de Negócio:
-        - Itera de trás para frente nas mensagens (mais recentes primeiro)
+        - Itera nas mensagens ordenadas por timestamp desc (mais recentes primeiro)
         - Procura pela primeira mensagem onde `fromMe == False`
         - Retorna None se nenhuma mensagem recebida foi encontrada
 
         Args:
-            messages: Lista de mensagens do chat
+            messages: Lista de mensagens do chat (ordenadas desc por timestamp)
 
         Returns:
             Dict com a última mensagem recebida ou None
@@ -115,8 +115,8 @@ class GetChatsWithMessagesUseCase:
         if not messages or not isinstance(messages, list):
             return None
 
-        # Iterar de trás para frente (mensagens mais recentes)
-        for message in reversed(messages):
+        # Iterar nas mensagens (já vêm ordenadas desc - mais recente primeiro)
+        for message in messages:
             if isinstance(message, dict) and not message.get("fromMe", False):
                 return self._clean_message(message)
 
