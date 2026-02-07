@@ -23,10 +23,11 @@ class Settings:
     WAHA_AUTO_START: bool = os.getenv("WAHA_AUTO_START", "true").lower() in ("true", "1", "yes", "on")
     WAHA_AUTO_START_SESSION: str = os.getenv("WAHA_AUTO_START_SESSION", "default")
     # WEBHOOK_URL: prioriza env, depois fallback em Cloud Run, depois localhost
+    # IMPORTANTE: rota do webhook é /api/webhook (router montado com prefix="/api")
     _webhook_url_env = os.getenv("WEBHOOK_URL")
     WEBHOOK_URL: str = (
         _webhook_url_env if _webhook_url_env
-        else "https://wpp-api-dev-904720679240.us-central1.run.app/webhook"  # Fallback para Cloud Run DEV
+        else "https://wpp-api-dev-904720679240.us-central1.run.app/api/webhook"  # Fallback para Cloud Run DEV
     )
     WEBHOOK_SECRET: str = os.getenv("WEBHOOK_SECRET", "")  # Opcional: para autenticação de webhook
     

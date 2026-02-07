@@ -18,7 +18,7 @@ module "api_dev" {
     MONGODB_URI    = var.mongodb_uri_dev
     JWT_SECRET_KEY = var.jwt_secret_key
     ENVIRONMENT    = "dev"
-    WEBHOOK_URL    = "${module.api_dev.service_url}/webhook"
+    WEBHOOK_URL    = "${module.api_dev.service_url}/api/webhook"
   }
 
   allow_unauthenticated = true

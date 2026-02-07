@@ -24,7 +24,7 @@ services:
       - WHATSAPP_NOWEB_STORE_ENABLED=true
       - WHATSAPP_NOWEB_STORE_FULL_SYNC=true
       # Webhook
-      - WHATSAPP_HOOK_URL=${WEBHOOK_URL:-http://wpp-api:8000/webhook}
+      - WHATSAPP_HOOK_URL=${WEBHOOK_URL:-http://wpp-api:8000/api/webhook}
       - WHATSAPP_HOOK_EVENTS=message,message.any,session.status
       - WHATSAPP_HOOK_RETRIES_POLICY=exponential
       - WHATSAPP_HOOK_RETRIES_ATTEMPTS=15
@@ -99,7 +99,7 @@ services:
       - JWT_ACCESS_TOKEN_EXPIRE_MINUTES=1440
       - BROKER_HOST=0.0.0.0
       - BROKER_PORT=8000
-      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:8000/webhook}
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:8000/api/webhook}
     depends_on:
       redis:
         condition: service_healthy

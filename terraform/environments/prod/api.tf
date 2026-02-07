@@ -18,7 +18,7 @@ module "api_prod" {
     MONGODB_URI    = var.mongodb_uri_prod
     JWT_SECRET_KEY = var.jwt_secret_key
     ENVIRONMENT    = "prod"
-    WEBHOOK_URL    = "${module.api_prod.service_url}/webhook"
+    WEBHOOK_URL    = "${module.api_prod.service_url}/api/webhook"
   }
 
   allow_unauthenticated = true
