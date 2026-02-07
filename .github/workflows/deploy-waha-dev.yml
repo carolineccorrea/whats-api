@@ -47,7 +47,11 @@ jobs:
             --allow-unauthenticated \
             --memory 2Gi \
             --cpu 2 \
-            --timeout 300
+            --timeout 300 \
+            --port 3000 \
+            --clear-env-vars \
+            --cpu-boost \
+            --min-instances 1
 
       - name: Get Service URL
         run: |
