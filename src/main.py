@@ -166,6 +166,18 @@ async def startup_event():
     logger.info(f"🔗 WEBHOOK_URL (config)={settings.WEBHOOK_URL}")
     logger.info(f"🤖 WAHA_AUTO_START={settings.WAHA_AUTO_START}")
     
+    # Health check do Redis para MessageHistoryCache
+    logger.info("📦 Validando conexão ao Redis...")
+    try:
+        from src.infrastructure.cache.message_history_cache import get_message_history_cache
+        cache = get_message_history_cache()
+        redis = await cache._get_redis()
+        await redis.ping()
+        logger.info("✅ Redis conectado com sucesso para MessageHistoryCache")
+    except Exception as e:
+        logger.warning(f"⚠️ Redis offline (MessageHistoryCache desabilitado): {e}")
+        logger.warning("   Cache de histórico não estará disponível até Redis estar online")
+    
     # 🆕 Usar APENAS o auto-starter para gerenciar sessões
     # REMOVIDO: Inicialização duplicada via session_initializer causava conflitos
     # O auto_starter já faz tudo: verifica, cria, inicia e monitora a sessão

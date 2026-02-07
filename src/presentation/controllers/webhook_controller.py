@@ -2,7 +2,7 @@
 from src.infrastructure.adapters.waha_message_service import WAHAMessageService
 from src.infrastructure.websocket.websocket_manager import manager
 from src.application.use_cases.webhook_event_handler import WebhookEventHandler
-from src.infrastructure.cache.message_history_cache import MessageHistoryCache
+from src.infrastructure.cache.message_history_cache import get_message_history_cache
 import logging
 import json
 from datetime import datetime
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["🔔 Webhook & Messages"])
 
 message_service = WAHAMessageService()
-message_cache = MessageHistoryCache()
+message_cache = get_message_history_cache()  # Usar singleton para Redis
 webhook_handler = WebhookEventHandler(
     message_service=message_service,
     websocket_manager=manager,
