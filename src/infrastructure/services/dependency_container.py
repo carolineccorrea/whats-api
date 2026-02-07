@@ -21,7 +21,6 @@ from src.application.use_cases.send_message import SendMessageUseCase
 from src.application.use_cases.initialize_session import InitializeSessionUseCase
 from src.config import settings
 from src.logger import get_logger
-import os
 
 logger = get_logger("dependency_container")
 
@@ -145,7 +144,7 @@ def get_initialize_session_usecase(
 def reset_singletons():
     """
     Reseta singletons - Útil para testes
-    Exemplo: 
+    Exemplo:
         from src.infrastructure.services.dependency_container import reset_singletons
         reset_singletons()
     """

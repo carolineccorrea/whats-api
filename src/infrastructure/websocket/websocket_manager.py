@@ -34,10 +34,10 @@ class WebSocketManager(IWebSocketManager):
         if not self.active_connections:
             logger.debug("📭 No active WebSocket connections to broadcast to")
             return
-            
+
         disconnected = set()
         event_type = data.get("event", "unknown")
-        
+
         logger.info(f"📡 Broadcasting event '{event_type}' to {len(self.active_connections)} clients")
 
         # Get event type and handlers
@@ -54,17 +54,17 @@ class WebSocketManager(IWebSocketManager):
             try:
                 # Verificar se a conexão ainda está ativa
                 if connection.client_state != WebSocketState.CONNECTED:
-                    logger.warning(f"⚠️ Connection not in CONNECTED state, marking for removal")
+                    logger.warning("⚠️ Connection not in CONNECTED state, marking for removal")
                     disconnected.add(connection)
                     continue
-                    
+
                 await asyncio.wait_for(
                     connection.send_json(data),
                     timeout=5.0  # Timeout de 5 segundos para envio
                 )
-                logger.debug(f"✅ Successfully sent to client")
+                logger.debug("✅ Successfully sent to client")
             except asyncio.TimeoutError:
-                logger.error(f"⏰ Timeout sending to WebSocket client")
+                logger.error("⏰ Timeout sending to WebSocket client")
                 disconnected.add(connection)
             except Exception as e:
                 logger.error(f"❌ Error broadcasting to client: {e}")
@@ -77,8 +77,8 @@ class WebSocketManager(IWebSocketManager):
             logger.info(f"🧹 Cleaned up disconnected client. Remaining: {len(self.active_connections)}")
 
     def register_event_handler(
-        self, 
-        event_type: str, 
+        self,
+        event_type: str,
         handler: Callable[[Dict[str, Any]], Awaitable[None]]
     ) -> None:
         """Register a handler for a specific event type"""
@@ -90,7 +90,7 @@ class WebSocketManager(IWebSocketManager):
     def get_connection_count(self) -> int:
         """Return the number of active connections"""
         return len(self.active_connections)
-    
+
     def get_stats(self) -> Dict[str, Any]:
         """Return statistics about WebSocket connections"""
         now = datetime.utcnow()

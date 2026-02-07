@@ -13,9 +13,9 @@ Benefícios:
 - Não onera MongoDB (mensagens são transientes por natureza)
 - TTL de 24h garante auto-limpeza sem manutenção
 """
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
-from src.infrastructure.cache.message_history_cache import MessageHistoryCache
+from src.domain.interfaces.cache_repository import IMessageCacheRepository
 from src.logger import get_logger
 
 logger = get_logger("get_contact_history_usecase")
@@ -27,7 +27,7 @@ class GetContactHistoryUseCase:
     def __init__(
         self,
         whatsapp_service: IWhatsAppService,
-        message_cache: MessageHistoryCache,
+        message_cache: IMessageCacheRepository,
     ):
         self.whatsapp_service = whatsapp_service
         self.message_cache = message_cache

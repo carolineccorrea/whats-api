@@ -21,7 +21,7 @@ class GetAllChatPicturesUseCase:
             logger.info("🔄 Iniciando busca de fotos dos chats")
             logger.info(f"📊 Concorrência máxima: {concurrency}")
             logger.info("="*50)
-            
+
             chats = await self.whatsapp_service.get_chats(session)
             if not chats:
                 logger.warning("⚠️ Nenhum chat encontrado")
@@ -32,11 +32,11 @@ class GetAllChatPicturesUseCase:
 
             # Create semaphore for concurrency control
             sem = asyncio.Semaphore(concurrency)
-            
+
             # Create rate limiter
             last_request_time = 0
             min_request_interval = 0.05  # 50ms entre requisições (aumentado throughput)
-            
+
             # Contadores para estatísticas
             processed_count = 0
             success_count = 0
@@ -45,7 +45,7 @@ class GetAllChatPicturesUseCase:
             processed_count = 0
             success_count = 0
             error_count = 0
-            
+
             async def fetch_picture_for(chat):
                 nonlocal last_request_time, processed_count, success_count, error_count
 
@@ -132,7 +132,7 @@ class GetAllChatPicturesUseCase:
             # Fetch all pictures concurrently
             tasks = [fetch_picture_for(chat) for chat in chats]
             results = await asyncio.gather(*tasks)
-            
+
             # Log final statistics
             logger.info("="*50)
             logger.info("📊 Estatísticas finais:")
@@ -140,7 +140,7 @@ class GetAllChatPicturesUseCase:
             logger.info(f"   Sucessos: {success_count}")
             logger.info(f"   Erros: {error_count}")
             logger.info("="*50)
-            
+
             return results
 
         except Exception as e:

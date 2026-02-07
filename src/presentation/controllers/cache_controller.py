@@ -11,14 +11,14 @@ router = APIRouter(tags=["⚡ Sistema de Cache"])
     summary="📊 Estatísticas do Cache",
     description="""
     Obtém estatísticas detalhadas de uso e performance do sistema de cache.
-    
+
     ## 📈 **Informações Retornadas**
     - **Hits/Miss**: Taxa de acerto e falhas do cache
-    - **Tamanho**: Número de itens armazenados  
+    - **Tamanho**: Número de itens armazenados
     - **Memória**: Uso de memória (quando aplicável)
     - **Tempo de Vida**: TTL médio dos itens
     - **Performance**: Métricas de velocidade
-    
+
     ## 🎯 **Casos de Uso**
     - Monitoramento de performance
     - Otimização de recursos
@@ -31,7 +31,7 @@ async def get_cache_stats() -> Dict[str, Any]:
     try:
         cache_service = get_cache_service()
         stats = await cache_service.get_stats()
-        
+
         logger.info("Estatísticas de cache solicitadas")
         return {
             "status": "success",
@@ -50,7 +50,7 @@ async def clear_cache() -> Dict[str, str]:
     try:
         cache_service = get_cache_service()
         await cache_service.clear()
-        
+
         logger.info("Cache limpo via API")
         return {"status": "success", "message": "Cache cleared successfully"}
     except Exception as e:
@@ -65,13 +65,13 @@ async def cache_health() -> Dict[str, Any]:
     """Check cache health status"""
     try:
         cache_service = get_cache_service()
-        
+
         health = {"status": "healthy", "type": cache_service.__class__.__name__}
-        
+
         if hasattr(cache_service, 'health_check'):
             detailed_health = await cache_service.health_check()
             health.update(detailed_health)
-        
+
         logger.info("Verificação de saúde do cache realizada")
         return health
     except Exception as e:
@@ -83,14 +83,14 @@ async def cleanup_expired_cache() -> Dict[str, Any]:
     """Manually trigger cleanup of expired cache entries"""
     try:
         cache_service = get_cache_service()
-        
+
         if hasattr(cache_service, 'cleanup_expired'):
             result = await cache_service.cleanup_expired()
             logger.info(f"Limpeza manual do cache: {result}")
             return {"status": "success", "cleaned": result}
         else:
             return {"status": "success", "message": "No cleanup needed for this cache type"}
-            
+
     except Exception as e:
         logger.error(f"Erro na limpeza do cache: {e}")
         raise HTTPException(status_code=500, detail={
@@ -104,7 +104,7 @@ async def delete_cache_key(key: str) -> Dict[str, str]:
     try:
         cache_service = get_cache_service()
         await cache_service.delete(key)
-        
+
         logger.info(f"Chave de cache deletada: {key}")
         return {"status": "success", "message": f"Key '{key}' deleted"}
     except Exception as e:
@@ -120,14 +120,14 @@ async def get_cache_key(key: str) -> Dict[str, Any]:
     try:
         cache_service = get_cache_service()
         value = await cache_service.get(key)
-        
+
         if value is not None:
             logger.info(f"Chave de cache encontrada: {key}")
             return {"status": "success", "key": key, "value": value}
         else:
             logger.info(f"Chave de cache não encontrada: {key}")
             return {"status": "not_found", "key": key, "value": None}
-            
+
     except Exception as e:
         logger.error(f"Erro ao buscar chave do cache {key}: {e}")
         raise HTTPException(status_code=500, detail={

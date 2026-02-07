@@ -37,11 +37,11 @@ async def get_current_user(
     try:
         token = credentials.credentials
         user = await auth_service.verify_token(token)
-        
+
         if user is None:
             logger.warning("⚠️ Token inválido ou usuário não encontrado")
             raise credentials_exception
-            
+
         return user
 
     except HTTPException:
@@ -73,7 +73,7 @@ def get_optional_current_user():
     ) -> Optional[User]:
         if not credentials:
             return None
-            
+
         try:
             token = credentials.credentials
             user = await auth_service.verify_token(token)
@@ -81,5 +81,5 @@ def get_optional_current_user():
         except Exception as e:
             logger.warning(f"⚠️ Erro na verificação opcional de token: {e}")
             return None
-    
+
     return _get_optional_current_user

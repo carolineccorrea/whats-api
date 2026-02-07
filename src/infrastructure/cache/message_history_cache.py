@@ -41,13 +41,13 @@ class MessageHistoryCache:
             "trims": 0,
         }
         self._initialized = False
-        
-        # Lazy import upstash-redis
+
+        # Lazy import upstash-redis ASYNC version
         try:
-            from upstash_redis import Redis
+            from upstash_redis.asyncio import Redis
             self._redis = Redis(url=self.rest_url, token=self.rest_token)
             self._initialized = True
-            logger.info(f"✅ MessageHistoryCache conectado ao Upstash: {self.rest_url}")
+            logger.info(f"✅ MessageHistoryCache conectado ao Upstash (ASYNC): {self.rest_url}")
         except ImportError:
             logger.error("❌ upstash-redis não instalado. Instale com: pip install upstash-redis")
             self._redis = None
@@ -127,17 +127,17 @@ class MessageHistoryCache:
             timestamp = clean_msg.get("timestamp", int(time.time()))
             msg_json = json.dumps(clean_msg, ensure_ascii=False)
 
-            # Salvar via Upstash REST API
+            # Salvar via Upstash REST API (ASYNC)
             # ZADD: adiciona ao sorted set com score = timestamp
-            self._redis.zadd(key, {msg_json: timestamp})
-            
+            await self._redis.zadd(key, {msg_json: timestamp})
+
             # ZREMRANGEBYRANK: remove tudo além das últimas MAX_MESSAGES
             # Rank 0 = score menor (mais antigo), -1 = score maior (mais novo)
             # Manter até posição -(MAX+1) remove tudo antes
-            self._redis.zremrangebyrank(key, 0, -(MAX_MESSAGES_PER_CONTACT + 1))
-            
+            await self._redis.zremrangebyrank(key, 0, -(MAX_MESSAGES_PER_CONTACT + 1))
+
             # EXPIRE: renova TTL em 24h
-            self._redis.expire(key, DEFAULT_TTL_SECONDS)
+            await self._redis.expire(key, DEFAULT_TTL_SECONDS)
 
             self._stats["messages_saved"] += 1
 
@@ -184,14 +184,14 @@ class MessageHistoryCache:
             if not mapping:
                 return 0
 
-            # ZADD bulk
-            self._redis.zadd(key, mapping)
-            
+            # ZADD bulk (ASYNC)
+            await self._redis.zadd(key, mapping)
+
             # ZREMRANGEBYRANK: trim
-            self._redis.zremrangebyrank(key, 0, -(MAX_MESSAGES_PER_CONTACT + 1))
-            
+            await self._redis.zremrangebyrank(key, 0, -(MAX_MESSAGES_PER_CONTACT + 1))
+
             # EXPIRE: renova TTL
-            self._redis.expire(key, DEFAULT_TTL_SECONDS)
+            await self._redis.expire(key, DEFAULT_TTL_SECONDS)
 
             saved = len(mapping)
             self._stats["messages_saved"] += saved
@@ -234,22 +234,22 @@ class MessageHistoryCache:
         try:
             key = self._make_key(company_id, chat_id)
 
-            # ZCARD: verifica se existe
-            count = self._redis.zcard(key)
+            # ZCARD: verifica se existe (ASYNC)
+            count = await self._redis.zcard(key)
             if count == 0:
                 self._stats["cache_misses"] += 1
                 logger.debug(f"📭 Cache MISS para {chat_id}")
                 return None
 
-            # ZRANGE: busca últimas 'limit' mensagens em ordem crescente
-            raw_messages = self._redis.zrange(key, -limit, -1)
+            # ZRANGE: busca últimas 'limit' mensagens em ordem crescente (ASYNC)
+            raw_messages = await self._redis.zrange(key, -limit, -1)
 
             if not raw_messages:
                 self._stats["cache_misses"] += 1
                 return None
 
-            # EXPIRE: renova TTL a cada leitura
-            self._redis.expire(key, DEFAULT_TTL_SECONDS)
+            # EXPIRE: renova TTL a cada leitura (ASYNC)
+            await self._redis.expire(key, DEFAULT_TTL_SECONDS)
 
             # Deserializar
             messages = []
@@ -280,7 +280,7 @@ class MessageHistoryCache:
 
         try:
             key = self._make_key(company_id, chat_id)
-            return self._redis.zcard(key)
+            return await self._redis.zcard(key)
         except Exception:
             return 0
 
@@ -297,7 +297,7 @@ class MessageHistoryCache:
 
         try:
             key = self._make_key(company_id, chat_id)
-            self._redis.delete(key)
+            await self._redis.delete(key)
             logger.info(f"🗑️ Histórico removido para {chat_id}")
             return True
         except Exception as e:
@@ -311,12 +311,12 @@ class MessageHistoryCache:
 
         try:
             pattern = f"{KEY_PREFIX}:{company_id}:*"
-            keys = self._redis.keys(pattern)
-            
+            keys = await self._redis.keys(pattern)
+
             if keys:
                 for key in keys:
-                    self._redis.delete(key)
-            
+                    await self._redis.delete(key)
+
             logger.info(f"🗑️ {len(keys) if keys else 0} históricos removidos para empresa {company_id}")
             return len(keys) if keys else 0
         except Exception as e:
@@ -340,14 +340,14 @@ class MessageHistoryCache:
 
             contact_count = 0
             total_messages = 0
-            keys = self._redis.keys(pattern)
-            
+            keys = await self._redis.keys(pattern)
+
             if keys:
                 for key in keys:
                     contact_count += 1
-                    total_messages += self._redis.zcard(key)
+                    total_messages += await self._redis.zcard(key)
 
-            info = self._redis.info("memory") if hasattr(self._redis, "info") else {}
+            self._redis.info("memory") if hasattr(self._redis, "info") else {}
 
             return {
                 "contacts_cached": contact_count,
@@ -376,7 +376,7 @@ def get_message_history_cache() -> MessageHistoryCache:
     global _instance
     if _instance is None:
         from src.config import settings
-        
+
         if not settings.UPSTASH_REDIS_REST_URL or not settings.UPSTASH_REDIS_REST_TOKEN:
             logger.error(
                 "❌ UPSTASH_REDIS_REST_URL ou UPSTASH_REDIS_REST_TOKEN não configuradas"
@@ -388,6 +388,6 @@ def get_message_history_cache() -> MessageHistoryCache:
                 rest_url=settings.UPSTASH_REDIS_REST_URL,
                 rest_token=settings.UPSTASH_REDIS_REST_TOKEN
             )
-            logger.info(f"📦 MessageHistoryCache singleton criado (Upstash)")
-    
+            logger.info("📦 MessageHistoryCache singleton criado (Upstash)")
+
     return _instance

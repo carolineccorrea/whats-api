@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Request, HTTPException, Depends
-from typing import Dict, Any
 from src.application.use_cases.send_message import SendMessageUseCase
 from src.infrastructure.services.dependency_container import get_send_message_usecase
 import logging
@@ -16,16 +15,16 @@ router = APIRouter(tags=["📤 Envio de Mensagens"], dependencies=[Depends(get_c
     summary="💬 Enviar Mensagem de Texto",
     description="""
     Envia uma mensagem de texto simples para um contato específico.
-    
+
     ## 📋 **Payload Exemplo**
     ```json
     {
       "session": "default",
-      "chatId": "5521990760676@c.us", 
+      "chatId": "5521990760676@c.us",
       "text": "Olá! Como posso ajudar você hoje?"
     }
     ```
-    
+
     ## 📤 **Resposta de Sucesso**
     ```json
     {
@@ -34,16 +33,16 @@ router = APIRouter(tags=["📤 Envio de Mensagens"], dependencies=[Depends(get_c
       "timestamp": 1697184000
     }
     ```
-    
+
     ## ⚠️ **Observações Importantes**
     - O `chatId` deve incluir `@c.us` para contatos individuais
-    - Para grupos, use o formato: `groupId@g.us`  
+    - Para grupos, use o formato: `groupId@g.us`
     - Mensagens são enviadas de forma assíncrona
     - Verifique o status via webhook para confirmação de entrega
     """,
     response_description="Confirmação do envio com ID da mensagem")
 async def send_text(
-    request: Request, 
+    request: Request,
     current_user: User = Depends(get_current_active_user),
     usecase: SendMessageUseCase = Depends(get_send_message_usecase)
 ):
@@ -62,7 +61,7 @@ async def send_text(
     summary="🖼️ Enviar Imagem",
     description="""
     Envia uma imagem para um contato usando URL pública da imagem.
-    
+
     ## 📋 **Payload Exemplo**
     ```json
     {
@@ -72,13 +71,13 @@ async def send_text(
       "caption": "Confira esta imagem!"
     }
     ```
-    
+
     ## 📸 **Formatos Suportados**
     - JPEG (.jpg, .jpeg)
-    - PNG (.png) 
+    - PNG (.png)
     - GIF (.gif)
     - WebP (.webp)
-    
+
     ## ⚠️ **Requisitos**
     - URL deve ser publicamente acessível
     - Tamanho máximo: 16MB (recomendado: <5MB)
@@ -161,7 +160,7 @@ async def send_buttons(request: Request, current_user: User = Depends(get_curren
     """Send message with buttons (interactive)"""
     data = await request.json()
     session = data.get("session", "default")
-    
+
     logger.info(f"Original payload received: {data}")
     return await usecase.send_buttons(session, data)
 

@@ -12,10 +12,10 @@ async def error_handler(request: Request, call_next):
     # Skip WebSocket requests - eles têm tratamento próprio
     if request.scope.get("type") == "websocket":
         return await call_next(request)
-    
+
     try:
         return await call_next(request)
-    
+
     except ValidationError as e:
         logger.warning(f"Validation error: {e.message}")
         return JSONResponse(
@@ -26,7 +26,7 @@ async def error_handler(request: Request, call_next):
                 "details": e.details
             }
         )
-    
+
     except WAHAError as e:
         logger.error(f"WAHA API error: {e.message}")
         return JSONResponse(
@@ -37,7 +37,7 @@ async def error_handler(request: Request, call_next):
                 "details": e.details
             }
         )
-    
+
     except json_module.JSONDecodeError as e:
         logger.warning(f"JSON decode error no webhook: {str(e)}")
         return JSONResponse(
@@ -48,14 +48,15 @@ async def error_handler(request: Request, call_next):
                 "detail": str(e)
             }
         )
-    
+
     except Exception as e:
         logger.error(f"Unexpected error: {str(e)}")
         logger.error(f"Traceback: {traceback.format_exc()}")
-        
+
         # Tenta extrair mensagem amigável de erros aninhados
         msg = str(e)
-        import re, json
+        import re
+        import json
         if re.match(r"^\d{3}: ", msg):
             msg = msg[msg.find(": ") + 2:]
         try:
@@ -67,7 +68,7 @@ async def error_handler(request: Request, call_next):
                     msg = err_obj["message"]
         except:
             pass
-            
+
         return JSONResponse(
             status_code=500,
             content={

@@ -10,7 +10,6 @@ Atualizado em 12/10/2025 para refletir as melhorias implementadas com a integraÃ
 
 import time
 import asyncio
-import json
 from typing import Dict, Any, Optional, Tuple
 from src.domain.interfaces.cache_service import ICacheService
 from src.logger import get_logger
@@ -36,7 +35,7 @@ class InMemoryCache(ICacheService):
                     # Remove expired key
                     del self._cache[key]
                     logger.debug(f"Cache EXPIRED para chave: {key}")
-            
+
             self._stats["misses"] += 1
             logger.debug(f"Cache MISS para chave: {key}")
             return None
@@ -68,7 +67,7 @@ class InMemoryCache(ICacheService):
         async with self._lock:
             total_requests = self._stats["hits"] + self._stats["misses"]
             hit_ratio = (self._stats["hits"] / total_requests * 100) if total_requests > 0 else 0
-            
+
             return {
                 "hits": self._stats["hits"],
                 "misses": self._stats["misses"],
@@ -83,16 +82,16 @@ class InMemoryCache(ICacheService):
         """Remove expired entries from cache"""
         current_time = time.time()
         expired_keys = []
-        
+
         async with self._lock:
             for key, (expires_at, _) in self._cache.items():
                 if expires_at <= current_time:
                     expired_keys.append(key)
-            
+
             for key in expired_keys:
                 del self._cache[key]
-        
+
         if expired_keys:
             logger.info(f"Limpeza automÃ¡tica: {len(expired_keys)} itens expirados removidos")
-        
+
         return len(expired_keys)

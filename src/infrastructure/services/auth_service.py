@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 import bcrypt
 from jose import JWTError, jwt
-from src.domain.entities.user import User, UserCreate, UserLogin, Token, TokenData
+from src.domain.entities.user import User, UserCreate, UserLogin, Token
 from src.domain.interfaces.auth_service import IAuthService
 from src.domain.interfaces.user_repository import IUserRepository
 from src.config import settings
@@ -29,7 +29,7 @@ class AuthService(IAuthService):
 
             # Hash da senha
             hashed_password = self.hash_password(user_data.password)
-            
+
             # Cria usuário com senha hasheada
             user_create_data = UserCreate(
                 name=user_data.name,
@@ -40,7 +40,7 @@ class AuthService(IAuthService):
 
             user = await self.user_repository.create_user(user_create_data)
             logger.info(f"🔐 Usuário registrado: {user_data.email}")
-            
+
             return user
 
         except Exception as e:
@@ -51,7 +51,7 @@ class AuthService(IAuthService):
         """Autentica usuário"""
         try:
             user = await self.user_repository.get_user_by_email(login_data.email)
-            
+
             if not user:
                 logger.warning(f"⚠️ Tentativa de login com email inexistente: {login_data.email}")
                 return None
@@ -92,7 +92,7 @@ class AuthService(IAuthService):
             )
 
             logger.info(f"🎫 Token criado para: {user.email}")
-            
+
             return Token(access_token=access_token, token_type="bearer")
 
         except Exception as e:
@@ -107,7 +107,7 @@ class AuthService(IAuthService):
                 settings.JWT_SECRET_KEY,
                 algorithms=[settings.JWT_ALGORITHM]
             )
-            
+
             email: str = payload.get("sub")
             if email is None:
                 return None

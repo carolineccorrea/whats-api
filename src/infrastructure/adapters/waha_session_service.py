@@ -22,7 +22,7 @@ class WAHASessionService(ISessionService):
         # Primeiro verificamos o status da sessão
         session_info = await self.client.request("GET", f"/api/sessions/{session_name}")
         status = session_info.get("status")
-        
+
         logger.info(f"Session {session_name} status: {status}")
 
         # Se a sessão está parada, tenta iniciar automaticamente
@@ -65,7 +65,7 @@ class WAHASessionService(ISessionService):
                 "status": "SCAN_QR_CODE",
                 "message": "Sessão está em SCAN_QR_CODE mas o QR Code ainda não está disponível. Tente novamente em alguns segundos."
             }
-        
+
         return {
             "status": status,
             "message": f"Sessão não está em estado de scan. Status atual: {status}"

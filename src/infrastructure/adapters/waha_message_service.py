@@ -49,7 +49,7 @@ class WAHAMessageService(IMessageService):
         try:
             if not button_data.get("chatId"):
                 raise ValueError("chatId is required")
-            
+
             if not button_data.get("body") and not button_data.get("message"):
                 raise ValueError("body or message is required")
 
@@ -65,7 +65,7 @@ class WAHAMessageService(IMessageService):
                         button_text = str(button["text"])
                     elif button is not None:
                         button_text = str(button)
-                        
+
                     if button_text:
                         text_message += f"\n{idx + 1}. {button_text}"
 
@@ -86,10 +86,10 @@ class WAHAMessageService(IMessageService):
         try:
             params = {"chatId": chat_id or "5521990760676@c.us", "limit": limit}
             response = await self.client.request("GET", "/api/messages", params=params)
-            
+
             if not isinstance(response, list):
                 return []
-            
+
             received = []
             for msg in response:
                 if msg.get("fromMe", False):
@@ -98,7 +98,7 @@ class WAHAMessageService(IMessageService):
                     continue
                 if msg.get("body", "").strip() or msg.get("hasMedia"):
                     received.append(msg)
-            
+
             logger.info(f"[WAHA] Got {len(received)} received messages")
             return received[:limit]
         except Exception as e:

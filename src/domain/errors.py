@@ -3,9 +3,9 @@ from typing import Optional, Any, Dict
 class WAHAError(Exception):
     """Base error class for WAHA API related errors"""
     def __init__(
-        self, 
-        message: str, 
-        status_code: int = 500, 
+        self,
+        message: str,
+        status_code: int = 500,
         details: Optional[Dict[str, Any]] = None
     ):
         self.message = message

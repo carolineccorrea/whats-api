@@ -11,16 +11,16 @@ logger = get_logger("initialize_session_usecase")
 
 class InitializeSessionUseCase:
     """Use case para garantir que uma sessão está pronta para uso"""
-    
+
     def __init__(self, session_initializer: ISessionInitializer):
         """
         Inicializar use case.
-        
+
         Args:
             session_initializer: Implementação de ISessionInitializer
         """
         self.session_initializer = session_initializer
-    
+
     async def execute(
         self,
         session_name: str,
@@ -28,11 +28,11 @@ class InitializeSessionUseCase:
     ) -> Dict[str, Any]:
         """
         Executar inicialização de sessão.
-        
+
         Args:
             session_name: Nome da sessão
             config: Configuração customizada (opcional)
-            
+
         Returns:
             {
                 'status': 'success' | 'error',
@@ -43,20 +43,20 @@ class InitializeSessionUseCase:
             }
         """
         logger.info(f"🚀 Iniciando sessão: {session_name}")
-        
+
         try:
             result = await self.session_initializer.ensure_session_exists(
                 session_name,
                 config
             )
-            
+
             if not result:
                 return {
                     "status": "error",
                     "session_name": session_name,
                     "message": "Falha ao inicializar sessão"
                 }
-            
+
             # Verificar se store está habilitado
             store_enabled = (
                 result.get("config", {})
@@ -64,7 +64,7 @@ class InitializeSessionUseCase:
                 .get("store", {})
                 .get("enabled", False)
             )
-            
+
             return {
                 "status": "success",
                 "session_name": result.get("name", session_name),
@@ -73,7 +73,7 @@ class InitializeSessionUseCase:
                 "message": f"Sessão {session_name} inicializada com sucesso",
                 "config": result.get("config", {})
             }
-            
+
         except Exception as e:
             logger.error(f"❌ Erro na inicialização: {str(e)}", exc_info=True)
             return {

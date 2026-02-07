@@ -22,7 +22,7 @@ class InitializeSessionRequest(BaseModel):
     """Request para inicializar uma sessão"""
     session_name: str = Field(..., min_length=1, max_length=100, description="Nome da sessão")
     config: Optional[Dict[str, Any]] = Field(None, description="Configuração customizada (opcional)")
-    
+
     class Config:
         json_schema_extra = {
             "example": {
@@ -91,22 +91,22 @@ async def initialize_session(
 ) -> SessionResponse:
     """
     Inicializa uma sessão.
-    
+
     - Se não existe, cria nova
     - Se existe, garante que NOWEB store está habilitado
     - Se falta config, atualiza com defaults
-    
+
     Returns:
         SessionResponse com status da operação
     """
     logger.info(f"📥 POST /api/sessions/initialize - {request.session_name}")
-    
+
     try:
         result = await usecase.execute(
             session_name=request.session_name,
             config=request.config
         )
-        
+
         if result.get("status") == "error":
             logger.warning(f"⚠️ Erro na inicialização: {result.get('message')}")
             return SessionResponse(
@@ -116,7 +116,7 @@ async def initialize_session(
                 session_status=None,
                 store_enabled=None
             )
-        
+
         logger.info(f"✅ Sessão {request.session_name} inicializada")
         return SessionResponse(
             status="success",
@@ -126,7 +126,7 @@ async def initialize_session(
             store_enabled=result.get("store_enabled"),
             config=result.get("config")
         )
-        
+
     except Exception as e:
         logger.error(f"❌ Erro ao inicializar: {str(e)}", exc_info=True)
         raise HTTPException(
@@ -146,26 +146,26 @@ async def list_sessions(
 ) -> SessionListResponse:
     """
     Lista todas as sessões.
-    
+
     Returns:
         SessionListResponse com lista de sessões
     """
-    logger.info(f"📥 GET /api/sessions")
-    
+    logger.info("📥 GET /api/sessions")
+
     try:
         # Obter lista de sessões do WAHA
         sessions = await initializer.list_sessions()
-        
+
         if not sessions:
-            logger.info(f"⚠️ Nenhuma sessão encontrada")
+            logger.info("⚠️ Nenhuma sessão encontrada")
             return SessionListResponse(sessions=[], count=0)
-        
+
         logger.info(f"✅ {len(sessions)} sessão(ões) encontrada(s)")
         return SessionListResponse(
             sessions=sessions,
             count=len(sessions)
         )
-        
+
     except Exception as e:
         logger.error(f"❌ Erro ao listar sessões: {str(e)}", exc_info=True)
         raise HTTPException(
@@ -186,18 +186,18 @@ async def get_session_status(
 ) -> SessionResponse:
     """
     Obtém o status de uma sessão.
-    
+
     Args:
         session_name: Nome da sessão
-        
+
     Returns:
         SessionResponse com status atual
     """
     logger.info(f"📥 GET /api/sessions/{session_name}/status")
-    
+
     try:
         status_data = await initializer.get_session_status(session_name)
-        
+
         if not status_data:
             logger.warning(f"⚠️ Sessão {session_name} não encontrada")
             return SessionResponse(
@@ -207,14 +207,14 @@ async def get_session_status(
                 session_status=None,
                 store_enabled=None
             )
-        
+
         # Safe nested access - handle None values
         config = status_data.get("config") or {}
         noweb = config.get("noweb") or {}
         store = noweb.get("store") or {}
         store_enabled = store.get("enabled", False)
 
-        
+
         logger.info(f"✅ Status de {session_name}: {status_data.get('status')}")
         return SessionResponse(
             status="success",
@@ -224,7 +224,7 @@ async def get_session_status(
             store_enabled=store_enabled,
             config=status_data.get("config")
         )
-        
+
     except Exception as e:
         logger.error(f"❌ Erro ao obter status: {str(e)}", exc_info=True)
         raise HTTPException(
@@ -245,30 +245,30 @@ async def get_session_qr(
 ) -> QRCodeResponse:
     """
     Obtém o QR code de uma sessão.
-    
+
     Sigue a documentação oficial do WAHA:
     https://waha.devlike.pro/docs/how-to/sessions/#get-qr
-    
+
     - Se status == SCAN_QR_CODE: retorna QR code em base64
     - Se status diferente: informa que não precisa de QR code
     - QR code expira em 60 segundos para o primeiro, depois 20 segundos
-    
+
     Args:
         session_name: Nome da sessão
-        
+
     Returns:
         QRCodeResponse com QR code em base64 (se disponível)
     """
     logger.info(f"📥 GET /api/sessions/{session_name}/qr")
-    
+
     try:
         qr_data = await initializer.get_session_qr(session_name)
-        
+
         if qr_data.get("status") == "SCAN_QR_CODE":
             logger.info(f"✅ QR code obtido para {session_name}")
         else:
             logger.info(f"⚠️ Sessão {session_name} não precisa de QR: {qr_data.get('status')}")
-        
+
         return QRCodeResponse(
             status="success",
             session_name=session_name,
@@ -277,7 +277,7 @@ async def get_session_qr(
             mimetype=qr_data.get("mimetype"),
             message=qr_data.get("message", "QR code obtido com sucesso")
         )
-        
+
     except Exception as e:
         logger.error(f"❌ Erro ao obter QR code: {str(e)}", exc_info=True)
         raise HTTPException(
@@ -298,18 +298,18 @@ async def delete_session(
 ) -> SessionResponse:
     """
     Deleta uma sessão.
-    
+
     Args:
         session_name: Nome da sessão
-        
+
     Returns:
         SessionResponse com resultado da operação
     """
     logger.info(f"📥 DELETE /api/sessions/{session_name}")
-    
+
     try:
         success = await initializer.delete_session(session_name)
-        
+
         if not success:
             logger.warning(f"⚠️ Erro ao deletar {session_name}")
             return SessionResponse(
@@ -319,7 +319,7 @@ async def delete_session(
                 session_status=None,
                 store_enabled=None
             )
-        
+
         logger.info(f"✅ Sessão {session_name} deletada")
         return SessionResponse(
             status="success",
@@ -328,7 +328,7 @@ async def delete_session(
             session_status=None,
             store_enabled=None
         )
-        
+
     except Exception as e:
         logger.error(f"❌ Erro ao deletar: {str(e)}", exc_info=True)
         raise HTTPException(

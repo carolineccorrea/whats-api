@@ -3,9 +3,10 @@ Use Case: Buscar Contatos com Dados Persistentes
 Usa MongoDB para armazenar lista de contatos e fotos de perfil.
 Reduz requisições desnecessárias para dados que mudam pouco.
 """
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.infrastructure.repositories.whatsapp_data_repository import WhatsAppDataRepository
+from src.domain.utils.contact_deduplication import ContactDeduplicator
 from src.logger import get_logger
 import asyncio
 
@@ -15,24 +16,24 @@ logger = get_logger("get_contacts_usecase")
 class GetContactsWithDataUseCase:
     """
     Busca contatos com dados persistentes no MongoDB.
-    
+
     Estratégia:
     1. Verifica se há contatos salvos para a empresa/sessão
     2. Se houver dados salvos, retorna imediatamente
     3. Se não houver, busca do WAHA e salva no MongoDB
     4. Fotos são salvas separadamente
     """
-    
+
     def __init__(
-        self, 
-        whatsapp_service: IWhatsAppService, 
+        self,
+        whatsapp_service: IWhatsAppService,
         data_repository: WhatsAppDataRepository
     ):
         self.whatsapp_service = whatsapp_service
         self.data_repository = data_repository
-    
+
     async def execute(
-        self, 
+        self,
         company_id: str,
         session: str = "default",
         include_pictures: bool = False,
@@ -40,13 +41,13 @@ class GetContactsWithDataUseCase:
     ) -> Dict[str, Any]:
         """
         Busca contatos com persistência.
-        
+
         Args:
             company_id: ID da empresa (chave de particionamento)
             session: Nome da sessão WAHA
             include_pictures: Se deve incluir fotos de perfil
             force_refresh: Força atualização buscando do WAHA
-            
+
         Returns:
             {
                 "contacts": [...],
@@ -56,19 +57,19 @@ class GetContactsWithDataUseCase:
             }
         """
         logger.info(f"🔍 Buscando contatos: company={company_id}, session={session}")
-        
+
         result = {
             "contacts": [],
             "from_database": False,
             "count": 0
         }
-        
+
         saved_contacts_map: Dict[str, str] = {}
 
         # 1. Tentar banco primeiro (se não forçar refresh)
         if not force_refresh:
             saved_contacts = await self.data_repository.get_contacts(company_id, session)
-            
+
             if saved_contacts:
                 logger.info(f"✅ Usando dados salvos: {len(saved_contacts)} contatos")
 
@@ -110,16 +111,16 @@ class GetContactsWithDataUseCase:
                 result["contacts"] = normalized_contacts
                 result["from_database"] = True
                 result["count"] = len(normalized_contacts)
-                
+
                 # Se precisa de fotos, buscar do banco também
                 if include_pictures:
                     result["pictures"] = await self._get_saved_pictures(
-                        company_id, 
+                        company_id,
                         [c.get("id") for c in saved_contacts if c.get("id")]
                     )
-                
+
                 return result
-        
+
         # Se não houver mapa ainda, tentar buscar nomes salvos
         if not saved_contacts_map:
             existing_contacts = await self.data_repository.get_contacts(company_id, session)
@@ -131,14 +132,14 @@ class GetContactsWithDataUseCase:
                         saved_contacts_map[contact_id] = name
 
         # 2. Buscar do WAHA
-        logger.info(f"📡 Buscando contatos do WAHA...")
+        logger.info("📡 Buscando contatos do WAHA...")
         try:
             chats = await self.whatsapp_service.get_chats(session)
-            
+
             if not chats:
                 logger.warning("⚠️ Nenhum contato encontrado")
                 return result
-            
+
             # Converter para dicionários seralizáveis
             contacts = []
             for chat in chats:
@@ -171,42 +172,51 @@ class GetContactsWithDataUseCase:
                     "last_message_at": last_message_at,
                 }
                 contacts.append(contact_data)
+
+            # 3. Deduplicar contatos (remove duplicatas do mesmo número)
+            logger.info("🔍 Verificando duplicatas...")
+            contacts_deduped = ContactDeduplicator.deduplicate_contacts(
+                contacts,
+                keep_history=True
+            )
             
-            # 3. Salvar no MongoDB
+            # 4. Salvar no MongoDB
             await self.data_repository.save_contacts(
                 company_id=company_id,
                 session=session,
-                contacts=contacts
+                contacts=contacts_deduped
             )
-            
-            result["contacts"] = contacts
-            result["count"] = len(contacts)
-            
-            # 4. Buscar fotos se necessário
+
+            result["contacts"] = contacts_deduped
+            result["count"] = len(contacts_deduped)
+            result["duplicates_removed"] = len(contacts) - len(contacts_deduped)
+
+            # 5. Buscar fotos se necessário
             if include_pictures:
                 result["pictures"] = await self._fetch_and_save_pictures(
-                    company_id, 
+                    company_id,
                     session,
-                    contacts
+                    contacts_deduped
                 )
-            
-            logger.info(f"✅ Contatos salvos no MongoDB: {len(contacts)}")
+
+            logger.info(f"✅ Contatos salvos no MongoDB: {len(contacts_deduped)} "
+                       f"({result['duplicates_removed']} duplicatas removidas)")
             return result
-            
+
         except Exception as e:
             logger.error(f"❌ Erro ao buscar contatos: {e}", exc_info=True)
             raise
 
     async def _get_saved_pictures(
-        self, 
-        company_id: str, 
+        self,
+        company_id: str,
         chat_ids: List[str]
     ) -> Dict[str, str]:
         """Busca fotos salvas do MongoDB"""
         return await self.data_repository.get_pictures_bulk(company_id, chat_ids)
 
     async def _fetch_and_save_pictures(
-        self, 
+        self,
         company_id: str,
         session: str,
         contacts: List[Dict[str, Any]],
@@ -217,23 +227,23 @@ class GetContactsWithDataUseCase:
         Usa dados salvos para evitar requisições repetidas.
         """
         chat_ids = [c.get("id") for c in contacts if c.get("id")]
-        
+
         # Primeiro, verificar quais já estão salvas
         saved_pictures = await self.data_repository.get_pictures_bulk(company_id, chat_ids)
-        
+
         # Identificar quais faltam
         missing_ids = [cid for cid in chat_ids if cid not in saved_pictures]
-        
+
         if not missing_ids:
             logger.info(f"📸 Todas as {len(chat_ids)} fotos já estão salvas")
             return saved_pictures
-        
+
         logger.info(f"📸 Buscando {len(missing_ids)} fotos faltantes...")
-        
+
         # Buscar fotos faltantes com concorrência
         sem = asyncio.Semaphore(concurrency)
         new_pictures = {}
-        
+
         async def fetch_one(chat_id: str):
             async with sem:
                 try:
@@ -243,14 +253,14 @@ class GetContactsWithDataUseCase:
                 except Exception as e:
                     logger.debug(f"Erro ao buscar foto {chat_id}: {e}")
                 return chat_id, None
-        
+
         tasks = [fetch_one(cid) for cid in missing_ids]
         results = await asyncio.gather(*tasks)
-        
+
         for chat_id, picture_url in results:
             if picture_url:
                 new_pictures[chat_id] = picture_url
-        
+
         # Salvar novas fotos no MongoDB
         if new_pictures:
             await self.data_repository.save_pictures_bulk(
@@ -258,7 +268,7 @@ class GetContactsWithDataUseCase:
                 pictures=new_pictures
             )
             logger.info(f"📸 {len(new_pictures)} novas fotos salvas")
-        
+
         # Combinar salvas + novas
         all_pictures = {**saved_pictures, **new_pictures}
         return all_pictures
@@ -269,29 +279,29 @@ class SyncContactsUseCase:
     Sincroniza contatos do WAHA para o MongoDB.
     Use quando precisar atualizar os dados.
     """
-    
+
     def __init__(
-        self, 
-        whatsapp_service: IWhatsAppService, 
+        self,
+        whatsapp_service: IWhatsAppService,
         data_repository: WhatsAppDataRepository
     ):
         self.whatsapp_service = whatsapp_service
         self.data_repository = data_repository
-    
+
     async def execute(
-        self, 
+        self,
         company_id: str,
         session: str = "default",
         sync_pictures: bool = True
     ) -> Dict[str, Any]:
         """
         Força sincronização de contatos do WAHA.
-        
+
         Returns:
             {"synced_contacts": int, "synced_pictures": int}
         """
         logger.info(f"🔄 Sincronizando contatos: company={company_id}, session={session}")
-        
+
         # Preservar nomes existentes quando WAHA não retorna nome
         saved_contacts_map: Dict[str, str] = {}
         existing_contacts = await self.data_repository.get_contacts(company_id, session)
@@ -304,10 +314,10 @@ class SyncContactsUseCase:
 
         # Buscar do WAHA
         chats = await self.whatsapp_service.get_chats(session)
-        
+
         if not chats:
             return {"synced_contacts": 0, "synced_pictures": 0}
-        
+
         # Converter para dicionários
         contacts = []
         for chat in chats:
@@ -336,12 +346,19 @@ class SyncContactsUseCase:
                 "is_group": bool(is_group),
                 "unread_count": unread_count,
             })
-        
-        # Salvar contatos
-        await self.data_repository.save_contacts(company_id, session, contacts)
-        
+
+        # Deduplicar contatos
+        logger.info("🔍 Verificando duplicatas...")
+        contacts_deduped = ContactDeduplicator.deduplicate_contacts(
+            contacts,
+            keep_history=True
+        )
+
+        # Salvar contatos deduplicated
+        await self.data_repository.save_contacts(company_id, session, contacts_deduped)
+
         synced_pictures = 0
-        
+
         # Sincronizar fotos se solicitado
         if sync_pictures:
             pictures = {}
@@ -353,13 +370,18 @@ class SyncContactsUseCase:
                         pictures[chat_id] = result["picture"]
                 except:
                     pass
-            
+
             if pictures:
                 synced_pictures = await self.data_repository.save_pictures_bulk(company_id, pictures)
-        
-        logger.info(f"✅ Sincronização completa: {len(contacts)} contatos, {synced_pictures} fotos")
-        
+
+        duplicates_removed = len(contacts) - len(contacts_deduped)
+        logger.info(
+            f"✅ Sincronização completa: {len(contacts_deduped)} contatos "
+            f"({duplicates_removed} duplicatas removidas), {synced_pictures} fotos"
+        )
+
         return {
-            "synced_contacts": len(contacts),
-            "synced_pictures": synced_pictures
+            "synced_contacts": len(contacts_deduped),
+            "synced_pictures": synced_pictures,
+            "duplicates_removed": duplicates_removed
         }

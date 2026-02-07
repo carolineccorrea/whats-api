@@ -13,11 +13,11 @@ logger = get_logger("httpx_client")
 
 class HttpxClient(IHttpClient):
     """Implementação de IHttpClient usando httpx"""
-    
+
     def __init__(self, verify: bool = False, timeout: float = 10.0):
         """
         Inicializar cliente HTTP.
-        
+
         Args:
             verify: Se deve verificar SSL (False para dev)
             timeout: Timeout padrão para requisições
@@ -25,7 +25,7 @@ class HttpxClient(IHttpClient):
         self.verify = verify
         self.timeout = timeout
         logger.info(f"📡 HttpxClient inicializado (verify={verify}, timeout={timeout})")
-    
+
     async def get(
         self,
         url: str,
@@ -34,21 +34,21 @@ class HttpxClient(IHttpClient):
     ) -> Dict[str, Any]:
         """Fazer requisição GET"""
         timeout = timeout or self.timeout
-        
+
         # Log headers (sem expor API key completa)
         if headers:
             safe_headers = {k: (v[:4] + '***' if k.lower() == 'x-api-key' and v else v) for k, v in headers.items()}
             logger.debug(f"📤 GET {url}")
             logger.debug(f"   Headers: {safe_headers}")
-        
+
         try:
             async with httpx.AsyncClient(verify=self.verify, timeout=timeout) as client:
                 response = await client.get(url, headers=headers)
                 response.raise_for_status()
-                
+
                 # Log resposta
                 logger.debug(f"📥 GET {url} -> Status {response.status_code}")
-                
+
                 try:
                     result = response.json()
                     logger.debug(f"   Response JSON: {str(result)[:200]}")
@@ -65,7 +65,7 @@ class HttpxClient(IHttpClient):
         except Exception as e:
             logger.error(f"❌ Erro em GET {url}: {str(e)}", exc_info=True)
             raise
-    
+
     async def post(
         self,
         url: str,
@@ -75,7 +75,7 @@ class HttpxClient(IHttpClient):
     ) -> Dict[str, Any]:
         """Fazer requisição POST"""
         timeout = timeout or self.timeout
-        
+
         try:
             async with httpx.AsyncClient(verify=self.verify, timeout=timeout) as client:
                 response = await client.post(url, headers=headers, json=json)
@@ -93,7 +93,7 @@ class HttpxClient(IHttpClient):
         except Exception as e:
             logger.error(f"❌ Erro em POST {url}: {str(e)}", exc_info=True)
             raise
-    
+
     async def put(
         self,
         url: str,
@@ -103,7 +103,7 @@ class HttpxClient(IHttpClient):
     ) -> Dict[str, Any]:
         """Fazer requisição PUT"""
         timeout = timeout or self.timeout
-        
+
         try:
             async with httpx.AsyncClient(verify=self.verify, timeout=timeout) as client:
                 response = await client.put(url, headers=headers, json=json)
@@ -112,7 +112,7 @@ class HttpxClient(IHttpClient):
         except Exception as e:
             logger.error(f"❌ Erro em PUT {url}: {str(e)}", exc_info=True)
             raise
-    
+
     async def delete(
         self,
         url: str,
@@ -121,7 +121,7 @@ class HttpxClient(IHttpClient):
     ) -> bool:
         """Fazer requisição DELETE"""
         timeout = timeout or self.timeout
-        
+
         try:
             async with httpx.AsyncClient(verify=self.verify, timeout=timeout) as client:
                 response = await client.delete(url, headers=headers)

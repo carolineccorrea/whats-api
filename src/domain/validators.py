@@ -1,4 +1,4 @@
-from typing import Optional, Dict, Any, List
+from typing import Dict, Any
 from src.domain.errors import ValidationError
 import re
 
@@ -8,7 +8,7 @@ class MessageValidator:
         """Validate WhatsApp chat ID format"""
         if not chat_id:
             raise ValidationError("Chat ID is required", "chat_id", chat_id)
-        
+
         # Chat ID should be in format: number@c.us or number-group@g.us
         if not re.match(r'^\d+@[cg]\.us$', chat_id):
             raise ValidationError(
@@ -22,7 +22,7 @@ class MessageValidator:
         """Validate text message content"""
         if not text or not text.strip():
             raise ValidationError("Message text is required", "text", text)
-        
+
         if len(text) > 4096:  # WhatsApp text message limit
             raise ValidationError(
                 "Message text exceeds maximum length of 4096 characters",
@@ -57,7 +57,7 @@ class SessionValidator:
         """Validate session name format"""
         if not name:
             raise ValidationError("Session name is required", "name", name)
-        
+
         if not re.match(r'^[a-zA-Z0-9_-]+$', name):
             raise ValidationError(
                 "Session name can only contain letters, numbers, underscores and hyphens",

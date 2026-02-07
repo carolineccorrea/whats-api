@@ -2,7 +2,7 @@
 from src.infrastructure.adapters.waha_message_service import WAHAMessageService
 from src.infrastructure.websocket.websocket_manager import manager
 from src.application.use_cases.webhook_event_handler import WebhookEventHandler
-from src.infrastructure.cache.message_history_cache import get_message_history_cache
+from src.infrastructure.repositories.message_cache_repository import get_message_cache_repository
 import json
 from datetime import datetime
 from collections import deque
@@ -14,7 +14,7 @@ logger = get_logger("webhook_controller")
 router = APIRouter(tags=["🔔 Webhook & Messages"])
 
 message_service = WAHAMessageService()
-message_cache = get_message_history_cache()  # Usar singleton para Redis
+message_cache = get_message_cache_repository()  # Repository pattern
 webhook_handler = WebhookEventHandler(
     message_service=message_service,
     websocket_manager=manager,
@@ -29,7 +29,7 @@ webhook_events_cache = deque(maxlen=100)
 async def receive_webhook(request: Request):
     """
     Webhook endpoint para receber eventos do WAHA em tempo real.
-    
+
     Processa:
     - Mensagens: salva no Redis + broadcast WebSocket
     - Status: valida sessão + broadcast WebSocket
@@ -40,27 +40,27 @@ async def receive_webhook(request: Request):
         if not body or body.strip() == b'':
             logger.warning("Empty webhook body")
             raise HTTPException(status_code=400, detail="Request body is empty")
-        
+
         event_data = await request.json()
         event_type = event_data.get("event", "unknown")
         session_name = event_data.get("session", "default")
-        
+
         logger.info(f"Processing: event={event_type}, session={session_name}")
-        
+
         # Use WebhookEventHandler para processar (Redis + WebSocket)
         result = await webhook_handler.handle_event(event_data)
         logger.info(f"📋 HANDLER RESULT: {result}")
-        
+
         # Cache para debug
         if event_type == "message":
             payload = event_data.get("payload", {})
             if not payload.get("fromMe", False):
                 webhook_events_cache.append(event_data)
-        
+
         # Info de WebSocket
         ws_count = manager.get_connection_count()
         logger.info(f"📡 WebSocket broadcast: {ws_count} clients conectados")
-        
+
         return {
             "status": "received",
             "event": event_type,
@@ -69,11 +69,11 @@ async def receive_webhook(request: Request):
             "websocket_clients": ws_count,
             "timestamp": datetime.now().isoformat()
         }
-    
+
     except json.JSONDecodeError as e:
         logger.warning(f"Invalid JSON: {str(e)}")
         raise HTTPException(status_code=400, detail="Invalid JSON")
-    
+
     except Exception as e:
         logger.error(f"Error processing webhook: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Webhook processing error")
@@ -113,10 +113,10 @@ async def redis_status():
     - Contatos em cache
     """
     from src.config import settings
-    
+
     # Determinar qual sistema está em uso
     using_upstash = bool(settings.UPSTASH_REDIS_REST_URL and settings.UPSTASH_REDIS_REST_TOKEN)
-    
+
     result = {
         "provider": "Upstash" if using_upstash else "Redis (local)",
         "upstash_url": settings.UPSTASH_REDIS_REST_URL if using_upstash else None,
@@ -126,22 +126,22 @@ async def redis_status():
         "error": None,
         "stats": None,
     }
-    
+
     if not message_cache:
         result["error"] = "MessageHistoryCache not initialized"
         return result
-    
+
     if not message_cache._initialized:
         result["error"] = "Cache provider (Redis/Upstash) not initialized"
         return result
-    
+
     try:
         stats = await message_cache.get_stats()
         result["connected"] = "error" not in stats
         result["stats"] = stats
     except Exception as e:
         result["error"] = str(e)
-    
+
     return result
 
 
@@ -153,7 +153,7 @@ async def redis_chat_history(chat_id: str, company_id: str = "default", limit: i
     """
     if not message_cache:
         return {"error": "MessageHistoryCache not initialized"}
-    
+
     try:
         messages = await message_cache.get_history(
             company_id=company_id,
@@ -194,7 +194,7 @@ async def test_websocket_broadcast():
             "hasMedia": False
         }
     }
-    
+
     try:
         await manager.broadcast_json(test_event)
         return {

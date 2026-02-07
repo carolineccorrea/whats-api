@@ -1,5 +1,4 @@
 import json
-import time
 from typing import Any, Optional, Dict
 from src.domain.interfaces.cache_service import ICacheService
 from src.logger import get_logger
@@ -18,7 +17,7 @@ class RedisCache(ICacheService):
         if self.redis is None:
             try:
                 import redis.asyncio as redis
-                
+
                 # Parse Redis URL
                 if self.redis_url.startswith("redis://"):
                     self.redis = redis.from_url(
@@ -39,7 +38,7 @@ class RedisCache(ICacheService):
                         socket_timeout=5,
                         socket_connect_timeout=5
                     )
-                
+
                 # Test connection
                 await self.redis.ping()
                 logger.info(f"Redis conectado em: {self.redis_url}")
@@ -57,7 +56,7 @@ class RedisCache(ICacheService):
         try:
             redis = await self._get_redis()
             prefixed_key = self._make_key(key)
-            
+
             value = await redis.get(prefixed_key)
             if value is not None:
                 self._stats["hits"] += 1
@@ -67,7 +66,7 @@ class RedisCache(ICacheService):
                 self._stats["misses"] += 1
                 logger.debug(f"Redis MISS para chave: {key}")
                 return None
-                
+
         except Exception as e:
             logger.error(f"Erro ao buscar no Redis (chave: {key}): {e}")
             self._stats["misses"] += 1
@@ -78,13 +77,13 @@ class RedisCache(ICacheService):
         try:
             redis = await self._get_redis()
             prefixed_key = self._make_key(key)
-            
+
             serialized_value = json.dumps(value, ensure_ascii=False)
             await redis.setex(prefixed_key, ttl, serialized_value)
-            
+
             self._stats["sets"] += 1
             logger.debug(f"Redis SET para chave: {key} (TTL: {ttl}s)")
-            
+
         except Exception as e:
             logger.error(f"Erro ao salvar no Redis (chave: {key}): {e}")
             raise
@@ -94,12 +93,12 @@ class RedisCache(ICacheService):
         try:
             redis = await self._get_redis()
             prefixed_key = self._make_key(key)
-            
+
             result = await redis.delete(prefixed_key)
             if result:
                 self._stats["deletes"] += 1
                 logger.debug(f"Redis DELETE para chave: {key}")
-                
+
         except Exception as e:
             logger.error(f"Erro ao deletar do Redis (chave: {key}): {e}")
 
@@ -108,14 +107,14 @@ class RedisCache(ICacheService):
         try:
             redis = await self._get_redis()
             pattern = f"{self.prefix}:*"
-            
+
             keys = await redis.keys(pattern)
             if keys:
                 await redis.delete(*keys)
                 logger.info(f"Redis limpo: {len(keys)} itens removidos")
             else:
                 logger.info("Redis já estava limpo")
-                
+
         except Exception as e:
             logger.error(f"Erro ao limpar Redis: {e}")
 
@@ -124,10 +123,10 @@ class RedisCache(ICacheService):
         try:
             redis = await self._get_redis()
             info = await redis.info()
-            
+
             total_requests = self._stats["hits"] + self._stats["misses"]
             hit_ratio = (self._stats["hits"] / total_requests * 100) if total_requests > 0 else 0
-            
+
             return {
                 "hits": self._stats["hits"],
                 "misses": self._stats["misses"],

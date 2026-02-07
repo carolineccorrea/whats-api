@@ -28,16 +28,16 @@ class MongoUserRepository(IUserRepository):
             user_dict["created_at"] = datetime.now(timezone.utc)
             user_dict["updated_at"] = datetime.now(timezone.utc)
             user_dict["is_active"] = True
-            
+
             result = await self.collection.insert_one(user_dict)
-            
+
             created_user = await self.collection.find_one({"_id": result.inserted_id})
             logger.info(f"👤 Usuário criado: {user_data.email}")
-            
+
             # Converte _id para string
             created_user["_id"] = str(created_user["_id"])
             return User(**created_user)
-            
+
         except DuplicateKeyError:
             logger.error(f"❌ Email já existe: {user_data.email}")
             raise ValueError("Email já está em uso")
@@ -50,15 +50,15 @@ class MongoUserRepository(IUserRepository):
         try:
             if not ObjectId.is_valid(user_id):
                 return None
-                
+
             user_doc = await self.collection.find_one({"_id": ObjectId(user_id)})
-            
+
             if user_doc:
                 # Converte _id para string
                 user_doc["_id"] = str(user_doc["_id"])
                 return User(**user_doc)
             return None
-            
+
         except Exception as e:
             logger.error(f"❌ Erro ao buscar usuário por ID: {e}")
             return None
@@ -67,13 +67,13 @@ class MongoUserRepository(IUserRepository):
         """Obtém usuário por email"""
         try:
             user_doc = await self.collection.find_one({"email": email})
-            
+
             if user_doc:
                 # Converte _id para string
                 user_doc["_id"] = str(user_doc["_id"])
                 return User(**user_doc)
             return None
-            
+
         except Exception as e:
             logger.error(f"❌ Erro ao buscar usuário por email: {e}")
             return None
@@ -87,20 +87,20 @@ class MongoUserRepository(IUserRepository):
             update_data = {k: v for k, v in user_data.model_dump().items() if v is not None}
             if not update_data:
                 return await self.get_user_by_id(user_id)
-            
+
             update_data["updated_at"] = datetime.now(timezone.utc)
-            
+
             result = await self.collection.update_one(
                 {"_id": ObjectId(user_id)},
                 {"$set": update_data}
             )
-            
+
             if result.modified_count:
                 logger.info(f"👤 Usuário atualizado: {user_id}")
                 return await self.get_user_by_id(user_id)
-            
+
             return None
-            
+
         except Exception as e:
             logger.error(f"❌ Erro ao atualizar usuário: {e}")
             return None
@@ -115,13 +115,13 @@ class MongoUserRepository(IUserRepository):
                 {"_id": ObjectId(user_id)},
                 {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc)}}
             )
-            
+
             success = result.modified_count > 0
             if success:
                 logger.info(f"🗑️ Usuário desativado: {user_id}")
-            
+
             return success
-            
+
         except Exception as e:
             logger.error(f"❌ Erro ao deletar usuário: {e}")
             return False
@@ -130,18 +130,18 @@ class MongoUserRepository(IUserRepository):
         """Lista usuários com paginação e filtro por empresa"""
         try:
             filter_query = {"is_active": True}
-            
+
             if company_id:
                 filter_query["company_id"] = company_id
 
             cursor = self.collection.find(filter_query).skip(skip).limit(limit)
             users = []
-            
+
             async for user_doc in cursor:
                 users.append(User(**user_doc))
-            
+
             return users
-            
+
         except Exception as e:
             logger.error(f"❌ Erro ao listar usuários: {e}")
             return []
@@ -151,7 +151,7 @@ class MongoUserRepository(IUserRepository):
         try:
             count = await self.collection.count_documents({"email": email, "is_active": True})
             return count > 0
-            
+
         except Exception as e:
             logger.error(f"❌ Erro ao verificar existência do usuário: {e}")
             return False

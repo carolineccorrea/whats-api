@@ -24,7 +24,7 @@ app = FastAPI(
 
 ## 📩 **NOVO! Endpoint de Mensagens Simplificado**
 - **GET** `/api/{session}/messages/{phone_number}` - Obtém mensagens de um chat
-- **Formato simplificado:** Use apenas o número (ex: `5521990760676`) 
+- **Formato simplificado:** Use apenas o número (ex: `5521990760676`)
 - **Compatível:** Ainda aceita o formato antigo com `@c.us`
 - **Parâmetros:** `?limit=100` (padrão: 100 mensagens)
 
@@ -73,7 +73,7 @@ ws.onmessage = (event) => {
 
 ## 🎯 **Principais Benefícios**
 - ✅ **URLs Simplificadas** - Não precisa mais do `@c.us`
-- ✅ **Tempo Real** - WebSocket para eventos instantâneos  
+- ✅ **Tempo Real** - WebSocket para eventos instantâneos
 - ✅ **Cache Inteligente** - Performance otimizada
 - ✅ **Multi-sessão** - Suporte a múltiplas sessões WhatsApp
 - ✅ **Retrocompatível** - Formatos antigos ainda funcionam
@@ -93,7 +93,7 @@ ws.onmessage = (event) => {
     }
 )
 
- 
+
 
 @app.middleware("http")
 async def add_error_handler(request: Request, call_next):
@@ -141,26 +141,26 @@ async def startup_event():
     """Startup event: Initialize database, log environment variables and auto-start WAHA session."""
     import os
     from src.infrastructure.database.mongodb import init_database
-    
+
     logger.info("🚀 WPP API iniciando...")
-    
+
     # Inicializar conexão com MongoDB
     try:
         await init_database()
         logger.info("✅ MongoDB conectado com sucesso")
-        
+
         # Inicializar repositório de dados do WhatsApp
         from src.infrastructure.repositories.whatsapp_data_repository import init_whatsapp_data_repository
         await init_whatsapp_data_repository()
         logger.info("✅ WhatsApp Data Repository inicializado")
     except Exception as e:
         logger.error(f"❌ Erro ao conectar MongoDB: {e}")
-    
+
     logger.info("📋 Registrando variáveis de ambiente...")
     for k in sorted(os.environ.keys()):
         v = os.environ.get(k, "")
         logger.info(f"ENV {k}={v}")
-    
+
     # Log específico para NGROK/Webhook
     ngrok_url = os.getenv("NGROK_PUBLIC_URL", "N/A")
     webhook_url = os.getenv("WEBHOOK_URL", "N/A")
@@ -168,16 +168,17 @@ async def startup_event():
     logger.info(f"🔗 WEBHOOK_URL (env)={webhook_url}")
     logger.info(f"🔗 WEBHOOK_URL (config)={settings.WEBHOOK_URL}")
     logger.info(f"🤖 WAHA_AUTO_START={settings.WAHA_AUTO_START}")
-    
-    # Health check do Upstash Redis para MessageHistoryCache
+
+    # Health check do Upstash Redis para MessageCacheRepository
     logger.info("📦 Validando conexão ao Upstash Redis...")
     if settings.UPSTASH_REDIS_REST_URL and settings.UPSTASH_REDIS_REST_TOKEN:
         try:
-            from src.infrastructure.cache.message_history_cache import get_message_history_cache
-            cache = get_message_history_cache()
-            if cache._initialized and cache._redis:
-                # Teste simples: PING via REST API
-                result = cache._redis.ping()
+            from src.infrastructure.repositories.message_cache_repository import get_message_cache_repository
+            cache = get_message_cache_repository()
+            if cache and cache._initialized and cache._redis:
+                # Teste simples: PING via REST API (ASYNC)
+                import asyncio
+                asyncio.run(cache._redis.ping())
                 logger.info(f"✅ Upstash Redis conectado: {settings.UPSTASH_REDIS_REST_URL}")
             else:
                 logger.warning("⚠️ Upstash Redis não inicializado corretamente")
@@ -186,8 +187,8 @@ async def startup_event():
             logger.warning("   Cache de histórico não estará disponível")
     else:
         logger.warning("⚠️ UPSTASH_REDIS_REST_URL ou TOKEN não configurados")
-        logger.warning("   MessageHistoryCache desabilitado - configure Upstash para ativar")
-    
+        logger.warning("   MessageCacheRepository desabilitado - configure Upstash para ativar")
+
     # 🆕 Usar APENAS o auto-starter para gerenciar sessões
     # REMOVIDO: Inicialização duplicada via session_initializer causava conflitos
     # O auto_starter já faz tudo: verifica, cria, inicia e monitora a sessão
@@ -200,9 +201,9 @@ async def startup_event():
 async def shutdown_event():
     """Shutdown event: Close database connections"""
     from src.infrastructure.database.mongodb import close_database
-    
+
     logger.info("🛑 WPP API encerrando...")
-    
+
     try:
         await close_database()
         logger.info("📦 MongoDB desconectado")

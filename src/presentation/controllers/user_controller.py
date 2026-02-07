@@ -18,14 +18,14 @@ router = APIRouter(prefix="/api/users", tags=["Users"])
     summary="👥 Listar Usuários",
     description="""
     Lista todos os usuários do sistema com paginação.
-    
+
     **Parâmetros opcionais:**
     - `skip`: Número de registros para pular (paginação)
     - `limit`: Limite de registros por página (max: 100)
     - `company_id`: Filtrar por empresa específica
-    
+
     **Requer:** Autenticação
-    
+
     **Retorna:** Lista de usuários (sem senhas)
     """
 )
@@ -39,7 +39,7 @@ async def list_users(
     """Lista usuários com paginação"""
     try:
         users = await user_repository.list_users(skip=skip, limit=limit, company_id=company_id)
-        
+
         return [
             UserResponse(
                 _id=str(user.id),
@@ -52,7 +52,7 @@ async def list_users(
             )
             for user in users
         ]
-        
+
     except Exception as e:
         logger.error(f"❌ Erro ao listar usuários: {e}")
         raise HTTPException(
@@ -66,12 +66,12 @@ async def list_users(
     summary="👤 Obter Usuário por ID",
     description="""
     Retorna dados de um usuário específico pelo ID.
-    
+
     **Parâmetros:**
     - `user_id`: ID único do usuário
-    
+
     **Requer:** Autenticação
-    
+
     **Retorna:** Dados do usuário (sem senha)
     """
 )
@@ -83,13 +83,13 @@ async def get_user_by_id(
     """Obtém usuário por ID"""
     try:
         user = await user_repository.get_user_by_id(user_id)
-        
+
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Usuário não encontrado"
             )
-        
+
         return UserResponse(
             _id=str(user.id),
             name=user.name,
@@ -99,7 +99,7 @@ async def get_user_by_id(
             created_at=user.created_at,
             updated_at=user.updated_at
         )
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -115,19 +115,19 @@ async def get_user_by_id(
     summary="✏️ Atualizar Usuário",
     description="""
     Atualiza dados de um usuário específico.
-    
+
     **Parâmetros:**
     - `user_id`: ID único do usuário
-    
+
     **Campos atualizáveis:**
     - `name`: Novo nome
     - `email`: Novo email
     - `password`: Nova senha
     - `company_id`: Nova empresa
     - `is_active`: Status ativo/inativo
-    
+
     **Requer:** Autenticação
-    
+
     **Retorna:** Dados atualizados do usuário
     """
 )
@@ -144,15 +144,15 @@ async def update_user(
             from src.infrastructure.services.auth_service import AuthService
             auth_service = AuthService(user_repository)
             user_data.password = auth_service.hash_password(user_data.password)
-        
+
         updated_user = await user_repository.update_user(user_id, user_data)
-        
+
         if not updated_user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Usuário não encontrado"
             )
-        
+
         return UserResponse(
             _id=str(updated_user.id),
             name=updated_user.name,
@@ -162,7 +162,7 @@ async def update_user(
             created_at=updated_user.created_at,
             updated_at=updated_user.updated_at
         )
-        
+
     except HTTPException:
         raise
     except Exception as e:
@@ -177,12 +177,12 @@ async def update_user(
     summary="🗑️ Deletar Usuário",
     description="""
     Desativa um usuário no sistema (soft delete).
-    
+
     **Parâmetros:**
     - `user_id`: ID único do usuário
-    
+
     **Requer:** Autenticação
-    
+
     **Retorna:** Confirmação da operação
     """
 )
@@ -194,15 +194,15 @@ async def delete_user(
     """Desativa usuário (soft delete)"""
     try:
         success = await user_repository.delete_user(user_id)
-        
+
         if not success:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Usuário não encontrado"
             )
-        
+
         return {"message": "Usuário desativado com sucesso"}
-        
+
     except HTTPException:
         raise
     except Exception as e:

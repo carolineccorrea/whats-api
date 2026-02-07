@@ -42,7 +42,7 @@ class User(BaseModel):
         json_schema_extra={
             "example": {
                 "name": "João Silva",
-                "email": "joao@example.com", 
+                "email": "joao@example.com",
                 "password": "senha123",
                 "company_id": "empresa_abc"
             }
