@@ -49,6 +49,7 @@ async def receive_webhook(request: Request):
         
         # Use WebhookEventHandler para processar (Redis + WebSocket)
         result = await webhook_handler.handle_event(event_data)
+        logger.info(f"📋 HANDLER RESULT: {result}")
         
         # Cache para debug
         if event_type == "message":
@@ -56,10 +57,16 @@ async def receive_webhook(request: Request):
             if not payload.get("fromMe", False):
                 webhook_events_cache.append(event_data)
         
+        # Info de WebSocket
+        ws_count = manager.get_connection_count()
+        logger.info(f"📡 WebSocket broadcast: {ws_count} clients conectados")
+        
         return {
             "status": "received",
             "event": event_type,
             "session": session_name,
+            "handler_result": result,
+            "websocket_clients": ws_count,
             "timestamp": datetime.now().isoformat()
         }
     
@@ -94,6 +101,70 @@ async def websocket_status():
         "active_connections": manager.get_connection_count(),
         "stats": manager.get_stats()
     }
+
+
+@router.get("/redis-status", summary="Diagnóstico Redis")
+async def redis_status():
+    """
+    Diagnóstico completo do Redis:
+    - Conexão ativa?
+    - URL configurada
+    - Stats de operações
+    - Contatos em cache
+    """
+    from src.config import settings
+    
+    result = {
+        "redis_url": settings.REDIS_MESSAGES_URL,
+        "cache_instance": message_cache is not None,
+        "connected": False,
+        "error": None,
+        "stats": None,
+    }
+    
+    if not message_cache:
+        result["error"] = "MessageHistoryCache not initialized"
+        return result
+    
+    try:
+        stats = await message_cache.get_stats()
+        result["connected"] = "error" not in stats
+        result["stats"] = stats
+    except Exception as e:
+        result["error"] = str(e)
+    
+    return result
+
+
+@router.get("/redis-history/{chat_id}", summary="Ver histórico Redis de um chat")
+async def redis_chat_history(chat_id: str, company_id: str = "default", limit: int = 10):
+    """
+    Busca histórico de mensagens de um chat específico no Redis.
+    Útil para debug: ver se mensagens estão sendo salvas em tempo real.
+    """
+    if not message_cache:
+        return {"error": "MessageHistoryCache not initialized"}
+    
+    try:
+        messages = await message_cache.get_history(
+            company_id=company_id,
+            chat_id=chat_id,
+            limit=limit
+        )
+        count = await message_cache.get_message_count(
+            company_id=company_id,
+            chat_id=chat_id
+        )
+        return {
+            "chat_id": chat_id,
+            "company_id": company_id,
+            "total_in_cache": count,
+            "messages_returned": len(messages) if messages else 0,
+            "messages": messages,
+            "cache_hit": messages is not None
+        }
+    except Exception as e:
+        return {"error": str(e), "chat_id": chat_id}
 
 
 @router.post("/test-websocket")

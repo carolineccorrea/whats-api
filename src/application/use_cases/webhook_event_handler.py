@@ -5,7 +5,6 @@ from src.infrastructure.cache.message_history_cache import MessageHistoryCache
 import logging
 from datetime import datetime
 import json
-import sys
 
 logger = logging.getLogger(__name__)
 
@@ -30,15 +29,23 @@ class WebhookEventHandler:
     async def handle_event(self, event_data: Dict[str, Any]) -> Dict[str, str]:
         """Processa evento recebido do WAHA"""
         try:
-            sys.stderr.write("\n" + "="*80 + "\n")
-            sys.stderr.write("🔍 WEBHOOK HANDLER CALLED!\n")
-            sys.stderr.write("="*80 + "\n")
-            sys.stderr.flush()
-            
             event_type = event_data.get("event", "unknown")
             session = event_data.get("session", "default")
+            payload = event_data.get("payload", {})
             
-            logger.debug(f"   Evento: {event_type}")
+            # Log detalhado do evento recebido
+            logger.info(f"📨 WEBHOOK EVENT: type={event_type}, session={session}")
+            logger.info(f"📦 PAYLOAD KEYS: {list(payload.keys()) if payload else 'EMPTY'}")
+            
+            if event_type == "message":
+                logger.info(f"   chatId={payload.get('chatId')}")
+                logger.info(f"   from={payload.get('from')}")
+                logger.info(f"   body={str(payload.get('body', ''))[:100]}")
+                logger.info(f"   fromMe={payload.get('fromMe')}")
+                logger.info(f"   id={payload.get('id')}")
+                logger.info(f"   timestamp={payload.get('timestamp')}")
+                logger.info(f"   hasMedia={payload.get('hasMedia')}")
+                logger.info(f"   type={payload.get('type')}")
             
             # Rotear evento para handler específico
             if event_type == "message":
@@ -82,6 +89,7 @@ class WebhookEventHandler:
             
             # Salvar no Redis se temos message_cache e company_id
             # company_id vem do contexto/evento ou usa "default"
+            logger.info(f"🔍 REDIS CHECK: message_cache={self.message_cache is not None}, chat_id={chat_id}")
             if self.message_cache and chat_id:
                 company_id = event_data.get("company_id", "default")
                 message_data = {
@@ -95,6 +103,9 @@ class WebhookEventHandler:
                     "type": payload.get("type", "chat"),
                 }
                 
+                logger.info(f"💾 REDIS SAVE ATTEMPT: key=msg_history:{company_id}:{chat_id}")
+                logger.info(f"💾 REDIS PAYLOAD: {json.dumps(message_data, ensure_ascii=False)[:200]}")
+                
                 saved = await self.message_cache.save_message(
                     company_id=company_id,
                     chat_id=chat_id,
@@ -102,9 +113,11 @@ class WebhookEventHandler:
                 )
                 
                 if saved:
-                    logger.debug(f"💾 Mensagem salva no Redis para {chat_id}")
+                    logger.info(f"✅ REDIS SAVE OK: mensagem salva para {chat_id}")
                 else:
-                    logger.warning(f"⚠️ Falha ao salvar mensagem no Redis para {chat_id}")
+                    logger.warning(f"❌ REDIS SAVE FAIL: falha ao salvar para {chat_id}")
+            else:
+                logger.warning(f"⚠️ REDIS SKIP: cache={'None' if not self.message_cache else 'OK'}, chat_id={chat_id}")
             
             if not from_me:
                 # Mensagem recebida de um usuário
