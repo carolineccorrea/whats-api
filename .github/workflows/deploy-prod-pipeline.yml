@@ -102,7 +102,10 @@ jobs:
             --set-env-vars="WAHA_API_KEY=${{ secrets.WAHA_API_KEY }}" \
             --set-env-vars="MONGODB_URI=${{ secrets.MONGODB_URI_PROD }}" \
             --set-env-vars="JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }}" \
+            --set-env-vars="UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }}" \
+            --set-env-vars="UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
             --set-env-vars="ENVIRONMENT=prod"
+
 
       - name: Get Service URL
         run: |

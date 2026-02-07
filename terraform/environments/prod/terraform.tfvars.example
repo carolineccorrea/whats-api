@@ -1,0 +1,25 @@
+# ==========================================
+# Terraform Variables - PROD Environment
+# ==========================================
+
+project_id = "ia-project-462816"
+region     = "us-central1"
+
+# WAHA Configuration
+waha_api_key                = ""  # Configure com seu WAHA_API_KEY
+waha_dashboard_username     = "admin"
+waha_dashboard_password     = ""  # Configure com uma senha segura
+waha_swagger_username       = "admin"
+waha_swagger_password       = ""  # Configure com uma senha segura
+
+# FastAPI Configuration
+jwt_secret_key         = ""  # Configure com uma chave de 32+ caracteres
+mongodb_uri_prod       = ""  # Configure com sua MongoDB URI PROD
+mongodb_database       = "wpp_database"
+
+# Webhook Configuration
+webhook_url_prod = ""  # Será gerado automaticamente durante deploy
+
+# Redis/Cache Configuration
+upstash_redis_rest_url   = "https://large-manatee-49126.upstash.io"
+upstash_redis_rest_token = "Ab_mAAIncDJlNGQxZmI5OGZlYzA0YjdkOWE3NDkxYTk2MTA4NWVjNnAyNDkxMjY"

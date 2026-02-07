@@ -13,12 +13,14 @@ module "api_dev" {
   max_instances = "10"
 
   env_vars = {
-    WAHA_BASE_URL  = module.waha_dev.service_url
-    WAHA_API_KEY   = var.waha_api_key
-    MONGODB_URI    = var.mongodb_uri_dev
-    JWT_SECRET_KEY = var.jwt_secret_key
-    ENVIRONMENT    = "dev"
-    WEBHOOK_URL    = "${module.api_dev.service_url}/api/webhook"
+    WAHA_BASE_URL               = module.waha_dev.service_url
+    WAHA_API_KEY                = var.waha_api_key
+    MONGODB_URI                 = var.mongodb_uri_dev
+    JWT_SECRET_KEY              = var.jwt_secret_key
+    ENVIRONMENT                 = "dev"
+    WEBHOOK_URL                 = "${module.api_dev.service_url}/api/webhook"
+    UPSTASH_REDIS_REST_URL      = var.upstash_redis_rest_url
+    UPSTASH_REDIS_REST_TOKEN    = var.upstash_redis_rest_token
   }
 
   allow_unauthenticated = true

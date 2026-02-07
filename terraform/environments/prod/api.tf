@@ -13,13 +13,11 @@ module "api_prod" {
   max_instances = "20"
 
   env_vars = {
-    WAHA_BASE_URL  = module.waha_prod.service_url
-    WAHA_API_KEY   = var.waha_api_key
-    MONGODB_URI    = var.mongodb_uri_prod
-    JWT_SECRET_KEY = var.jwt_secret_key
-    ENVIRONMENT    = "prod"
-    WEBHOOK_URL    = "${module.api_prod.service_url}/api/webhook"
-  }
-
-  allow_unauthenticated = true
-}
+    WAHA_BASE_URL               = module.waha_prod.service_url
+    WAHA_API_KEY                = var.waha_api_key
+    MONGODB_URI                 = var.mongodb_uri_prod
+    JWT_SECRET_KEY              = var.jwt_secret_key
+    ENVIRONMENT                 = "prod"
+    WEBHOOK_URL                 = "${module.api_prod.service_url}/api/webhook"
+    UPSTASH_REDIS_REST_URL      = var.upstash_redis_rest_url
+    UPSTASH_REDIS_REST_TOKEN    = var.upstash_redis_rest_token

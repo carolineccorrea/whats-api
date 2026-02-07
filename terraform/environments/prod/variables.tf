@@ -78,3 +78,18 @@ variable "webhook_url_prod" {
   type        = string
   default     = ""
 }
+# ==========================================
+# Redis/Cache Configuration
+# ==========================================
+
+variable "upstash_redis_rest_url" {
+  description = "Upstash Redis REST API URL"
+  type        = string
+  sensitive   = true
+}
+
+variable "upstash_redis_rest_token" {
+  description = "Upstash Redis REST API Token"
+  type        = string
+  sensitive   = true
+}

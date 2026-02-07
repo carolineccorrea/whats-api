@@ -5,6 +5,7 @@
 - Use testes de integração para endpoints da API
 - Escreva testes end-to-end para fluxos críticos
 - Organize testes para espelhar a estrutura do código fonte
+- TODOS os testes criados devem estar na pasta informada /tests
 
 ## Framework de Testes
 - Use pytest com suporte async
