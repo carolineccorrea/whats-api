@@ -17,6 +17,7 @@
 - Busque alta cobertura de testes em caminhos críticos
 - Teste tanto caminhos felizes quanto casos de erro
 - Teste casos extremos e condições de fronteira
+- Ao final de rodar todos os testes e todos passarem como SUCCESS, rode o lint
 
 ## Nomenclatura de Testes
 - Use nomes descritivos (test_should_do_something_when_condition)
