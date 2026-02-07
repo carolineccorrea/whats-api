@@ -5,12 +5,10 @@ from fastapi import WebSocket
 class IWebSocketManager(ABC):
     @abstractmethod
     async def connect(self, websocket: WebSocket) -> None:
-        """Connect a new WebSocket client"""
         pass
 
     @abstractmethod
-    async def disconnect(self, websocket: WebSocket) -> None:
-        """Disconnect a WebSocket client"""
+    def disconnect(self, websocket: WebSocket) -> None:
         pass
 
     @abstractmethod

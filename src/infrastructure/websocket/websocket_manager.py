@@ -11,37 +11,23 @@ logger = logging.getLogger(__name__)
 class WebSocketManager(IWebSocketManager):
     def __init__(self):
         self.active_connections: Set[WebSocket] = set()
-        self.active_connection_ids: Dict[WebSocket, str] = {}  # Track client_id per connection
         self.event_handlers: Dict[str, List[Callable[[Dict[str, Any]], Awaitable[None]]]] = {}
         self._connection_times: Dict[WebSocket, datetime] = {}
 
-    async def connect(self, websocket: WebSocket, client_id: str = "anonymous") -> None:
+    async def connect(self, websocket: WebSocket) -> None:
         try:
             await websocket.accept()
             self.active_connections.add(websocket)
-            self.active_connection_ids[websocket] = client_id
-
             self._connection_times[websocket] = datetime.utcnow()
-            logger.info(f"✅ New WebSocket connection. Total connections: {len(self.active_connections)}")
+            logger.info(f"✅ WebSocket connected. Total: {len(self.active_connections)}")
         except Exception as e:
-            logger.error(f"❌ Error accepting WebSocket connection: {e}")
+            logger.error(f"❌ Error accepting WebSocket: {e}")
             raise
 
-    async def disconnect(self, client_id: str) -> None:
-        # Encontra o websocket pelo client_id e remove
-        websocket_to_remove = None
-        for ws, cid in self.active_connection_ids.items():
-            if cid == client_id:
-                websocket_to_remove = ws
-                break
-        
-        if websocket_to_remove:
-            self.active_connections.discard(websocket_to_remove)
-            self.active_connection_ids.pop(websocket_to_remove, None)
-            self._connection_times.pop(websocket_to_remove, None)
-            logger.info(f"🔌 WebSocket disconnected (client_id={client_id}). Remaining connections: {len(self.active_connections)}")
-        else:
-            logger.warning(f"⚠️ Client {client_id} not found in active connections")
+    def disconnect(self, websocket: WebSocket) -> None:
+        self.active_connections.discard(websocket)
+        self._connection_times.pop(websocket, None)
+        logger.info(f"🔌 WebSocket disconnected. Remaining: {len(self.active_connections)}")
 
     async def broadcast_json(self, data: Dict[str, Any]) -> None:
         """Broadcast JSON data to all connected clients"""
