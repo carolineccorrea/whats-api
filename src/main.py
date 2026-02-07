@@ -130,8 +130,11 @@ app.include_router(cache_controller.router)    # Rotas: /api/cache/...
 app.include_router(auth_controller.router)     # Prefix: /api/auth
 
 # Routers de webhook e websocket (com /api)
-app.include_router(webhook_controller.router, prefix="/api")  # Rotas: /api/webhook, /api/sessions, etc
+app.include_router(webhook_controller.router, prefix="/api")  # Rotas: /api/webhook
 app.include_router(websocket_controller.router, prefix="/api")  # Rotas: /api/ws
+
+# Webhook também na raiz para compatibilidade com WAHA que envia para /webhook
+app.include_router(webhook_controller.router)  # Rotas: /webhook (fallback)
 
 @app.on_event("startup")
 async def startup_event():
