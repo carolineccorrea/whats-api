@@ -169,17 +169,24 @@ async def startup_event():
     logger.info(f"🔗 WEBHOOK_URL (config)={settings.WEBHOOK_URL}")
     logger.info(f"🤖 WAHA_AUTO_START={settings.WAHA_AUTO_START}")
     
-    # Health check do Redis para MessageHistoryCache
-    logger.info("📦 Validando conexão ao Redis...")
-    try:
-        from src.infrastructure.cache.message_history_cache import get_message_history_cache
-        cache = get_message_history_cache()
-        redis = await cache._get_redis()
-        await redis.ping()
-        logger.info("✅ Redis conectado com sucesso para MessageHistoryCache")
-    except Exception as e:
-        logger.warning(f"⚠️ Redis offline (MessageHistoryCache desabilitado): {e}")
-        logger.warning("   Cache de histórico não estará disponível até Redis estar online")
+    # Health check do Upstash Redis para MessageHistoryCache
+    logger.info("📦 Validando conexão ao Upstash Redis...")
+    if settings.UPSTASH_REDIS_REST_URL and settings.UPSTASH_REDIS_REST_TOKEN:
+        try:
+            from src.infrastructure.cache.message_history_cache import get_message_history_cache
+            cache = get_message_history_cache()
+            if cache._initialized and cache._redis:
+                # Teste simples: PING via REST API
+                result = cache._redis.ping()
+                logger.info(f"✅ Upstash Redis conectado: {settings.UPSTASH_REDIS_REST_URL}")
+            else:
+                logger.warning("⚠️ Upstash Redis não inicializado corretamente")
+        except Exception as e:
+            logger.warning(f"⚠️ Upstash Redis offline: {e}")
+            logger.warning("   Cache de histórico não estará disponível")
+    else:
+        logger.warning("⚠️ UPSTASH_REDIS_REST_URL ou TOKEN não configurados")
+        logger.warning("   MessageHistoryCache desabilitado - configure Upstash para ativar")
     
     # 🆕 Usar APENAS o auto-starter para gerenciar sessões
     # REMOVIDO: Inicialização duplicada via session_initializer causava conflitos

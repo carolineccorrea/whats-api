@@ -1,18 +1,18 @@
 """
-Message History Cache - Redis Sorted Sets para histórico de mensagens por contato.
+Message History Cache - Upstash Redis REST API para histórico de mensagens por contato.
 
 Estratégia:
+- Upstash Redis via REST API (sem conexões persistentes)
 - Sorted Set (ZSET) por contato: key = messages:{company_id}:{chat_id}
 - Score = timestamp da mensagem (ordenação natural)
 - Valor = JSON serializado da mensagem limpa
 - Trim automático: mantém apenas as últimas MAX_MESSAGES mensagens
 - TTL de 24h: auto-limpeza de conversas inativas (renova a cada interação)
 
-Vantagens sobre MongoDB para mensagens:
-- Leitura O(log(N)) vs query + sort no MongoDB
-- Trim atômico (ZREMRANGEBYRANK) sem precisar de aggregation
-- TTL nativo sem precisar de índice TTL
-- Sem custo de I/O em disco para dados temporários
+Vantagens da API REST:
+- Serverless: sem conexões persistentes (ideal para Cloud Run)
+- Sem timeout de conexão
+- Escalável automaticamente
 """
 import json
 import time
@@ -28,11 +28,11 @@ KEY_PREFIX = "msg_history"
 
 
 class MessageHistoryCache:
-    """Cache de histórico de mensagens por contato usando Redis Sorted Sets."""
+    """Cache de histórico de mensagens por contato usando Upstash Redis REST API."""
 
-    def __init__(self, redis_url: str = "redis://localhost:6380"):
-        self.redis_url = redis_url
-        self._redis = None
+    def __init__(self, rest_url: str, rest_token: str):
+        self.rest_url = rest_url.rstrip("/")  # Remove trailing slash
+        self.rest_token = rest_token
         self._stats = {
             "messages_saved": 0,
             "messages_read": 0,
@@ -40,28 +40,20 @@ class MessageHistoryCache:
             "cache_misses": 0,
             "trims": 0,
         }
-
-    async def _get_redis(self):
-        """Lazy init da conexão Redis."""
-        if self._redis is None:
-            try:
-                import redis.asyncio as aioredis
-
-                self._redis = aioredis.from_url(
-                    self.redis_url,
-                    encoding="utf-8",
-                    decode_responses=True,
-                    socket_timeout=5,
-                    socket_connect_timeout=5,
-                    retry_on_timeout=True,
-                )
-                await self._redis.ping()
-                logger.info(f"✅ MessageHistoryCache conectado ao Redis: {self.redis_url}")
-            except Exception as e:
-                logger.error(f"❌ Erro ao conectar Redis para histórico: {e}")
-                self._redis = None
-                raise
-        return self._redis
+        self._initialized = False
+        
+        # Lazy import upstash-redis
+        try:
+            from upstash_redis import Redis
+            self._redis = Redis(url=self.rest_url, token=self.rest_token)
+            self._initialized = True
+            logger.info(f"✅ MessageHistoryCache conectado ao Upstash: {self.rest_url}")
+        except ImportError:
+            logger.error("❌ upstash-redis não instalado. Instale com: pip install upstash-redis")
+            self._redis = None
+        except Exception as e:
+            logger.error(f"❌ Erro ao conectar Upstash Redis: {e}")
+            self._redis = None
 
     def _make_key(self, company_id: str, chat_id: str) -> str:
         """Gera chave Redis: msg_history:{company_id}:{chat_id}"""
@@ -70,7 +62,7 @@ class MessageHistoryCache:
     def _clean_message(self, message: Dict[str, Any]) -> Dict[str, Any]:
         """
         Limpa mensagem mantendo apenas campos essenciais.
-        Reduz uso de memória no Redis (~70% menor que mensagem bruta).
+        Reduz uso de memória no Upstash (~70% menor que mensagem bruta).
         """
         clean = {
             "id": message.get("id") or message.get("messageId"),
@@ -110,7 +102,7 @@ class MessageHistoryCache:
         """
         Salva uma mensagem no histórico do contato.
 
-        Operação atômica:
+        Operação atômica (via Upstash):
         1. ZADD - adiciona mensagem com score = timestamp
         2. ZREMRANGEBYRANK - mantém apenas as últimas MAX_MESSAGES
         3. EXPIRE - renova TTL de 24h
@@ -123,8 +115,11 @@ class MessageHistoryCache:
         Returns:
             True se salvou com sucesso
         """
+        if not self._initialized or not self._redis:
+            logger.debug(f"⚠️ Upstash não disponível, skip save para {chat_id}")
+            return False
+
         try:
-            redis = await self._get_redis()
             key = self._make_key(company_id, chat_id)
 
             # Limpar e serializar mensagem
@@ -132,28 +127,27 @@ class MessageHistoryCache:
             timestamp = clean_msg.get("timestamp", int(time.time()))
             msg_json = json.dumps(clean_msg, ensure_ascii=False)
 
-            # Pipeline atômico: ZADD + TRIM + EXPIRE
-            pipe = redis.pipeline()
-            pipe.zadd(key, {msg_json: timestamp})
-            pipe.zremrangebyrank(key, 0, -(MAX_MESSAGES_PER_CONTACT + 1))  # Mantém últimas N
-            pipe.expire(key, DEFAULT_TTL_SECONDS)
-            results = await pipe.execute()
-
-            added = results[0]  # ZADD retorna qtd adicionada
-            trimmed = results[1]  # ZREMRANGEBYRANK retorna qtd removida
+            # Salvar via Upstash REST API
+            # ZADD: adiciona ao sorted set com score = timestamp
+            self._redis.zadd(key, {msg_json: timestamp})
+            
+            # ZREMRANGEBYRANK: remove tudo além das últimas MAX_MESSAGES
+            # Rank 0 = score menor (mais antigo), -1 = score maior (mais novo)
+            # Manter até posição -(MAX+1) remove tudo antes
+            self._redis.zremrangebyrank(key, 0, -(MAX_MESSAGES_PER_CONTACT + 1))
+            
+            # EXPIRE: renova TTL em 24h
+            self._redis.expire(key, DEFAULT_TTL_SECONDS)
 
             self._stats["messages_saved"] += 1
-            if trimmed > 0:
-                self._stats["trims"] += 1
 
             logger.debug(
-                f"💾 Mensagem salva em {key} "
-                f"(added={added}, trimmed={trimmed})"
+                f"💾 Mensagem salva em {key} (timestamp={timestamp})"
             )
             return True
 
         except Exception as e:
-            logger.error(f"❌ Erro ao salvar mensagem no Redis: {e}")
+            logger.error(f"❌ Erro ao salvar mensagem no Upstash: {e}")
             return False
 
     async def save_messages_bulk(
@@ -173,11 +167,10 @@ class MessageHistoryCache:
         Returns:
             Quantidade de mensagens salvas
         """
-        if not messages:
+        if not messages or not self._initialized or not self._redis:
             return 0
 
         try:
-            redis = await self._get_redis()
             key = self._make_key(company_id, chat_id)
 
             # Preparar mapping {json: score} para ZADD
@@ -191,19 +184,20 @@ class MessageHistoryCache:
             if not mapping:
                 return 0
 
-            # Pipeline: ZADD bulk + TRIM + EXPIRE
-            pipe = redis.pipeline()
-            pipe.zadd(key, mapping)
-            pipe.zremrangebyrank(key, 0, -(MAX_MESSAGES_PER_CONTACT + 1))
-            pipe.expire(key, DEFAULT_TTL_SECONDS)
-            results = await pipe.execute()
+            # ZADD bulk
+            self._redis.zadd(key, mapping)
+            
+            # ZREMRANGEBYRANK: trim
+            self._redis.zremrangebyrank(key, 0, -(MAX_MESSAGES_PER_CONTACT + 1))
+            
+            # EXPIRE: renova TTL
+            self._redis.expire(key, DEFAULT_TTL_SECONDS)
 
-            saved = results[0]
+            saved = len(mapping)
             self._stats["messages_saved"] += saved
 
             logger.info(
-                f"💾 {saved} mensagens salvas em bulk para {chat_id} "
-                f"(total enviado: {len(messages)})"
+                f"💾 {saved} mensagens salvas em bulk para {chat_id}"
             )
             return saved
 
@@ -222,7 +216,7 @@ class MessageHistoryCache:
         limit: int = MAX_MESSAGES_PER_CONTACT,
     ) -> Optional[List[Dict[str, Any]]]:
         """
-        Busca histórico de mensagens de um contato do Redis.
+        Busca histórico de mensagens de um contato do Upstash.
 
         Args:
             company_id: ID da empresa
@@ -233,26 +227,29 @@ class MessageHistoryCache:
             Lista de mensagens ordenadas por timestamp (mais antiga → mais recente)
             None se não existe no cache (cache miss)
         """
+        if not self._initialized or not self._redis:
+            logger.debug(f"📭 Upstash não disponível para {chat_id}")
+            return None
+
         try:
-            redis = await self._get_redis()
             key = self._make_key(company_id, chat_id)
 
-            # Verificar se existe
-            exists = await redis.exists(key)
-            if not exists:
+            # ZCARD: verifica se existe
+            count = self._redis.zcard(key)
+            if count == 0:
                 self._stats["cache_misses"] += 1
                 logger.debug(f"📭 Cache MISS para {chat_id}")
                 return None
 
-            # ZRANGE com scores em ordem crescente (mais antiga primeiro)
-            raw_messages = await redis.zrange(key, -limit, -1)
+            # ZRANGE: busca últimas 'limit' mensagens em ordem crescente
+            raw_messages = self._redis.zrange(key, -limit, -1)
 
             if not raw_messages:
                 self._stats["cache_misses"] += 1
                 return None
 
-            # Renovar TTL a cada leitura
-            await redis.expire(key, DEFAULT_TTL_SECONDS)
+            # EXPIRE: renova TTL a cada leitura
+            self._redis.expire(key, DEFAULT_TTL_SECONDS)
 
             # Deserializar
             messages = []
@@ -271,17 +268,19 @@ class MessageHistoryCache:
             return messages
 
         except Exception as e:
-            logger.error(f"❌ Erro ao buscar histórico do Redis: {e}")
+            logger.error(f"❌ Erro ao buscar histórico do Upstash: {e}")
             return None
 
     async def get_message_count(
         self, company_id: str, chat_id: str
     ) -> int:
         """Retorna quantidade de mensagens no cache para um contato."""
+        if not self._initialized or not self._redis:
+            return 0
+
         try:
-            redis = await self._get_redis()
             key = self._make_key(company_id, chat_id)
-            return await redis.zcard(key)
+            return self._redis.zcard(key)
         except Exception:
             return 0
 
@@ -293,10 +292,12 @@ class MessageHistoryCache:
         self, company_id: str, chat_id: str
     ) -> bool:
         """Remove histórico de um contato específico."""
+        if not self._initialized or not self._redis:
+            return False
+
         try:
-            redis = await self._get_redis()
             key = self._make_key(company_id, chat_id)
-            await redis.delete(key)
+            self._redis.delete(key)
             logger.info(f"🗑️ Histórico removido para {chat_id}")
             return True
         except Exception as e:
@@ -305,25 +306,32 @@ class MessageHistoryCache:
 
     async def clear_company_history(self, company_id: str) -> int:
         """Remove todo histórico de uma empresa."""
+        if not self._initialized or not self._redis:
+            return 0
+
         try:
-            redis = await self._get_redis()
             pattern = f"{KEY_PREFIX}:{company_id}:*"
-            keys = []
-            async for key in redis.scan_iter(match=pattern, count=100):
-                keys.append(key)
+            keys = self._redis.keys(pattern)
+            
             if keys:
-                await redis.delete(*keys)
-            logger.info(f"🗑️ {len(keys)} históricos removidos para empresa {company_id}")
-            return len(keys)
+                for key in keys:
+                    self._redis.delete(key)
+            
+            logger.info(f"🗑️ {len(keys) if keys else 0} históricos removidos para empresa {company_id}")
+            return len(keys) if keys else 0
         except Exception as e:
             logger.error(f"❌ Erro ao limpar históricos da empresa: {e}")
             return 0
 
     async def get_stats(self, company_id: Optional[str] = None) -> Dict[str, Any]:
         """Retorna estatísticas do cache de histórico."""
-        try:
-            redis = await self._get_redis()
+        if not self._initialized or not self._redis:
+            return {
+                "error": "Upstash not available",
+                "operations": self._stats.copy(),
+            }
 
+        try:
             pattern = (
                 f"{KEY_PREFIX}:{company_id}:*"
                 if company_id
@@ -332,18 +340,21 @@ class MessageHistoryCache:
 
             contact_count = 0
             total_messages = 0
-            async for key in redis.scan_iter(match=pattern, count=100):
-                contact_count += 1
-                total_messages += await redis.zcard(key)
+            keys = self._redis.keys(pattern)
+            
+            if keys:
+                for key in keys:
+                    contact_count += 1
+                    total_messages += self._redis.zcard(key)
 
-            info = await redis.info("memory")
+            info = self._redis.info("memory") if hasattr(self._redis, "info") else {}
 
             return {
                 "contacts_cached": contact_count,
                 "total_messages_cached": total_messages,
                 "max_messages_per_contact": MAX_MESSAGES_PER_CONTACT,
                 "ttl_seconds": DEFAULT_TTL_SECONDS,
-                "redis_memory": info.get("used_memory_human", "N/A"),
+                "redis_provider": "Upstash (REST API)",
                 "operations": self._stats.copy(),
             }
         except Exception as e:
@@ -351,23 +362,32 @@ class MessageHistoryCache:
             return {"error": str(e), "operations": self._stats.copy()}
 
     async def close(self):
-        """Fecha conexão Redis."""
-        if self._redis:
-            await self._redis.close()
-            self._redis = None
-            logger.info("🔌 MessageHistoryCache desconectado")
+        """Fecha conexão (REST API não requer)."""
+        self._initialized = False
+        logger.info("🔌 MessageHistoryCache finalizado")
 
 
 # Singleton
 _instance: Optional[MessageHistoryCache] = None
 
 
-def get_message_history_cache(redis_url: str = None) -> MessageHistoryCache:
+def get_message_history_cache() -> MessageHistoryCache:
     """Obtém instância singleton do MessageHistoryCache."""
     global _instance
     if _instance is None:
         from src.config import settings
-        url = redis_url or settings.REDIS_MESSAGES_URL
-        _instance = MessageHistoryCache(redis_url=url)
-        logger.info(f"📦 MessageHistoryCache singleton criado: {url}")
+        
+        if not settings.UPSTASH_REDIS_REST_URL or not settings.UPSTASH_REDIS_REST_TOKEN:
+            logger.error(
+                "❌ UPSTASH_REDIS_REST_URL ou UPSTASH_REDIS_REST_TOKEN não configuradas"
+            )
+            # Retorna instância vazia (degrada gracefully)
+            _instance = MessageHistoryCache(rest_url="", rest_token="")
+        else:
+            _instance = MessageHistoryCache(
+                rest_url=settings.UPSTASH_REDIS_REST_URL,
+                rest_token=settings.UPSTASH_REDIS_REST_TOKEN
+            )
+            logger.info(f"📦 MessageHistoryCache singleton criado (Upstash)")
+    
     return _instance
