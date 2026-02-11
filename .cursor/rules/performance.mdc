@@ -1,8 +1,8 @@
 ---
-description: Otimizações de performance, cache e operações assíncronas
+description: Diretrizes de performance e otimização
 globs:
-  - "src/**/*.py"
-alwaysApply: false
+  - "**/*.py"
+alwaysApply: true
 ---
 
 # Diretrizes de Performance

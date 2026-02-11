@@ -12,6 +12,12 @@ alwaysApply: true
 - NAO edite/delete/ajuste nada em started.md, /rules e /skills
 
 
+## Git Worktrees:
+- NUNCA crie ou use git worktrees
+- Trabalhe APENAS no diretório local: /Users/caroline/Desktop/Projects/wpp-api/
+- Todas as edições devem ser feitas diretamente na worktree principal
+
+
 ## Ao finalizar:
 - Evite criar excessos de arquivos .md .txt .sh que são sumários,  resumos; em geral arquivos que não serão necessários
 - Rode todos os testes unitários
