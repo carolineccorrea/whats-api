@@ -1,5 +1,10 @@
 # Habilidades de Integração WhatsApp API
 
+> **Domínio**: whatsapp-integration
+> **Owner de**: waha-integration, session-management, webhook-handling, message-processing, realtime-features
+> **Tipo**: Skill (conhecimento contextual)
+> **Manifesto**: .cursor/manifest.yml
+
 ## Contexto do Projeto
 Este é um broker de API WhatsApp construído com:
 - FastAPI para REST API
@@ -15,6 +20,8 @@ Este é um broker de API WhatsApp construído com:
 - Siga os padrões estabelecidos em use_cases
 - Implemente tratamento de erros adequado para respostas WAHA
 - Trate indisponibilidade do serviço WAHA graciosamente
+- → Para estrutura de camadas, ver rule **architecture**
+- → Para padrões de erro e retry/circuit-breaker, ver skill **error-handling**
 
 ## Gerenciamento de Sessão
 - Mantenha gerenciamento de sessão stateless quando possível
@@ -22,6 +29,7 @@ Este é um broker de API WhatsApp construído com:
 - Implemente gerenciamento do ciclo de vida da sessão
 - Trate lógica de reconexão de sessão
 - Limpe sessões inativas
+- → Para implementação de cache Redis, ver skill **database-patterns**
 
 ## Tratamento de Webhooks
 - Garanta que handlers de webhook estejam registrados adequadamente

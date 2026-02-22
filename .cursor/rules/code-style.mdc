@@ -7,6 +7,10 @@ alwaysApply: true
 
 # Estilo de Código & Padrões
 
+> **Domínio**: code-style
+> **Owner de**: pep8, type-hints, python-features, naming-conventions, import-organization, docstrings, documentation-location
+> **Manifesto**: .cursor/manifest.yml
+
 ## Diretrizes Gerais
 - Escreva código limpo, legível e de fácil manutenção
 - Siga as diretrizes PEP 8 do Python
@@ -19,7 +23,7 @@ alwaysApply: true
 - Prefira f-strings para formatação de strings
 - Use dataclasses ou modelos Pydantic para estruturas de dados
 - Implemente tratamento de erros adequado com exceções customizadas
-- Use async/await para operações de I/O
+- → Para padrões async/await detalhados, ver **performance** (owner: async-patterns)
 - Siga padrões de injeção de dependência
 
 ## Organização do Código

@@ -1,0 +1,307 @@
+# =============================================================================
+# MANIFESTO DE RULES & SKILLS — FONTE DA VERDADE
+# =============================================================================
+# Este arquivo é a fonte única de verdade sobre todas as rules e skills do
+# projeto. O Observer consulta este manifesto para detectar conflitos ANTES
+# de qualquer rule/skill ser criada ou alterada.
+#
+# REGRA DE OURO: cada tópico tem UM ÚNICO owner. Outras rules podem
+# referenciar, mas NUNCA duplicar a instrução.
+# =============================================================================
+
+version: "1.0"
+updated_at: "2026-02-22"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DEFINIÇÃO DE DOMÍNIOS
+# ─────────────────────────────────────────────────────────────────────────────
+# Cada domínio é uma área de responsabilidade. Uma rule/skill pode cobrir
+# apenas os tópicos dentro do(s) seu(s) domínio(s).
+domains:
+  architecture:
+    description: "Estrutura de camadas, dependências entre módulos, padrões estruturais"
+    topics:
+      - clean-architecture-layers
+      - dependency-flow
+      - repository-pattern
+      - layer-responsibilities
+      - dto-pattern
+
+  code-style:
+    description: "Estilo de código, formatação, convenções de nomenclatura, organização de imports"
+    topics:
+      - pep8
+      - type-hints
+      - python-features
+      - naming-conventions
+      - import-organization
+      - docstrings
+      - documentation-location
+
+  fastapi:
+    description: "Padrões específicos de FastAPI: rotas, modelos HTTP, dependency injection do framework"
+    topics:
+      - http-status-codes
+      - pydantic-request-response
+      - depends-injection
+      - api-documentation
+      - endpoint-validation
+
+  performance:
+    description: "Otimização de performance: cache strategies, DB optimization, async patterns, resource management"
+    topics:
+      - cache-strategies
+      - db-optimization
+      - async-patterns
+      - connection-pooling
+      - rate-limiting
+      - resource-cleanup
+
+  security:
+    description: "Segurança: proteção de dados, autenticação, autorização, comunicação segura"
+    topics:
+      - secrets-management
+      - authentication
+      - authorization
+      - secure-communication
+      - security-error-handling
+
+  testing:
+    description: "Testes: estrutura, frameworks, qualidade, nomenclatura, padrões"
+    topics:
+      - test-structure
+      - pytest-framework
+      - test-quality
+      - test-naming
+      - test-patterns
+
+  whatsapp-integration:
+    description: "Integração com WAHA, sessões, webhooks, mensagens, real-time"
+    topics:
+      - waha-integration
+      - session-management
+      - webhook-handling
+      - message-processing
+      - realtime-features
+
+  database:
+    description: "Banco de dados, cache distribuído, migrations"
+    topics:
+      - mongodb-usage
+      - repository-implementation
+      - redis-cache
+      - hybrid-cache
+      - data-migration
+
+  error-handling:
+    description: "Exceções customizadas, contexto de erro, recuperação, respostas de erro"
+    topics:
+      - custom-exceptions
+      - error-context
+      - http-error-responses
+      - edge-cases
+      - error-recovery
+
+# ─────────────────────────────────────────────────────────────────────────────
+# REGISTRO DE RULES
+# ─────────────────────────────────────────────────────────────────────────────
+rules:
+  started:
+    file: "rules/started.mdc"
+    type: "meta"
+    description: "Instruções iniciais obrigatórias"
+    domains: []
+    topics: []
+    priority: 0  # carrega primeiro
+    globs: ["**/*"]
+
+  observer:
+    file: "rules/observer.mdc"
+    type: "meta"
+    description: "Validação de conflitos entre rules/skills"
+    domains: []
+    topics: []
+    priority: 1
+    globs: ["**/*"]
+
+  architecture:
+    file: "rules/architecture.mdc"
+    type: "rule"
+    description: "Clean Architecture e estrutura de camadas"
+    domains: [architecture]
+    topics:
+      - clean-architecture-layers
+      - dependency-flow
+      - repository-pattern
+      - layer-responsibilities
+      - dto-pattern
+    priority: 10
+    globs: ["src/**/*.py", "tests/**/*.py"]
+
+  code-style:
+    file: "rules/code-style.mdc"
+    type: "rule"
+    description: "Estilo de código Python"
+    domains: [code-style]
+    topics:
+      - pep8
+      - type-hints
+      - python-features
+      - naming-conventions
+      - import-organization
+      - docstrings
+      - documentation-location
+    priority: 10
+    globs: ["**/*.py"]
+
+  fastapi-best-practices:
+    file: "rules/fastapi-best-practices.mdc"
+    type: "rule"
+    description: "Padrões FastAPI"
+    domains: [fastapi]
+    topics:
+      - http-status-codes
+      - pydantic-request-response
+      - depends-injection
+      - api-documentation
+      - endpoint-validation
+    priority: 10
+    globs: ["src/presentation/**/*.py", "src/main.py"]
+
+  performance:
+    file: "rules/performance.mdc"
+    type: "rule"
+    description: "Performance e otimização"
+    domains: [performance]
+    topics:
+      - cache-strategies
+      - db-optimization
+      - async-patterns
+      - connection-pooling
+      - rate-limiting
+      - resource-cleanup
+    priority: 10
+    globs: ["**/*.py"]
+
+  security:
+    file: "rules/security.mdc"
+    type: "rule"
+    description: "Segurança e proteção de dados"
+    domains: [security]
+    topics:
+      - secrets-management
+      - authentication
+      - authorization
+      - secure-communication
+      - security-error-handling
+    priority: 10
+    globs: ["**/*.py", "**/*.env*"]
+
+  testing:
+    file: "rules/testing.mdc"
+    type: "rule"
+    description: "Diretrizes de testes"
+    domains: [testing]
+    topics:
+      - test-structure
+      - pytest-framework
+      - test-quality
+      - test-naming
+      - test-patterns
+    priority: 10
+    globs: ["tests/**/*.py"]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# REGISTRO DE SKILLS
+# ─────────────────────────────────────────────────────────────────────────────
+skills:
+  whatsapp-api-integration:
+    file: "skills/whatsapp-api-integration.mdc"
+    type: "skill"
+    description: "Integração com WhatsApp via WAHA"
+    domains: [whatsapp-integration]
+    topics:
+      - waha-integration
+      - session-management
+      - webhook-handling
+      - message-processing
+      - realtime-features
+    priority: 20
+
+  database-patterns:
+    file: "skills/database-patterns.mdc"
+    type: "skill"
+    description: "Padrões de banco de dados e cache"
+    domains: [database]
+    topics:
+      - mongodb-usage
+      - repository-implementation
+      - redis-cache
+      - hybrid-cache
+      - data-migration
+    priority: 20
+
+  error-handling:
+    file: "skills/error-handling.mdc"
+    type: "skill"
+    description: "Tratamento de erros e exceções"
+    domains: [error-handling]
+    topics:
+      - custom-exceptions
+      - error-context
+      - http-error-responses
+      - edge-cases
+      - error-recovery
+    priority: 20
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MAPA DE OWNERSHIP — QUEM É DONO DE QUÊ
+# ─────────────────────────────────────────────────────────────────────────────
+# Quando dois ou mais arquivos PODERIAM falar sobre o mesmo assunto,
+# este mapa define quem é o OWNER (autoritativo) e quem apenas REFERENCIA.
+#
+# Formato: tópico → owner (quem detalha) + referenciadores (quem aponta)
+ownership:
+  input-validation:
+    owner: "fastapi-best-practices"
+    description: "Validação de entrada de dados na camada de API"
+    references:
+      - rule: "security"
+        note: "Apenas menciona 'valide inputs', sem detalhar como"
+
+  error-handling-http:
+    owner: "error-handling (skill)"
+    description: "Tratamento de erros e respostas HTTP de erro"
+    references:
+      - rule: "fastapi-best-practices"
+        note: "Apenas define status codes, sem detalhar estratégia de erro"
+      - rule: "security"
+        note: "Apenas foca em não vazar dados sensíveis em erros"
+
+  rate-limiting:
+    owner: "performance"
+    description: "Rate limiting e proteção contra abuso"
+    references:
+      - rule: "security"
+        note: "Apenas menciona como medida de segurança, sem detalhar implementação"
+
+  async-patterns:
+    owner: "performance"
+    description: "Padrões async/await e operações concorrentes"
+    references:
+      - rule: "code-style"
+        note: "Apenas menciona 'use async/await para I/O', sem detalhar patterns"
+
+  cache-implementation:
+    owner: "database-patterns (skill)"
+    description: "Implementação de cache (Redis, in-memory, híbrido)"
+    references:
+      - rule: "performance"
+        note: "Apenas define estratégias de alto nível, sem detalhar implementação"
+
+  pydantic-models:
+    owner: "fastapi-best-practices"
+    description: "Uso de modelos Pydantic para request/response"
+    references:
+      - rule: "code-style"
+        note: "Apenas menciona 'use Pydantic para estruturas de dados'"

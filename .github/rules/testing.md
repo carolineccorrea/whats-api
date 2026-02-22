@@ -1,5 +1,9 @@
 # Diretrizes de Testes
 
+> **Domínio**: testing
+> **Owner de**: test-structure, pytest-framework, test-quality, test-naming, test-patterns
+> **Manifesto**: .cursor/manifest.yml
+
 ## Estrutura de Testes
 - Escreva testes unitários para lógica de negócio
 - Use testes de integração para endpoints da API

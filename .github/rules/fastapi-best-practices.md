@@ -1,5 +1,9 @@
 # Melhores Práticas FastAPI
 
+> **Domínio**: fastapi
+> **Owner de**: http-status-codes, pydantic-request-response, depends-injection, api-documentation, endpoint-validation
+> **Manifesto**: .cursor/manifest.yml
+
 ## Padrões HTTP
 - Use códigos de status HTTP apropriados
 - 200 para requisições GET bem-sucedidas
@@ -17,11 +21,10 @@
 - Defina modelos separados para requests e responses
 - Use exemplos nas definições dos modelos
 
-## Tratamento de Erros
-- Adicione tratamento de erros adequado com HTTPException
-- Forneça mensagens de erro significativas
-- Inclua códigos de erro para tratamento do cliente
-- Registre erros com contexto apropriado
+## Tratamento de Erros na API
+- Use HTTPException para mapear erros de domínio para HTTP
+- Mapeie status codes conforme seção "Padrões HTTP" acima
+- → Para estratégias completas de tratamento de erros (exceções customizadas, contexto, recuperação), ver skill **error-handling**
 
 ## Injeção de Dependência
 - Use injeção de dependência para serviços
@@ -35,8 +38,9 @@
 - Adicione modelos de response para todos os endpoints
 - Inclua respostas de erro na documentação
 
-## Validação de Entrada
+## Validação de Entrada (OWNER)
 - Implemente validação adequada para todas as entradas
 - Use validadores Pydantic para regras complexas
 - Valide na fronteira da API
 - Retorne mensagens de erro de validação claras
+- Sanitize inputs para prevenir injection (contexto de segurança → ver **security**)

@@ -1,5 +1,9 @@
 # Diretrizes de Arquitetura
 
+> **Domínio**: architecture
+> **Owner de**: clean-architecture-layers, dependency-flow, repository-pattern, layer-responsibilities, dto-pattern
+> **Manifesto**: .cursor/manifest.yml
+
 ## Princípios de Clean Architecture
 - Siga os princípios de Clean Architecture (domain, application, infrastructure, presentation)
 - Mantenha a lógica de negócio nas camadas domain e application
@@ -35,6 +39,5 @@
 
 ### Camada Presentation
 - Controllers e rotas da API
-- Modelos de request/response
-- Documentação da API
-- Validação de entrada
+- → Para modelos de request/response e validação, ver **fastapi-best-practices**
+- → Para documentação da API, ver **fastapi-best-practices**
