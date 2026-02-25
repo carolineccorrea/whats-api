@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import Optional, Tuple, Any
 
+#teste
+
 class ICacheService(ABC):
     @abstractmethod
     async def get(self, key: str) -> Optional[Tuple[float, Any]]:
