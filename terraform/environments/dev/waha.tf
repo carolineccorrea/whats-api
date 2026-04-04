@@ -10,8 +10,10 @@ module "waha_dev" {
   cpu    = "1000m"
   memory = "1Gi"
 
+  # CRÍTICO: WAHA precisa de instância única — sessões são in-memory
+  # Múltiplas instâncias causam perda de sessão entre requests
   min_instances = "1"
-  max_instances = "3"
+  max_instances = "1"
 
   waha_api_key            = var.waha_api_key
   waha_dashboard_password = var.waha_dashboard_password
