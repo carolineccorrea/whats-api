@@ -36,27 +36,19 @@ class SessionApiClient:
         Obter dados de sessão existente.
 
         Returns:
-            Dict com dados da sessão ou None se não existe
+            Dict com dados da sessão ou None se não existe (404)
         """
-        try:
-            url = f"{self.base_url}/api/sessions/{session_name}"
-            result = await self.http_client.get(url, headers=self.headers)
-            return result
-        except Exception as e:
-            logger.debug(f"Sessão {session_name} não encontrada: {e}")
-            return None
+        url = f"{self.base_url}/api/sessions/{session_name}"
+        result = await self.http_client.get(url, headers=self.headers)
+        return result
 
-    async def get_sessions(self) -> List[Dict[str, Any]]:
+    async def get_sessions(self) -> list:
         """Obter lista de todas as sessões"""
-        try:
-            url = f"{self.base_url}/api/sessions"
-            result = await self.http_client.get(url, headers=self.headers)
-            if isinstance(result, list):
-                return result
-            return []
-        except Exception as e:
-            logger.error(f"Erro ao listar sessões: {e}")
-            return []
+        url = f"{self.base_url}/api/sessions"
+        result = await self.http_client.get(url, headers=self.headers)
+        if isinstance(result, list):
+            return result
+        return []
 
     async def create_session(self, session_name: str, config: Dict[str, Any]) -> Dict[str, Any]:
         """

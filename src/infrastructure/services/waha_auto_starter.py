@@ -116,6 +116,24 @@ class WAHASessionAutoStarter:
                     )
                     await asyncio.sleep(3)
                     return True
+                elif response.status_code == 422:
+                    # Sessão já existe — apenas iniciar
+                    logger.info(
+                        f"ℹ️ Sessão '{self.session_name}' já existe, iniciando..."
+                    )
+                    start_response = await client.post(
+                        f"{self.base_url}/api/sessions/{self.session_name}/start",
+                        headers=self._get_headers(),
+                    )
+                    if start_response.status_code in [200, 201]:
+                        logger.info(f"✅ Sessão '{self.session_name}' iniciada!")
+                        await asyncio.sleep(3)
+                        return True
+                    else:
+                        logger.warning(
+                            f"⚠️ Falha ao iniciar sessão: {start_response.status_code} - {start_response.text}"
+                        )
+                        return False
                 else:
                     logger.warning(
                         f"⚠️ Falha ao criar sessão: {response.status_code} - {response.text}"

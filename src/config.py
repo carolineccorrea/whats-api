@@ -9,14 +9,15 @@ load_dotenv()
 
 class Settings:
     # WAHA_BASE_URL com fallback automático
-    _waha_base_url = os.getenv("WAHA_BASE_URL")
+    _waha_base_url = os.getenv("WAHA_BASE_URL", "").strip()
     WAHA_BASE_URL: str = (
         _waha_base_url
         if _waha_base_url and _waha_base_url.startswith(("http://", "https://"))
         else "https://waha-dev-5rg74alv5a-uc.a.run.app"  # Fallback para DEV
     )
     # WAHA API Key — deve ser definida via variável de ambiente em produção
-    WAHA_API_KEY: str = os.getenv("WAHA_API_KEY", "fdeed84e8b604aaa844878abd9983878")
+    _waha_api_key = os.getenv("WAHA_API_KEY", "").strip()
+    WAHA_API_KEY: str = _waha_api_key if _waha_api_key else "fdeed84e8b604aaa844878abd9983878"
     BROKER_PORT: int = int(os.getenv("BROKER_PORT", "8000"))
     BROKER_HOST: str = os.getenv("BROKER_HOST", "127.0.0.1")  # dev seguro; produção via env
     CORS_ORIGINS: list = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
