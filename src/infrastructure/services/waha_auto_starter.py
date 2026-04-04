@@ -167,7 +167,7 @@ class WAHASessionAutoStarter:
                     try:
                         resp_json = response.json()
                         logger.debug(f"   Resposta: {resp_json}")
-                    except:
+                    except Exception:
                         logger.debug(f"   Resposta: {response.text}")
                     return False
 
@@ -269,7 +269,7 @@ class WAHASessionAutoStarter:
         # Somente reinicia se STOPPED ou FAILED
         if session_status in ['STOPPED', 'FAILED']:
             logger.info(f"🔄 Sessão está {session_status} - reiniciando com webhook...")
-            # Parar a sessão antes de reiniciar
+            # Parar a sessão antes de reiniciar (melhor esforço — ignora falhas de stop)
             try:
                 async with httpx.AsyncClient(timeout=self.timeout) as client:
                     await client.post(
@@ -277,8 +277,8 @@ class WAHASessionAutoStarter:
                         headers=self._get_headers()
                     )
                     await asyncio.sleep(2)  # Aguardar sessão parar
-            except:
-                pass
+            except Exception as stop_err:
+                logger.debug(f"   Stop ignorado (sessão já inativa): {stop_err}")
             return await self.start_session()
 
         # Status desconhecido - logar mas não reiniciar
@@ -316,9 +316,12 @@ class WAHASessionAutoStarter:
                     consecutive_failures = 0
                     continue
 
-                elif session_status == "FAILED":
+                elif session_status in ("FAILED", "STOPPED"):
                     consecutive_failures += 1
-                    logger.warning(f"⚠️ Sessão FALHOU! (tentativa de recuperação {consecutive_failures}/{max_consecutive_failures})")
+                    logger.warning(
+                        f"⚠️ Sessão está {session_status}! "
+                        f"(tentativa de recuperação {consecutive_failures}/{max_consecutive_failures})"
+                    )
 
                     # Calcular delay com exponential backoff
                     retry_delay = base_retry_delay * (2 ** (consecutive_failures - 1))
@@ -330,14 +333,12 @@ class WAHASessionAutoStarter:
                     logger.info(f"🔄 Tentando reiniciar sessão '{self.session_name}'...")
                     try:
                         async with httpx.AsyncClient(timeout=self.timeout) as client:
-                            # Parar a sessão
                             await client.post(
                                 f"{self.base_url}/api/sessions/{self.session_name}/stop",
                                 headers=self._get_headers()
                             )
                             await asyncio.sleep(2)
 
-                        # Iniciar a sessão
                         success = await self.start_session()
                         if success:
                             logger.info("✅ Sessão reiniciada com sucesso!")
@@ -348,14 +349,16 @@ class WAHASessionAutoStarter:
                     except Exception as e:
                         logger.error(f"❌ Erro ao tentar reiniciar sessão: {e}")
 
-                    # Se muitas falhas consecutivas, dar aviso
+                    # Se muitas falhas consecutivas, dar aviso e recuar por 5 min
                     if consecutive_failures >= max_consecutive_failures:
-                        logger.critical(f"🚨 Sessão falhou {consecutive_failures} vezes consecutivas! Pode precisar de intervenção manual.")
-                        # Resetar contador para tentar novamente em 5 minutos
+                        logger.critical(
+                            f"🚨 Sessão falhou {consecutive_failures} vezes consecutivas! "
+                            "Pode precisar de intervenção manual."
+                        )
                         consecutive_failures = 0
-                        await asyncio.sleep(300)  # Esperar 5 minutos antes de tentar novamente
+                        await asyncio.sleep(300)
 
-                elif session_status in ["WORKING", "SCAN_QR_CODE", "STARTING"]:
+                elif session_status in ("WORKING", "SCAN_QR_CODE", "STARTING"):
                     # Sessão está saudável
                     consecutive_failures = 0
 
