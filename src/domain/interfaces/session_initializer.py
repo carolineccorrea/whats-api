@@ -2,8 +2,9 @@
 Interface: Session Initializer
 Responsabilidade: Definir contrato para inicialização de sessões
 """
+
 from abc import ABC, abstractmethod
-from typing import Dict, Any
+from typing import Any, Dict
 
 
 class ISessionInitializer(ABC):
@@ -11,9 +12,7 @@ class ISessionInitializer(ABC):
 
     @abstractmethod
     async def ensure_session_exists(
-        self,
-        session_name: str,
-        config: Dict[str, Any]
+        self, session_name: str, config: Dict[str, Any]
     ) -> Dict[str, Any]:
         """
         Garantir que sessão existe com configuração especificada.

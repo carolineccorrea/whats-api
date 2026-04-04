@@ -1,9 +1,11 @@
-from typing import Any, Optional, Dict
+from typing import Any, Dict, Optional
+
 from src.domain.interfaces.cache_service import ICacheService
 from src.infrastructure.cache.memory_cache import InMemoryCache
 from src.logger import get_logger
 
 logger = get_logger("hybrid_cache")
+
 
 class HybridCache(ICacheService):
     """
@@ -11,7 +13,11 @@ class HybridCache(ICacheService):
     Fallback automático para memória se Redis estiver indisponível
     """
 
-    def __init__(self, redis_cache: Optional[ICacheService] = None, memory_cache: Optional[ICacheService] = None):
+    def __init__(
+        self,
+        redis_cache: Optional[ICacheService] = None,
+        memory_cache: Optional[ICacheService] = None,
+    ):
         self.redis_cache = redis_cache
         self.memory_cache = memory_cache or InMemoryCache()
         self._redis_available = True
@@ -41,9 +47,7 @@ class HybridCache(ICacheService):
 
         # Try L2 cache (Redis)
         if self.redis_cache and self._redis_available:
-            redis_value = await self._try_redis_operation(
-                lambda: self.redis_cache.get(key)
-            )
+            redis_value = await self._try_redis_operation(lambda: self.redis_cache.get(key))
 
             if redis_value is not None:
                 # Store in L1 for faster subsequent access
@@ -63,9 +67,7 @@ class HybridCache(ICacheService):
 
         # Try to set in L2 (Redis)
         if self.redis_cache:
-            await self._try_redis_operation(
-                lambda: self.redis_cache.set(key, value, ttl)
-            )
+            await self._try_redis_operation(lambda: self.redis_cache.set(key, value, ttl))
 
         self._stats["sets"] += 1
         logger.debug(f"Cache SET para chave: {key} (TTL: {ttl}s)")
@@ -75,18 +77,14 @@ class HybridCache(ICacheService):
         await self.memory_cache.delete(key)
 
         if self.redis_cache:
-            await self._try_redis_operation(
-                lambda: self.redis_cache.delete(key)
-            )
+            await self._try_redis_operation(lambda: self.redis_cache.delete(key))
 
     async def clear(self) -> None:
         """Clear both caches"""
         await self.memory_cache.clear()
 
         if self.redis_cache:
-            await self._try_redis_operation(
-                lambda: self.redis_cache.clear()
-            )
+            await self._try_redis_operation(lambda: self.redis_cache.clear())
 
     async def get_stats(self) -> Dict[str, Any]:
         """Get comprehensive cache statistics"""
@@ -94,9 +92,9 @@ class HybridCache(ICacheService):
 
         redis_stats = {}
         if self.redis_cache:
-            redis_stats = await self._try_redis_operation(
-                lambda: self.redis_cache.get_stats()
-            ) or {}
+            redis_stats = (
+                await self._try_redis_operation(lambda: self.redis_cache.get_stats()) or {}
+            )
 
         total_hits = self._stats["l1_hits"] + self._stats["l2_hits"]
         total_requests = total_hits + self._stats["misses"]
@@ -110,10 +108,10 @@ class HybridCache(ICacheService):
                 "sets": self._stats["sets"],
                 "redis_errors": self._stats["redis_errors"],
                 "hit_ratio": round(hit_ratio, 2),
-                "redis_available": self._redis_available
+                "redis_available": self._redis_available,
             },
             "l1_cache": memory_stats,
-            "l2_cache": redis_stats
+            "l2_cache": redis_stats,
         }
 
     async def health_check(self) -> Dict[str, Any]:
@@ -127,9 +125,7 @@ class HybridCache(ICacheService):
         redis_healthy = False
         if self.redis_cache:
             try:
-                await self._try_redis_operation(
-                    lambda: self.redis_cache.get("__health_check__")
-                )
+                await self._try_redis_operation(lambda: self.redis_cache.get("__health_check__"))
                 redis_healthy = True
                 self._redis_available = True
             except Exception:
@@ -139,7 +135,7 @@ class HybridCache(ICacheService):
         return {
             "memory_cache": memory_healthy,
             "redis_cache": redis_healthy,
-            "overall_health": memory_healthy  # System works with just memory cache
+            "overall_health": memory_healthy,  # System works with just memory cache
         }
 
     async def cleanup_expired(self) -> Dict[str, int]:
@@ -147,16 +143,16 @@ class HybridCache(ICacheService):
         memory_cleaned = 0
         redis_cleaned = 0
 
-        if hasattr(self.memory_cache, 'cleanup_expired'):
+        if hasattr(self.memory_cache, "cleanup_expired"):
             memory_cleaned = await self.memory_cache.cleanup_expired()
 
-        if self.redis_cache and hasattr(self.redis_cache, 'cleanup_expired'):
-            redis_cleaned = await self._try_redis_operation(
-                lambda: self.redis_cache.cleanup_expired()
-            ) or 0
+        if self.redis_cache and hasattr(self.redis_cache, "cleanup_expired"):
+            redis_cleaned = (
+                await self._try_redis_operation(lambda: self.redis_cache.cleanup_expired()) or 0
+            )
 
         return {
             "memory_cleaned": memory_cleaned,
             "redis_cleaned": redis_cleaned,
-            "total_cleaned": memory_cleaned + redis_cleaned
+            "total_cleaned": memory_cleaned + redis_cleaned,
         }

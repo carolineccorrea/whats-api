@@ -3,7 +3,9 @@ Session API Client
 Responsabilidade: Conhecer a API WAHA (endpoints, formatos)
 Não conhece sobre retry, logging ou orquestração
 """
-from typing import Dict, Any, Optional, List
+
+from typing import Any, Dict, List, Optional
+
 from src.domain.interfaces.http_client import IHttpClient
 from src.logger import get_logger
 
@@ -25,10 +27,7 @@ class SessionApiClient:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.http_client = http_client
-        self.headers = {
-            "X-Api-Key": api_key,
-            "Content-Type": "application/json"
-        }
+        self.headers = {"X-Api-Key": api_key, "Content-Type": "application/json"}
         logger.info(f"🔗 SessionApiClient: {self.base_url}")
         logger.info(f"🔑 SessionApiClient API Key: {'***' + api_key[-4:] if api_key else 'VAZIA'}")
 
@@ -59,39 +58,30 @@ class SessionApiClient:
             logger.error(f"Erro ao listar sessões: {e}")
             return []
 
-    async def create_session(
-        self,
-        session_name: str,
-        config: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """Criar nova sessão"""
+    async def create_session(self, session_name: str, config: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Criar e iniciar nova sessão.
+
+        Usa ``start: true`` para criar e iniciar em uma chamada conforme
+        documentação WAHA: POST /api/sessions.
+        """
         url = f"{self.base_url}/api/sessions"
-        payload = {"name": session_name, "config": config}
+        payload = {"name": session_name, "start": True, "config": config}
 
         logger.debug(f"📝 Criando sessão: {session_name}")
-        result = await self.http_client.post(
-            url,
-            headers=self.headers,
-            json=payload
+        result = await self.http_client.post(url, headers=self.headers, json=payload)
+        logger.debug(
+            f"✅ Sessão criada: {result.get('name') if isinstance(result, dict) else result}"
         )
-        logger.debug(f"✅ Sessão criada: {result.get('name')}")
         return result
 
-    async def update_session(
-        self,
-        session_name: str,
-        config: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    async def update_session(self, session_name: str, config: Dict[str, Any]) -> Dict[str, Any]:
         """Atualizar sessão existente"""
         url = f"{self.base_url}/api/sessions/{session_name}"
         payload = {"config": config}
 
         logger.debug(f"📝 Atualizando sessão: {session_name}")
-        result = await self.http_client.put(
-            url,
-            headers=self.headers,
-            json=payload
-        )
+        result = await self.http_client.put(url, headers=self.headers, json=payload)
         logger.debug(f"✅ Sessão atualizada: {result.get('name')}")
         return result
 
@@ -110,11 +100,7 @@ class SessionApiClient:
         url = f"{self.base_url}/api/sessions/{session_name}/start"
 
         logger.debug(f"▶️  Iniciando sessão: {session_name}")
-        result = await self.http_client.post(
-            url,
-            headers=self.headers,
-            json={}
-        )
+        result = await self.http_client.post(url, headers=self.headers, json={})
         logger.debug(f"✅ Sessão iniciada: {session_name}")
         return result
 
@@ -132,10 +118,7 @@ class SessionApiClient:
         url = f"{self.base_url}/api/{session_name}/auth/qr"
 
         # Headers específicos para obter QR em base64 conforme docs do WAHA
-        qr_headers = {
-            "X-Api-Key": self.api_key,
-            "Accept": "application/json"
-        }
+        qr_headers = {"X-Api-Key": self.api_key, "Accept": "application/json"}
 
         logger.debug(f"📲 Obtendo QR code (base64) para: {session_name}")
         logger.debug(f"   URL: {url}")
@@ -145,7 +128,9 @@ class SessionApiClient:
             result = await self.http_client.get(url, headers=qr_headers)
             logger.debug(f"✅ QR code obtido para: {session_name}")
             logger.debug(f"   Response type: {type(result)}")
-            logger.debug(f"   Response keys: {result.keys() if isinstance(result, dict) else 'N/A'}")
+            logger.debug(
+                f"   Response keys: {result.keys() if isinstance(result, dict) else 'N/A'}"
+            )
             return result
         except Exception as e:
             logger.error(f"❌ Erro ao obter QR code: {e}")

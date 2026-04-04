@@ -42,9 +42,7 @@ class IMessageCacheRepository(ABC):
     """Interface para cache de histórico de mensagens."""
 
     @abstractmethod
-    async def save_message(
-        self, company_id: str, chat_id: str, message: Dict[str, Any]
-    ) -> bool:
+    async def save_message(self, company_id: str, chat_id: str, message: Dict[str, Any]) -> bool:
         """Salva mensagem no histórico do contato."""
         pass
 
@@ -68,9 +66,7 @@ class IMessageCacheRepository(ABC):
         pass
 
     @abstractmethod
-    async def clear_contact_history(
-        self, company_id: str, chat_id: str
-    ) -> bool:
+    async def clear_contact_history(self, company_id: str, chat_id: str) -> bool:
         """Remove histórico de um contato específico."""
         pass
 

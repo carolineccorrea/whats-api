@@ -3,24 +3,26 @@ Chat Controller - Refatorado com Injeção de Dependências
 Responsabilidade: Definir endpoints HTTP para gerenciamento de chats
 """
 
-from typing import Dict, Any, Optional
-from fastapi import APIRouter, Query, Depends, HTTPException, status
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse
+
 from src.application.dtos import ChatResponse, ChatWithMessagesResponse
+from src.application.use_cases.get_chat_messages import GetChatMessagesUseCase
+from src.application.use_cases.get_chat_picture import GetChatPictureUseCase
 from src.application.use_cases.get_chats import GetChatsUseCase
 from src.application.use_cases.get_chats_detailed import GetChatsDetailedUseCase
 from src.application.use_cases.get_chats_with_messages import GetChatsWithMessagesUseCase
-from src.application.use_cases.get_chat_messages import GetChatMessagesUseCase
-from src.application.use_cases.get_chat_picture import GetChatPictureUseCase
+from src.domain.utils.waha_chat_id import normalize_waha_chat_id
 from src.infrastructure.services.dependency_container import (
-    get_chats_usecase,
-    get_chats_detailed_usecase,
-    get_chats_with_messages_usecase,
     get_chat_messages_usecase,
     get_chat_picture_usecase,
+    get_chats_detailed_usecase,
+    get_chats_usecase,
+    get_chats_with_messages_usecase,
 )
 from src.logger import get_logger
-from src.domain.utils.waha_chat_id import normalize_waha_chat_id
 
 logger = get_logger("chat_controller")
 
@@ -343,11 +345,11 @@ async def get_contacts_endpoint(
     try:
         logger.info(f"📥 GET /contacts - company={company_id}, session={session}")
 
+        from src.application.use_cases.get_contacts_data import GetContactsWithDataUseCase
         from src.infrastructure.repositories.whatsapp_data_repository import (
             get_whatsapp_data_repository,
         )
         from src.infrastructure.services.dependency_container import get_whatsapp_service
-        from src.application.use_cases.get_contacts_data import GetContactsWithDataUseCase
 
         data_repo = await get_whatsapp_data_repository()
         whatsapp_service = get_whatsapp_service()
@@ -388,11 +390,11 @@ async def sync_contacts_endpoint(
     try:
         logger.info(f"🔄 POST /contacts/sync - company={company_id}")
 
+        from src.application.use_cases.get_contacts_data import SyncContactsUseCase
         from src.infrastructure.repositories.whatsapp_data_repository import (
             get_whatsapp_data_repository,
         )
         from src.infrastructure.services.dependency_container import get_whatsapp_service
-        from src.application.use_cases.get_contacts_data import SyncContactsUseCase
 
         data_repo = await get_whatsapp_data_repository()
         whatsapp_service = get_whatsapp_service()
@@ -530,11 +532,11 @@ async def get_contact_history_endpoint(
 ) -> Dict[str, Any]:
     """Buscar histórico com cache Redis"""
     try:
+        from src.application.use_cases.get_contact_history import GetContactHistoryUseCase
         from src.infrastructure.repositories.message_cache_repository import (
             get_message_cache_repository,
         )
         from src.infrastructure.services.dependency_container import get_whatsapp_service
-        from src.application.use_cases.get_contact_history import GetContactHistoryUseCase
 
         message_cache = get_message_cache_repository()
         whatsapp_service = get_whatsapp_service()

@@ -13,9 +13,11 @@ Benefícios:
 - Não onera MongoDB (mensagens são transientes por natureza)
 - TTL de 24h garante auto-limpeza sem manutenção
 """
-from typing import Dict, Any, List
-from src.domain.interfaces.whatsapp_service import IWhatsAppService
+
+from typing import Any, Dict, List
+
 from src.domain.interfaces.cache_repository import IMessageCacheRepository
+from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.logger import get_logger
 
 logger = get_logger("get_contact_history_usecase")
@@ -71,10 +73,7 @@ class GetContactHistoryUseCase:
             )
 
             if cached_messages:
-                logger.info(
-                    f"⚡ Cache HIT: {len(cached_messages)} mensagens "
-                    f"para {chat_id}"
-                )
+                logger.info(f"⚡ Cache HIT: {len(cached_messages)} mensagens " f"para {chat_id}")
                 return self._build_response(
                     messages=cached_messages,
                     chat_id=chat_id,
@@ -110,9 +109,7 @@ class GetContactHistoryUseCase:
                 messages=raw_messages,
             )
 
-            logger.info(
-                f"💾 {saved} mensagens cacheadas no Redis para {chat_id}"
-            )
+            logger.info(f"💾 {saved} mensagens cacheadas no Redis para {chat_id}")
 
             # 4. Buscar do Redis (já limpo e ordenado pelo cache)
             cached = await self.message_cache.get_history(
@@ -132,9 +129,7 @@ class GetContactHistoryUseCase:
             )
 
         except Exception as e:
-            logger.error(
-                f"❌ Erro ao buscar mensagens do WAHA: {e}", exc_info=True
-            )
+            logger.error(f"❌ Erro ao buscar mensagens do WAHA: {e}", exc_info=True)
             return {
                 "status": "error",
                 "error": str(e)[:200],
@@ -143,21 +138,21 @@ class GetContactHistoryUseCase:
                 "source": "error",
             }
 
-    def _clean_messages(
-        self, messages: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
+    def _clean_messages(self, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Limpa mensagens brutas removendo campos desnecessários."""
         cleaned = []
         for msg in messages:
-            cleaned.append({
-                "id": msg.get("id"),
-                "timestamp": msg.get("timestamp"),
-                "from": msg.get("from"),
-                "fromMe": msg.get("fromMe", False),
-                "body": msg.get("body", ""),
-                "hasMedia": msg.get("hasMedia", False),
-                "type": msg.get("type", "chat"),
-            })
+            cleaned.append(
+                {
+                    "id": msg.get("id"),
+                    "timestamp": msg.get("timestamp"),
+                    "from": msg.get("from"),
+                    "fromMe": msg.get("fromMe", False),
+                    "body": msg.get("body", ""),
+                    "hasMedia": msg.get("hasMedia", False),
+                    "type": msg.get("type", "chat"),
+                }
+            )
         return cleaned
 
     def _build_response(
@@ -184,5 +179,7 @@ class GetContactHistoryUseCase:
                 "limit_requested": limit,
                 "cached_count": cached_count,
             },
-            "last_message": messages[0] if messages else None,  # messages[0] pois estão ordenadas desc
+            "last_message": (
+                messages[0] if messages else None
+            ),  # messages[0] pois estão ordenadas desc
         }

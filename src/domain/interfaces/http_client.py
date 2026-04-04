@@ -3,8 +3,9 @@ Interface: HTTP Client
 Responsabilidade: Abstrair requisições HTTP para qualquer implementação
 Permite trocar httpx, requests, aiohttp sem mudar o resto do código
 """
+
 from abc import ABC, abstractmethod
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
 
 
 class IHttpClient(ABC):
@@ -12,10 +13,7 @@ class IHttpClient(ABC):
 
     @abstractmethod
     async def get(
-        self,
-        url: str,
-        headers: Optional[Dict[str, str]] = None,
-        timeout: float = 10.0
+        self, url: str, headers: Optional[Dict[str, str]] = None, timeout: float = 10.0
     ) -> Dict[str, Any]:
         """
         Fazer requisição GET.
@@ -39,7 +37,7 @@ class IHttpClient(ABC):
         url: str,
         headers: Optional[Dict[str, str]] = None,
         json: Optional[Dict[str, Any]] = None,
-        timeout: float = 10.0
+        timeout: float = 10.0,
     ) -> Dict[str, Any]:
         """Fazer requisição POST"""
         pass
@@ -50,17 +48,14 @@ class IHttpClient(ABC):
         url: str,
         headers: Optional[Dict[str, str]] = None,
         json: Optional[Dict[str, Any]] = None,
-        timeout: float = 10.0
+        timeout: float = 10.0,
     ) -> Dict[str, Any]:
         """Fazer requisição PUT"""
         pass
 
     @abstractmethod
     async def delete(
-        self,
-        url: str,
-        headers: Optional[Dict[str, str]] = None,
-        timeout: float = 10.0
+        self, url: str, headers: Optional[Dict[str, str]] = None, timeout: float = 10.0
     ) -> bool:
         """Fazer requisição DELETE"""
         pass

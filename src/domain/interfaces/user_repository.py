@@ -1,8 +1,10 @@
 """
 Interface do repositório de usuários
 """
+
 from abc import ABC, abstractmethod
-from typing import Optional, List
+from typing import List, Optional
+
 from src.domain.entities.user import User, UserCreate, UserUpdate
 
 
@@ -35,7 +37,9 @@ class IUserRepository(ABC):
         pass
 
     @abstractmethod
-    async def list_users(self, skip: int = 0, limit: int = 100, company_id: Optional[str] = None) -> List[User]:
+    async def list_users(
+        self, skip: int = 0, limit: int = 100, company_id: Optional[str] = None
+    ) -> List[User]:
         """Lista usuários com paginação e filtro por empresa"""
         pass
 

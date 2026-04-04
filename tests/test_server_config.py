@@ -1,4 +1,3 @@
-import pytest
 from fastapi import status
 
 
@@ -8,8 +7,8 @@ class TestServerHealth:
     def test_server_is_created(self, client):
         """Teste se o servidor FastAPI foi criado corretamente"""
         assert client is not None
-        assert hasattr(client, 'get')
-        assert hasattr(client, 'post')
+        assert hasattr(client, "get")
+        assert hasattr(client, "post")
 
     def test_root_endpoint_exists(self, client):
         """Teste se há algum endpoint raiz disponível"""
@@ -24,7 +23,7 @@ class TestServerHealth:
         assert response.status_code in [
             status.HTTP_200_OK,
             status.HTTP_400_BAD_REQUEST,
-            status.HTTP_422_UNPROCESSABLE_ENTITY
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
         ]
 
     def test_get_messages_endpoint_exists(self, client):
@@ -34,7 +33,7 @@ class TestServerHealth:
         assert response.status_code in [
             status.HTTP_200_OK,
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            status.HTTP_500_INTERNAL_SERVER_ERROR
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
         ]
 
     def test_simulate_message_endpoint_exists(self, client):
@@ -44,5 +43,5 @@ class TestServerHealth:
         assert response.status_code in [
             status.HTTP_200_OK,
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            status.HTTP_500_INTERNAL_SERVER_ERROR
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
         ]

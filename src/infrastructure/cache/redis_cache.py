@@ -1,9 +1,11 @@
 import json
-from typing import Any, Optional, Dict
+from typing import Any, Dict, Optional
+
 from src.domain.interfaces.cache_service import ICacheService
 from src.logger import get_logger
 
 logger = get_logger("redis_cache")
+
 
 class RedisCache(ICacheService):
     def __init__(self, redis_url: str = "redis://localhost:6379", prefix: str = "wpp_api"):
@@ -26,7 +28,7 @@ class RedisCache(ICacheService):
                         decode_responses=True,
                         socket_timeout=5,
                         socket_connect_timeout=5,
-                        retry_on_timeout=True
+                        retry_on_timeout=True,
                     )
                 else:
                     # Default connection
@@ -36,7 +38,7 @@ class RedisCache(ICacheService):
                         encoding="utf-8",
                         decode_responses=True,
                         socket_timeout=5,
-                        socket_connect_timeout=5
+                        socket_connect_timeout=5,
                     )
 
                 # Test connection
@@ -139,7 +141,7 @@ class RedisCache(ICacheService):
                     "used_memory_human": info.get("used_memory_human", "N/A"),
                     "keyspace_hits": info.get("keyspace_hits", 0),
                     "keyspace_misses": info.get("keyspace_misses", 0),
-                }
+                },
             }
         except Exception as e:
             logger.error(f"Erro ao obter estatísticas do Redis: {e}")

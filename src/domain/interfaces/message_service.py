@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any
+from typing import Any, Dict
+
 
 class IMessageService(ABC):
     @abstractmethod
@@ -8,22 +9,30 @@ class IMessageService(ABC):
         pass
 
     @abstractmethod
-    async def send_image(self, session: str, chat_id: str, image_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def send_image(
+        self, session: str, chat_id: str, image_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Send image message"""
         pass
 
     @abstractmethod
-    async def send_file(self, session: str, chat_id: str, file_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def send_file(
+        self, session: str, chat_id: str, file_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Send file message"""
         pass
 
     @abstractmethod
-    async def send_voice(self, session: str, chat_id: str, voice_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def send_voice(
+        self, session: str, chat_id: str, voice_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Send voice message"""
         pass
 
     @abstractmethod
-    async def send_video(self, session: str, chat_id: str, video_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def send_video(
+        self, session: str, chat_id: str, video_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Send video message"""
         pass
 

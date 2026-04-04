@@ -6,13 +6,15 @@ Documentação: https://waha.devlike.pro/docs/how-to/events/
 
 import logging
 import os
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
+
 from src.infrastructure.adapters.waha_client import WAHAClient
 
 logger = logging.getLogger(__name__)
 
 # Webhook URL - usa settings que já tem fallback para Cloud Run DEV
 from src.config import settings as _settings
+
 WEBHOOK_URL = _settings.WEBHOOK_URL
 
 
@@ -50,7 +52,7 @@ class WAHAWebhookConfig:
         webhook_url: str,
         events: Optional[list] = None,
         retries: Optional[Dict[str, Any]] = None,
-        hmac_key: Optional[str] = None
+        hmac_key: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Configura webhook para uma sessão WAHA existente ou a cria com webhook.
@@ -79,17 +81,10 @@ class WAHAWebhookConfig:
             events = ["message"]
 
         if retries is None:
-            retries = {
-                "policy": "exponential",
-                "delaySeconds": 2,
-                "attempts": 15
-            }
+            retries = {"policy": "exponential", "delaySeconds": 2, "attempts": 15}
 
         # Construir configuração de webhook
-        webhook_config = {
-            "url": webhook_url,
-            "events": events
-        }
+        webhook_config = {"url": webhook_url, "events": events}
 
         # Adicionar retries
         if retries:
@@ -104,13 +99,8 @@ class WAHAWebhookConfig:
             "name": session_name,
             "config": {
                 "webhooks": [webhook_config],
-                "noweb": {
-                    "store": {
-                        "enabled": True,
-                        "fullSync": False
-                    }
-                }
-            }
+                "noweb": {"store": {"enabled": True, "fullSync": False}},
+            },
         }
 
         try:
@@ -120,9 +110,7 @@ class WAHAWebhookConfig:
             # Tentar POST primeiro (criar nova sessão)
             try:
                 response = await self.client.request(
-                    method="POST",
-                    endpoint="/api/sessions/",
-                    data=payload
+                    method="POST", endpoint="/api/sessions/", data=payload
                 )
                 logger.info("✅ Nova sessão criada com webhook!")
             except Exception as e:
@@ -130,9 +118,7 @@ class WAHAWebhookConfig:
                 if "422" in str(e) or "already exists" in str(e):
                     logger.info("Sessão já existe, atualizando com PUT...")
                     response = await self.client.request(
-                        method="PUT",
-                        endpoint=f"/api/sessions/{session_name}",
-                        data=payload
+                        method="PUT", endpoint=f"/api/sessions/{session_name}", data=payload
                     )
                     logger.info("✅ Sessão atualizada com webhook!")
                 else:
@@ -145,7 +131,7 @@ class WAHAWebhookConfig:
             return {
                 "status": "success",
                 "message": f"Webhook configurado para sessão '{session_name}'",
-                "session_response": response
+                "session_response": response,
             }
 
         except Exception as e:
@@ -164,9 +150,7 @@ class WAHAWebhookConfig:
         """
         try:
             response = await self.client.request(
-                method="GET",
-                endpoint="/api/sessions/",
-                session=None
+                method="GET", endpoint="/api/sessions/", session=None
             )
 
             # Procurar a sessão no resultado
@@ -174,11 +158,7 @@ class WAHAWebhookConfig:
                 if session.get("name") == session_name:
                     config = session.get("config", {})
                     webhooks = config.get("webhooks", [])
-                    return {
-                        "session": session_name,
-                        "webhooks": webhooks,
-                        "full_config": config
-                    }
+                    return {"session": session_name, "webhooks": webhooks, "full_config": config}
 
             logger.warning(f"Sessão '{session_name}' não encontrada")
             return {"session": session_name, "webhooks": []}

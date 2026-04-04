@@ -14,9 +14,11 @@ Vantagens da API REST:
 - Sem timeout de conexão
 - Escalável automaticamente
 """
+
 import json
 import time
 from typing import Any, Dict, List, Optional
+
 from src.logger import get_logger
 
 logger = get_logger("message_history_cache")
@@ -45,6 +47,7 @@ class MessageHistoryCache:
         # Lazy import upstash-redis ASYNC version
         try:
             from upstash_redis.asyncio import Redis
+
             self._redis = Redis(url=self.rest_url, token=self.rest_token)
             self._initialized = True
             logger.info(f"✅ MessageHistoryCache conectado ao Upstash (ASYNC): {self.rest_url}")
@@ -141,9 +144,7 @@ class MessageHistoryCache:
 
             self._stats["messages_saved"] += 1
 
-            logger.debug(
-                f"💾 Mensagem salva em {key} (timestamp={timestamp})"
-            )
+            logger.debug(f"💾 Mensagem salva em {key} (timestamp={timestamp})")
             return True
 
         except Exception as e:
@@ -196,9 +197,7 @@ class MessageHistoryCache:
             saved = len(mapping)
             self._stats["messages_saved"] += saved
 
-            logger.info(
-                f"💾 {saved} mensagens salvas em bulk para {chat_id}"
-            )
+            logger.info(f"💾 {saved} mensagens salvas em bulk para {chat_id}")
             return saved
 
         except Exception as e:
@@ -262,18 +261,14 @@ class MessageHistoryCache:
             self._stats["cache_hits"] += 1
             self._stats["messages_read"] += len(messages)
 
-            logger.debug(
-                f"📬 Cache HIT para {chat_id}: {len(messages)} mensagens"
-            )
+            logger.debug(f"📬 Cache HIT para {chat_id}: {len(messages)} mensagens")
             return messages
 
         except Exception as e:
             logger.error(f"❌ Erro ao buscar histórico do Upstash: {e}")
             return None
 
-    async def get_message_count(
-        self, company_id: str, chat_id: str
-    ) -> int:
+    async def get_message_count(self, company_id: str, chat_id: str) -> int:
         """Retorna quantidade de mensagens no cache para um contato."""
         if not self._initialized or not self._redis:
             return 0
@@ -288,9 +283,7 @@ class MessageHistoryCache:
     # MANAGEMENT OPERATIONS
     # ========================================================================
 
-    async def clear_contact_history(
-        self, company_id: str, chat_id: str
-    ) -> bool:
+    async def clear_contact_history(self, company_id: str, chat_id: str) -> bool:
         """Remove histórico de um contato específico."""
         if not self._initialized or not self._redis:
             return False
@@ -317,7 +310,9 @@ class MessageHistoryCache:
                 for key in keys:
                     await self._redis.delete(key)
 
-            logger.info(f"🗑️ {len(keys) if keys else 0} históricos removidos para empresa {company_id}")
+            logger.info(
+                f"🗑️ {len(keys) if keys else 0} históricos removidos para empresa {company_id}"
+            )
             return len(keys) if keys else 0
         except Exception as e:
             logger.error(f"❌ Erro ao limpar históricos da empresa: {e}")
@@ -332,11 +327,7 @@ class MessageHistoryCache:
             }
 
         try:
-            pattern = (
-                f"{KEY_PREFIX}:{company_id}:*"
-                if company_id
-                else f"{KEY_PREFIX}:*"
-            )
+            pattern = f"{KEY_PREFIX}:{company_id}:*" if company_id else f"{KEY_PREFIX}:*"
 
             contact_count = 0
             total_messages = 0
@@ -378,15 +369,13 @@ def get_message_history_cache() -> MessageHistoryCache:
         from src.config import settings
 
         if not settings.UPSTASH_REDIS_REST_URL or not settings.UPSTASH_REDIS_REST_TOKEN:
-            logger.error(
-                "❌ UPSTASH_REDIS_REST_URL ou UPSTASH_REDIS_REST_TOKEN não configuradas"
-            )
+            logger.error("❌ UPSTASH_REDIS_REST_URL ou UPSTASH_REDIS_REST_TOKEN não configuradas")
             # Retorna instância vazia (degrada gracefully)
             _instance = MessageHistoryCache(rest_url="", rest_token="")
         else:
             _instance = MessageHistoryCache(
                 rest_url=settings.UPSTASH_REDIS_REST_URL,
-                rest_token=settings.UPSTASH_REDIS_REST_TOKEN
+                rest_token=settings.UPSTASH_REDIS_REST_TOKEN,
             )
             logger.info("📦 MessageHistoryCache singleton criado (Upstash)")
 

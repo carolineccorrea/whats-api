@@ -1,14 +1,10 @@
-import pytest
-from datetime import datetime
-
-
 class TestMessageValidation:
     """Testes para validação de mensagens"""
 
     def test_message_has_required_fields(self, test_message):
         """Teste se mensagem tem campos obrigatórios"""
         required_fields = ["id", "timestamp", "from", "body", "type"]
-        
+
         for field in required_fields:
             assert field in test_message, f"Campo '{field}' faltando na mensagem"
 
@@ -37,7 +33,7 @@ class TestWebhookEventValidation:
     def test_webhook_event_has_required_fields(self, webhook_event):
         """Teste se evento webhook tem campos obrigatórios"""
         required_fields = ["id", "timestamp", "event", "session", "payload"]
-        
+
         for field in required_fields:
             assert field in webhook_event, f"Campo '{field}' faltando no evento"
 
@@ -72,6 +68,6 @@ class TestDataTypes:
         """Teste tipos de campos opcionais"""
         if "hasMedia" in test_message:
             assert isinstance(test_message["hasMedia"], bool)
-        
+
         if "ack" in test_message:
             assert isinstance(test_message["ack"], (int, type(None)))

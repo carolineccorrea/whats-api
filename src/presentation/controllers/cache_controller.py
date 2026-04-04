@@ -1,5 +1,7 @@
-from typing import Dict, Any
+from typing import Any, Dict
+
 from fastapi import APIRouter, HTTPException
+
 from src.infrastructure.cache.cache_factory import get_cache_service
 from src.logger import get_logger
 
@@ -7,7 +9,9 @@ logger = get_logger("cache_controller")
 
 router = APIRouter(tags=["⚡ Sistema de Cache"])
 
-@router.get("/api/cache/stats",
+
+@router.get(
+    "/api/cache/stats",
     summary="📊 Estatísticas do Cache",
     description="""
     Obtém estatísticas detalhadas de uso e performance do sistema de cache.
@@ -25,7 +29,8 @@ router = APIRouter(tags=["⚡ Sistema de Cache"])
     - Debugging de problemas de cache
     - Dashboards de sistema
     """,
-    response_description="Estatísticas completas do sistema de cache")
+    response_description="Estatísticas completas do sistema de cache",
+)
 async def get_cache_stats() -> Dict[str, Any]:
     """Get comprehensive cache statistics"""
     try:
@@ -33,16 +38,17 @@ async def get_cache_stats() -> Dict[str, Any]:
         stats = await cache_service.get_stats()
 
         logger.info("Estatísticas de cache solicitadas")
-        return {
-            "status": "success",
-            "stats": stats
-        }
+        return {"status": "success", "stats": stats}
     except Exception as e:
         logger.error(f"Erro ao obter estatísticas do cache: {e}")
-        raise HTTPException(status_code=500, detail={
-            "error": "Erro interno do servidor",
-            "message": "Não foi possível obter as estatísticas do cache."
-        })
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error": "Erro interno do servidor",
+                "message": "Não foi possível obter as estatísticas do cache.",
+            },
+        )
+
 
 @router.post("/api/cache/clear")
 async def clear_cache() -> Dict[str, str]:
@@ -55,10 +61,14 @@ async def clear_cache() -> Dict[str, str]:
         return {"status": "success", "message": "Cache cleared successfully"}
     except Exception as e:
         logger.error(f"Erro ao limpar cache: {e}")
-        raise HTTPException(status_code=500, detail={
-            "error": "Erro interno do servidor",
-            "message": "Não foi possível limpar o cache."
-        })
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error": "Erro interno do servidor",
+                "message": "Não foi possível limpar o cache.",
+            },
+        )
+
 
 @router.get("/api/cache/health")
 async def cache_health() -> Dict[str, Any]:
@@ -68,7 +78,7 @@ async def cache_health() -> Dict[str, Any]:
 
         health = {"status": "healthy", "type": cache_service.__class__.__name__}
 
-        if hasattr(cache_service, 'health_check'):
+        if hasattr(cache_service, "health_check"):
             detailed_health = await cache_service.health_check()
             health.update(detailed_health)
 
@@ -78,13 +88,14 @@ async def cache_health() -> Dict[str, Any]:
         logger.error(f"Erro na verificação de saúde do cache: {e}")
         return {"status": "unhealthy", "error": "Não foi possível verificar a saúde do cache."}
 
+
 @router.post("/api/cache/cleanup")
 async def cleanup_expired_cache() -> Dict[str, Any]:
     """Manually trigger cleanup of expired cache entries"""
     try:
         cache_service = get_cache_service()
 
-        if hasattr(cache_service, 'cleanup_expired'):
+        if hasattr(cache_service, "cleanup_expired"):
             result = await cache_service.cleanup_expired()
             logger.info(f"Limpeza manual do cache: {result}")
             return {"status": "success", "cleaned": result}
@@ -93,10 +104,14 @@ async def cleanup_expired_cache() -> Dict[str, Any]:
 
     except Exception as e:
         logger.error(f"Erro na limpeza do cache: {e}")
-        raise HTTPException(status_code=500, detail={
-            "error": "Erro interno do servidor",
-            "message": "Não foi possível limpar as entradas expiradas do cache."
-        })
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error": "Erro interno do servidor",
+                "message": "Não foi possível limpar as entradas expiradas do cache.",
+            },
+        )
+
 
 @router.delete("/api/cache/{key}")
 async def delete_cache_key(key: str) -> Dict[str, str]:
@@ -109,10 +124,14 @@ async def delete_cache_key(key: str) -> Dict[str, str]:
         return {"status": "success", "message": f"Key '{key}' deleted"}
     except Exception as e:
         logger.error(f"Erro ao deletar chave do cache {key}: {e}")
-        raise HTTPException(status_code=500, detail={
-            "error": "Erro interno do servidor",
-            "message": f"Não foi possível deletar a chave '{key}'."
-        })
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error": "Erro interno do servidor",
+                "message": f"Não foi possível deletar a chave '{key}'.",
+            },
+        )
+
 
 @router.get("/api/cache/{key}")
 async def get_cache_key(key: str) -> Dict[str, Any]:
@@ -130,7 +149,10 @@ async def get_cache_key(key: str) -> Dict[str, Any]:
 
     except Exception as e:
         logger.error(f"Erro ao buscar chave do cache {key}: {e}")
-        raise HTTPException(status_code=500, detail={
-            "error": "Erro interno do servidor",
-            "message": f"Não foi possível buscar a chave '{key}'."
-        })
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error": "Erro interno do servidor",
+                "message": f"Não foi possível buscar a chave '{key}'.",
+            },
+        )

@@ -1,6 +1,8 @@
-from typing import Dict, Any
-from src.domain.errors import ValidationError
 import re
+from typing import Any, Dict
+
+from src.domain.errors import ValidationError
+
 
 class MessageValidator:
     @staticmethod
@@ -10,11 +12,11 @@ class MessageValidator:
             raise ValidationError("Chat ID is required", "chat_id", chat_id)
 
         # Chat ID should be in format: number@c.us or number-group@g.us
-        if not re.match(r'^\d+@[cg]\.us$', chat_id):
+        if not re.match(r"^\d+@[cg]\.us$", chat_id):
             raise ValidationError(
                 "Invalid chat ID format. Expected: number@c.us or number-group@g.us",
                 "chat_id",
-                chat_id
+                chat_id,
             )
 
     @staticmethod
@@ -27,7 +29,7 @@ class MessageValidator:
             raise ValidationError(
                 "Message text exceeds maximum length of 4096 characters",
                 "text",
-                f"Length: {len(text)}"
+                f"Length: {len(text)}",
             )
 
     @staticmethod
@@ -35,9 +37,7 @@ class MessageValidator:
         """Validate button message data"""
         if not data.get("body") and not data.get("message"):
             raise ValidationError(
-                "Button message requires body or message text",
-                "body/message",
-                None
+                "Button message requires body or message text", "body/message", None
             )
 
         buttons = data.get("buttons", [])
@@ -46,10 +46,9 @@ class MessageValidator:
 
         if len(buttons) > 3:  # WhatsApp button limit
             raise ValidationError(
-                "Maximum of 3 buttons allowed",
-                "buttons",
-                f"Count: {len(buttons)}"
+                "Maximum of 3 buttons allowed", "buttons", f"Count: {len(buttons)}"
             )
+
 
 class SessionValidator:
     @staticmethod
@@ -58,19 +57,16 @@ class SessionValidator:
         if not name:
             raise ValidationError("Session name is required", "name", name)
 
-        if not re.match(r'^[a-zA-Z0-9_-]+$', name):
+        if not re.match(r"^[a-zA-Z0-9_-]+$", name):
             raise ValidationError(
                 "Session name can only contain letters, numbers, underscores and hyphens",
                 "name",
-                name
+                name,
             )
 
         if len(name) > 32:
-            raise ValidationError(
-                "Session name cannot exceed 32 characters",
-                "name",
-                name
-            )
+            raise ValidationError("Session name cannot exceed 32 characters", "name", name)
+
 
 class WebhookValidator:
     @staticmethod
@@ -79,8 +75,4 @@ class WebhookValidator:
         required_fields = ["event", "timestamp", "session"]
         for field in required_fields:
             if field not in data:
-                raise ValidationError(
-                    f"Missing required field: {field}",
-                    field,
-                    None
-                )
+                raise ValidationError(f"Missing required field: {field}", field, None)

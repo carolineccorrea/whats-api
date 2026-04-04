@@ -3,12 +3,13 @@ Middleware de autenticação para webhook do WAHA
 Verifica se a requisição vem do WAHA autorizado
 """
 
-import hmac
 import hashlib
+import hmac
 import logging
-from fastapi import Request, HTTPException
-from typing import Callable
 import os
+from typing import Callable
+
+from fastapi import HTTPException, Request
 
 logger = logging.getLogger(__name__)
 
@@ -49,19 +50,12 @@ async def webhook_auth_middleware(request: Request, call_next) -> Callable:
             body = await request.body()
 
             # Calcular HMAC esperado
-            expected_signature = hmac.new(
-                WEBHOOK_SECRET.encode(),
-                body,
-                hashlib.sha256
-            ).hexdigest()
+            expected_signature = hmac.new(WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
 
             # Comparar de forma segura (timing-safe)
             if not hmac.compare_digest(signature, expected_signature):
                 logger.error("❌ Webhook HMAC signature inválida")
-                raise HTTPException(
-                    status_code=401,
-                    detail="Webhook signature inválida"
-                )
+                raise HTTPException(status_code=401, detail="Webhook signature inválida")
 
             logger.debug("✅ Webhook HMAC signature validada")
 
@@ -97,8 +91,4 @@ def generate_webhook_signature(payload: bytes, secret: str = None) -> str:
     if not secret:
         raise ValueError("WEBHOOK_SECRET não configurado")
 
-    return hmac.new(
-        secret.encode(),
-        payload,
-        hashlib.sha256
-    ).hexdigest()
+    return hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()

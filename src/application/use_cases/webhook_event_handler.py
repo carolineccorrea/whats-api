@@ -1,12 +1,14 @@
-from typing import Dict, Any
+import json
+from datetime import datetime
+from typing import Any, Dict
+
+from src.domain.interfaces.cache_repository import IMessageCacheRepository
 from src.domain.interfaces.message_service import IMessageService
 from src.domain.interfaces.websocket_manager import IWebSocketManager
-from src.domain.interfaces.cache_repository import IMessageCacheRepository
 from src.logger import get_logger
-from datetime import datetime
-import json
 
 logger = get_logger("webhook_event_handler")
+
 
 class WebhookEventHandler:
     """
@@ -18,10 +20,12 @@ class WebhookEventHandler:
     - session.status: Mudança no status da sessão
     """
 
-    def __init__(self,
-                 message_service: IMessageService,
-                 websocket_manager: IWebSocketManager,
-                 message_cache: IMessageCacheRepository = None):
+    def __init__(
+        self,
+        message_service: IMessageService,
+        websocket_manager: IWebSocketManager,
+        message_cache: IMessageCacheRepository = None,
+    ):
         self.message_service = message_service
         self.websocket_manager = websocket_manager
         self.message_cache = message_cache
@@ -89,7 +93,9 @@ class WebhookEventHandler:
 
             # Salvar no Redis se temos message_cache e company_id
             # company_id vem do contexto/evento ou usa "default"
-            logger.info(f"🔍 REDIS CHECK: message_cache={self.message_cache is not None}, chat_id={chat_id}")
+            logger.info(
+                f"🔍 REDIS CHECK: message_cache={self.message_cache is not None}, chat_id={chat_id}"
+            )
             if self.message_cache and chat_id:
                 company_id = event_data.get("company_id", "default")
                 message_data = {
@@ -104,12 +110,12 @@ class WebhookEventHandler:
                 }
 
                 logger.info(f"💾 REDIS SAVE ATTEMPT: key=msg_history:{company_id}:{chat_id}")
-                logger.info(f"💾 REDIS PAYLOAD: {json.dumps(message_data, ensure_ascii=False)[:200]}")
+                logger.info(
+                    f"💾 REDIS PAYLOAD: {json.dumps(message_data, ensure_ascii=False)[:200]}"
+                )
 
                 saved = await self.message_cache.save_message(
-                    company_id=company_id,
-                    chat_id=chat_id,
-                    message=message_data
+                    company_id=company_id, chat_id=chat_id, message=message_data
                 )
 
                 if saved:
@@ -117,7 +123,9 @@ class WebhookEventHandler:
                 else:
                     logger.warning(f"❌ REDIS SAVE FAIL: falha ao salvar para {chat_id}")
             else:
-                logger.warning(f"⚠️ REDIS SKIP: cache={'None' if not self.message_cache else 'OK'}, chat_id={chat_id}")
+                logger.warning(
+                    f"⚠️ REDIS SKIP: cache={'None' if not self.message_cache else 'OK'}, chat_id={chat_id}"
+                )
 
             if not from_me:
                 # Mensagem recebida de um usuário
@@ -149,7 +157,7 @@ class WebhookEventHandler:
                 "received": "✓",
                 "read": "✓✓",
                 "play": "▶️",
-                "error": "❌"
+                "error": "❌",
             }
 
             emoji = status_emoji.get(status, "❓")
@@ -170,7 +178,7 @@ class WebhookEventHandler:
                 "WORKING": "✅",
                 "READY": "🟢",
                 "FAILED": "❌",
-                "STOPPED": "🛑"
+                "STOPPED": "🛑",
             }
 
             emoji = status_emoji.get(status, "❓")
@@ -178,4 +186,3 @@ class WebhookEventHandler:
 
         except Exception as e:
             logger.error(f"Erro ao processar status da sessão: {str(e)}", exc_info=True)
-

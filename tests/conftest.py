@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+
 from src.main import app
 
 
@@ -21,7 +22,7 @@ def test_message():
         "body": "Mensagem de teste",
         "hasMedia": False,
         "ack": 1,
-        "type": "chat"
+        "type": "chat",
     }
 
 
@@ -33,10 +34,7 @@ def webhook_event():
         "timestamp": 1234567890000,
         "event": "message",
         "session": "default",
-        "me": {
-            "id": "5521990760676@c.us",
-            "pushName": "Carol"
-        },
+        "me": {"id": "5521990760676@c.us", "pushName": "Carol"},
         "payload": {
             "id": "msg_123",
             "timestamp": 1234567890,
@@ -45,8 +43,8 @@ def webhook_event():
             "to": "5521990760676@c.us",
             "body": "Teste webhook",
             "hasMedia": False,
-            "type": "chat"
+            "type": "chat",
         },
         "environment": {"tier": "CORE", "version": "2025.10.4"},
-        "engine": "WEBJS"
+        "engine": "WEBJS",
     }

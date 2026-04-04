@@ -7,8 +7,10 @@ Lógica de Negócio:
 - Extrair última mensagem recebida (campo businessLogic)
 - Aplicar critérios de ordenação
 """
+
 import asyncio
-from typing import Dict, Any, Optional, List
+from typing import Any, Dict, List, Optional
+
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.logger import get_logger
 
@@ -21,11 +23,7 @@ class GetChatsWithMessagesUseCase:
     def __init__(self, whatsapp_service: IWhatsAppService):
         self.whatsapp_service = whatsapp_service
 
-    async def _fetch_contact_names(
-        self,
-        session: str,
-        chat_ids: List[str]
-    ) -> Dict[str, str]:
+    async def _fetch_contact_names(self, session: str, chat_ids: List[str]) -> Dict[str, str]:
         """
         Busca nomes reais de contatos em PARALELO para máxima eficiência.
 
@@ -97,7 +95,9 @@ class GetChatsWithMessagesUseCase:
             return normalized
         return chat_id
 
-    def _extract_last_received_message(self, messages: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    def _extract_last_received_message(
+        self, messages: List[Dict[str, Any]]
+    ) -> Optional[Dict[str, Any]]:
         """
         Extrai a última mensagem recebida (não enviada por você) de uma lista de mensagens.
 
@@ -172,7 +172,7 @@ class GetChatsWithMessagesUseCase:
         self,
         chat_data: Dict[str, Any],
         messages: List[Dict[str, Any]],
-        contact_name: Optional[str] = None
+        contact_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Enriquece os dados do chat com informações derivadas das mensagens.
@@ -204,12 +204,18 @@ class GetChatsWithMessagesUseCase:
             "lastReceivedMessage": self._extract_last_received_message(messages),
             "messageStats": {
                 "total": len(messages),
-                "receivedCount": sum(1 for m in messages if isinstance(m, dict) and not m.get("fromMe", False)),
-                "sentCount": sum(1 for m in messages if isinstance(m, dict) and m.get("fromMe", False))
-            }
+                "receivedCount": sum(
+                    1 for m in messages if isinstance(m, dict) and not m.get("fromMe", False)
+                ),
+                "sentCount": sum(
+                    1 for m in messages if isinstance(m, dict) and m.get("fromMe", False)
+                ),
+            },
         }
 
-        logger.debug(f"✅ Chat {chat_data.get('id')} enriquecido: {result['messageStats']['total']} msgs, última recebida: {result['lastReceivedMessage'] is not None}")
+        logger.debug(
+            f"✅ Chat {chat_data.get('id')} enriquecido: {result['messageStats']['total']} msgs, última recebida: {result['lastReceivedMessage'] is not None}"
+        )
 
         return result
 
@@ -220,7 +226,7 @@ class GetChatsWithMessagesUseCase:
         page_size: int = 20,
         sort_by: str = "smart",
         order: str = "desc",
-        message_count: int = 5
+        message_count: int = 5,
     ) -> Dict[str, Any]:
         """
         Busca chats com últimas mensagens de forma paginada.
@@ -294,7 +300,7 @@ class GetChatsWithMessagesUseCase:
                 page_size=page_size,
                 sort_by=sort_by,
                 order=order,
-                message_count=message_count
+                message_count=message_count,
             )
 
             # 2. Se sucesso, enriquecer dados com lógica de negócio
@@ -302,7 +308,9 @@ class GetChatsWithMessagesUseCase:
                 data_items = result.get("data", [])
 
                 # 2a. Extrair IDs de chat para busca paralela de contatos
-                chat_ids = [item.get("chat", {}).get("id") for item in data_items if item.get("chat")]
+                chat_ids = [
+                    item.get("chat", {}).get("id") for item in data_items if item.get("chat")
+                ]
 
                 # 2b. Buscar TODOS os nomes em paralelo (máxima eficiência)
                 contact_names = await self._fetch_contact_names(session, chat_ids)
@@ -325,10 +333,16 @@ class GetChatsWithMessagesUseCase:
 
                 total_chats = result.get("pagination", {}).get("total_chats", 0)
                 data_count = len(enriched_data)
-                chats_with_received = sum(1 for item in enriched_data if item.get("lastReceivedMessage"))
-                chats_with_names = sum(1 for item in enriched_data if item.get("chat", {}).get("name") != "Unknown")
+                chats_with_received = sum(
+                    1 for item in enriched_data if item.get("lastReceivedMessage")
+                )
+                chats_with_names = sum(
+                    1 for item in enriched_data if item.get("chat", {}).get("name") != "Unknown"
+                )
 
-                logger.info(f"✅ GetChatsWithMessagesUseCase retornou {data_count} chats (total: {total_chats})")
+                logger.info(
+                    f"✅ GetChatsWithMessagesUseCase retornou {data_count} chats (total: {total_chats})"
+                )
                 logger.info(f"   {chats_with_received} chats com mensagens recebidas")
                 logger.info(f"   {chats_with_names} chats com nomes reais")
             else:

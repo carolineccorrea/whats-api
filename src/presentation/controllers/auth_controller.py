@@ -1,18 +1,21 @@
 """
 Controller para autenticação de usuários
 """
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from src.domain.entities.user import UserCreate, UserLogin, Token, UserResponse, User
+
+from src.domain.entities.user import Token, User, UserCreate, UserLogin, UserResponse
 from src.infrastructure.services.auth_service import AuthService
-from src.middleware.auth_middleware import get_auth_service, get_current_active_user
 from src.logger import get_logger
+from src.middleware.auth_middleware import get_auth_service, get_current_active_user
 
 logger = get_logger("auth_controller")
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
-@router.post("/register",
+@router.post(
+    "/register",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
     summary="🔐 Registrar Novo Usuário",
@@ -28,11 +31,10 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
     - `company_id`: ID da empresa do usuário
 
     **Retorna:** Dados do usuário criado (sem senha)
-    """
+    """,
 )
 async def register_user(
-    user_data: UserCreate,
-    auth_service: AuthService = Depends(get_auth_service)
+    user_data: UserCreate, auth_service: AuthService = Depends(get_auth_service)
 ):
     """Registra um novo usuário"""
     try:
@@ -46,30 +48,29 @@ async def register_user(
             company_id=user.company_id,
             is_active=user.is_active,
             created_at=user.created_at,
-            updated_at=user.updated_at
+            updated_at=user.updated_at,
         )
 
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "error": "Erro de validação",
-                "message": str(e)
-            }
+            detail={"error": "Erro de validação", "message": str(e)},
         )
     except Exception as e:
         logger.error(f"❌ Erro no registro: {e}")
         from fastapi.responses import JSONResponse
+
         return JSONResponse(
             status_code=500,
             content={
                 "error": "Erro interno do servidor",
-                "message": "Não foi possível registrar o usuário. Tente novamente mais tarde."
-            }
+                "message": "Não foi possível registrar o usuário. Tente novamente mais tarde.",
+            },
         )
 
 
-@router.post("/login",
+@router.post(
+    "/login",
     response_model=Token,
     summary="🔑 Login de Usuário",
     description="""
@@ -85,20 +86,16 @@ async def register_user(
     ```
     Authorization: Bearer <access_token>
     ```
-    """
+    """,
 )
-async def login_user(
-    login_data: UserLogin,
-    auth_service: AuthService = Depends(get_auth_service)
-):
+async def login_user(login_data: UserLogin, auth_service: AuthService = Depends(get_auth_service)):
     """Faz login do usuário"""
     try:
         user = await auth_service.authenticate_user(login_data)
 
         if not user:
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Email ou senha incorretos"
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Email ou senha incorretos"
             )
 
         token = await auth_service.create_access_token(user)
@@ -109,16 +106,18 @@ async def login_user(
     except Exception as e:
         logger.error(f"❌ Erro no login: {e}")
         from fastapi.responses import JSONResponse
+
         return JSONResponse(
             status_code=500,
             content={
                 "error": "Erro interno do servidor",
-                "message": "Não foi possível realizar o login. Tente novamente mais tarde."
-            }
+                "message": "Não foi possível realizar o login. Tente novamente mais tarde.",
+            },
         )
 
 
-@router.get("/me",
+@router.get(
+    "/me",
     response_model=UserResponse,
     summary="👤 Dados do Usuário Atual",
     description="""
@@ -127,11 +126,9 @@ async def login_user(
     **Requer:** Token de autenticação válido
 
     **Retorna:** Dados completos do usuário (sem senha)
-    """
+    """,
 )
-async def get_current_user_data(
-    current_user: User = Depends(get_current_active_user)
-):
+async def get_current_user_data(current_user: User = Depends(get_current_active_user)):
     """Retorna dados do usuário atual"""
     return UserResponse(
         _id=str(current_user.id),
@@ -140,11 +137,12 @@ async def get_current_user_data(
         company_id=current_user.company_id,
         is_active=current_user.is_active,
         created_at=current_user.created_at,
-        updated_at=current_user.updated_at
+        updated_at=current_user.updated_at,
     )
 
 
-@router.post("/refresh",
+@router.post(
+    "/refresh",
     response_model=Token,
     summary="🔄 Renovar Token",
     description="""
@@ -153,11 +151,11 @@ async def get_current_user_data(
     **Requer:** Token de autenticação válido
 
     **Retorna:** Novo token de acesso JWT
-    """
+    """,
 )
 async def refresh_token(
     current_user: User = Depends(get_current_active_user),
-    auth_service: AuthService = Depends(get_auth_service)
+    auth_service: AuthService = Depends(get_auth_service),
 ):
     """Renova token de acesso"""
     try:
@@ -167,10 +165,11 @@ async def refresh_token(
     except Exception as e:
         logger.error(f"❌ Erro ao renovar token: {e}")
         from fastapi.responses import JSONResponse
+
         return JSONResponse(
             status_code=500,
             content={
                 "error": "Erro interno do servidor",
-                "message": "Não foi possível renovar o token. Tente novamente mais tarde."
-            }
+                "message": "Não foi possível renovar o token. Tente novamente mais tarde.",
+            },
         )

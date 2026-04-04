@@ -1,12 +1,15 @@
-from typing import Set, Dict, Any, List, Callable, Awaitable
+import asyncio
+import logging
+from datetime import datetime
+from typing import Any, Awaitable, Callable, Dict, List, Set
+
 from fastapi import WebSocket
 from starlette.websockets import WebSocketState
+
 from src.domain.interfaces.websocket_manager import IWebSocketManager
-import logging
-import asyncio
-from datetime import datetime
 
 logger = logging.getLogger(__name__)
+
 
 class WebSocketManager(IWebSocketManager):
     def __init__(self):
@@ -38,7 +41,9 @@ class WebSocketManager(IWebSocketManager):
         disconnected = set()
         event_type = data.get("event", "unknown")
 
-        logger.info(f"📡 Broadcasting event '{event_type}' to {len(self.active_connections)} clients")
+        logger.info(
+            f"📡 Broadcasting event '{event_type}' to {len(self.active_connections)} clients"
+        )
 
         # Get event type and handlers
         if event_type and event_type in self.event_handlers:
@@ -59,8 +64,7 @@ class WebSocketManager(IWebSocketManager):
                     continue
 
                 await asyncio.wait_for(
-                    connection.send_json(data),
-                    timeout=5.0  # Timeout de 5 segundos para envio
+                    connection.send_json(data), timeout=5.0  # Timeout de 5 segundos para envio
                 )
                 logger.debug("✅ Successfully sent to client")
             except asyncio.TimeoutError:
@@ -74,12 +78,12 @@ class WebSocketManager(IWebSocketManager):
         for connection in disconnected:
             self.active_connections.discard(connection)
             self._connection_times.pop(connection, None)
-            logger.info(f"🧹 Cleaned up disconnected client. Remaining: {len(self.active_connections)}")
+            logger.info(
+                f"🧹 Cleaned up disconnected client. Remaining: {len(self.active_connections)}"
+            )
 
     def register_event_handler(
-        self,
-        event_type: str,
-        handler: Callable[[Dict[str, Any]], Awaitable[None]]
+        self, event_type: str, handler: Callable[[Dict[str, Any]], Awaitable[None]]
     ) -> None:
         """Register a handler for a specific event type"""
         if event_type not in self.event_handlers:
@@ -97,15 +101,15 @@ class WebSocketManager(IWebSocketManager):
         connections_info = []
         for ws, connected_at in self._connection_times.items():
             duration = (now - connected_at).total_seconds()
-            connections_info.append({
-                "connected_at": connected_at.isoformat(),
-                "duration_seconds": round(duration, 2)
-            })
+            connections_info.append(
+                {"connected_at": connected_at.isoformat(), "duration_seconds": round(duration, 2)}
+            )
         return {
             "active_connections": len(self.active_connections),
             "connections": connections_info,
-            "registered_event_types": list(self.event_handlers.keys())
+            "registered_event_types": list(self.event_handlers.keys()),
         }
+
 
 # Global WebSocket manager instance
 manager = WebSocketManager()

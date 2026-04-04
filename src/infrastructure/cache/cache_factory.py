@@ -1,11 +1,13 @@
 import os
 from typing import Optional
+
 from src.domain.interfaces.cache_service import ICacheService
-from src.infrastructure.cache.memory_cache import InMemoryCache
 from src.infrastructure.cache.hybrid_cache import HybridCache
+from src.infrastructure.cache.memory_cache import InMemoryCache
 from src.logger import get_logger
 
 logger = get_logger("cache_factory")
+
 
 class CacheFactory:
     """Factory para criar diferentes tipos de cache baseado na configuração"""
@@ -32,6 +34,7 @@ class CacheFactory:
         elif cache_type == "redis":
             try:
                 from src.infrastructure.cache.redis_cache import RedisCache
+
                 cls._instance = RedisCache(redis_url)
                 logger.info(f"Cache Redis inicializado: {redis_url}")
             except ImportError:
@@ -41,6 +44,7 @@ class CacheFactory:
         elif cache_type == "hybrid":
             try:
                 from src.infrastructure.cache.redis_cache import RedisCache
+
                 redis_cache = RedisCache(redis_url)
                 memory_cache = InMemoryCache()
                 cls._instance = HybridCache(redis_cache, memory_cache)
@@ -60,6 +64,7 @@ class CacheFactory:
         # Check if Redis is available
         try:
             import aioredis
+
             # In production, prefer hybrid cache
             if os.getenv("ENVIRONMENT") == "production":
                 return "hybrid"

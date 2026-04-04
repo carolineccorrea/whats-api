@@ -1,19 +1,23 @@
 """
 Controller para gerenciamento de usuários
 """
+
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Query
-from src.domain.entities.user import User, UserUpdate, UserResponse
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from src.domain.entities.user import User, UserResponse, UserUpdate
 from src.infrastructure.repositories.user_repository import get_user_repository
-from src.middleware.auth_middleware import get_current_active_user
 from src.logger import get_logger
+from src.middleware.auth_middleware import get_current_active_user
 
 logger = get_logger("user_controller")
 
 router = APIRouter(prefix="/api/users", tags=["Users"])
 
 
-@router.get("/",
+@router.get(
+    "/",
     response_model=List[UserResponse],
     summary="👥 Listar Usuários",
     description="""
@@ -27,14 +31,14 @@ router = APIRouter(prefix="/api/users", tags=["Users"])
     **Requer:** Autenticação
 
     **Retorna:** Lista de usuários (sem senhas)
-    """
+    """,
 )
 async def list_users(
     skip: int = Query(0, ge=0, description="Registros para pular"),
     limit: int = Query(50, ge=1, le=100, description="Limite por página"),
     company_id: Optional[str] = Query(None, description="Filtrar por empresa"),
     current_user: User = Depends(get_current_active_user),
-    user_repository = Depends(get_user_repository)
+    user_repository=Depends(get_user_repository),
 ):
     """Lista usuários com paginação"""
     try:
@@ -48,7 +52,7 @@ async def list_users(
                 company_id=user.company_id,
                 is_active=user.is_active,
                 created_at=user.created_at,
-                updated_at=user.updated_at
+                updated_at=user.updated_at,
             )
             for user in users
         ]
@@ -56,12 +60,12 @@ async def list_users(
     except Exception as e:
         logger.error(f"❌ Erro ao listar usuários: {e}")
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro interno do servidor"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Erro interno do servidor"
         )
 
 
-@router.get("/{user_id}",
+@router.get(
+    "/{user_id}",
     response_model=UserResponse,
     summary="👤 Obter Usuário por ID",
     description="""
@@ -73,12 +77,12 @@ async def list_users(
     **Requer:** Autenticação
 
     **Retorna:** Dados do usuário (sem senha)
-    """
+    """,
 )
 async def get_user_by_id(
     user_id: str,
     current_user: User = Depends(get_current_active_user),
-    user_repository = Depends(get_user_repository)
+    user_repository=Depends(get_user_repository),
 ):
     """Obtém usuário por ID"""
     try:
@@ -86,8 +90,7 @@ async def get_user_by_id(
 
         if not user:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Usuário não encontrado"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado"
             )
 
         return UserResponse(
@@ -97,7 +100,7 @@ async def get_user_by_id(
             company_id=user.company_id,
             is_active=user.is_active,
             created_at=user.created_at,
-            updated_at=user.updated_at
+            updated_at=user.updated_at,
         )
 
     except HTTPException:
@@ -105,12 +108,12 @@ async def get_user_by_id(
     except Exception as e:
         logger.error(f"❌ Erro ao obter usuário: {e}")
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro interno do servidor"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Erro interno do servidor"
         )
 
 
-@router.put("/{user_id}",
+@router.put(
+    "/{user_id}",
     response_model=UserResponse,
     summary="✏️ Atualizar Usuário",
     description="""
@@ -129,19 +132,20 @@ async def get_user_by_id(
     **Requer:** Autenticação
 
     **Retorna:** Dados atualizados do usuário
-    """
+    """,
 )
 async def update_user(
     user_id: str,
     user_data: UserUpdate,
     current_user: User = Depends(get_current_active_user),
-    user_repository = Depends(get_user_repository)
+    user_repository=Depends(get_user_repository),
 ):
     """Atualiza dados do usuário"""
     try:
         # Hash da nova senha se fornecida
         if user_data.password:
             from src.infrastructure.services.auth_service import AuthService
+
             auth_service = AuthService(user_repository)
             user_data.password = auth_service.hash_password(user_data.password)
 
@@ -149,8 +153,7 @@ async def update_user(
 
         if not updated_user:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Usuário não encontrado"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado"
             )
 
         return UserResponse(
@@ -160,7 +163,7 @@ async def update_user(
             company_id=updated_user.company_id,
             is_active=updated_user.is_active,
             created_at=updated_user.created_at,
-            updated_at=updated_user.updated_at
+            updated_at=updated_user.updated_at,
         )
 
     except HTTPException:
@@ -168,12 +171,12 @@ async def update_user(
     except Exception as e:
         logger.error(f"❌ Erro ao atualizar usuário: {e}")
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro interno do servidor"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Erro interno do servidor"
         )
 
 
-@router.delete("/{user_id}",
+@router.delete(
+    "/{user_id}",
     summary="🗑️ Deletar Usuário",
     description="""
     Desativa um usuário no sistema (soft delete).
@@ -184,12 +187,12 @@ async def update_user(
     **Requer:** Autenticação
 
     **Retorna:** Confirmação da operação
-    """
+    """,
 )
 async def delete_user(
     user_id: str,
     current_user: User = Depends(get_current_active_user),
-    user_repository = Depends(get_user_repository)
+    user_repository=Depends(get_user_repository),
 ):
     """Desativa usuário (soft delete)"""
     try:
@@ -197,8 +200,7 @@ async def delete_user(
 
         if not success:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Usuário não encontrado"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado"
             )
 
         return {"message": "Usuário desativado com sucesso"}
@@ -208,6 +210,5 @@ async def delete_user(
     except Exception as e:
         logger.error(f"❌ Erro ao deletar usuário: {e}")
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro interno do servidor"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Erro interno do servidor"
         )

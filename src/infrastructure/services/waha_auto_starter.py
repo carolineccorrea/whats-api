@@ -4,15 +4,18 @@ Módulo responsável por inicializar automaticamente a sessão WAHA quando a API
 """
 
 import asyncio
-import httpx
 import logging
 from typing import Optional
+
+import httpx
+
 from src.config import settings
 
 logger = logging.getLogger("waha_auto_starter")
 
 # Webhook URL - usa settings que já tem fallback para Cloud Run DEV
 WEBHOOK_URL = settings.WEBHOOK_URL
+
 
 class WAHASessionAutoStarter:
     """Classe responsável por gerenciar o auto-start da sessão WAHA"""
@@ -33,11 +36,12 @@ class WAHASessionAutoStarter:
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.get(
-                    f"{self.base_url}/api/sessions",
-                    headers=self._get_headers()
+                    f"{self.base_url}/api/sessions", headers=self._get_headers()
                 )
                 is_healthy = response.status_code == 200
-                logger.info(f"🏥 WAHA Health Check: {'✅ Healthy' if is_healthy else '❌ Unhealthy'} (Status: {response.status_code})")
+                logger.info(
+                    f"🏥 WAHA Health Check: {'✅ Healthy' if is_healthy else '❌ Unhealthy'} (Status: {response.status_code})"
+                )
                 return is_healthy
         except Exception as e:
             logger.warning(f"⚠️ WAHA não está disponível ainda: {e}")
@@ -48,20 +52,21 @@ class WAHASessionAutoStarter:
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.get(
-                    f"{self.base_url}/api/sessions/{self.session_name}",
-                    headers=self._get_headers()
+                    f"{self.base_url}/api/sessions/{self.session_name}", headers=self._get_headers()
                 )
 
                 if response.status_code == 200:
                     session_data = response.json()
-                    status = session_data.get('status', 'unknown')
+                    status = session_data.get("status", "unknown")
                     logger.info(f"📱 Status da sessão '{self.session_name}': {status}")
                     return status
                 elif response.status_code == 404:
                     logger.info(f"📱 Sessão '{self.session_name}' não existe ainda")
                     return None
                 else:
-                    logger.warning(f"⚠️ Erro ao verificar sessão: {response.status_code} - {response.text}")
+                    logger.warning(
+                        f"⚠️ Erro ao verificar sessão: {response.status_code} - {response.text}"
+                    )
                     return None
 
         except Exception as e:
@@ -69,51 +74,56 @@ class WAHASessionAutoStarter:
             return None
 
     async def start_session(self) -> bool:
-        """Inicia a sessão WAHA com NOWEB store habilitado e restart automático"""
-        try:
-            logger.info(f"🚀 Iniciando sessão '{self.session_name}' com NOWEB store...")
+        """
+        Cria e inicia a sessão WAHA com NOWEB store e webhook configurados.
 
-            # Payload com NOWEB store habilitado desde o início
-            # CRÍTICO: O store só funciona se configurado NA CRIAÇÃO da sessão
-            # CRÍTICO: start=true garante que a sessão inicie automaticamente
+        Usa ``POST /api/sessions`` com ``start: true`` conforme documentação WAHA
+        (https://waha.devlike.pro/docs/how-to/sessions/#create-session).
+        O webhook já é embutido na criação para garantir que eventos chegam desde o início.
+        """
+        try:
+            logger.info(f"🚀 Criando sessão '{self.session_name}' com NOWEB store...")
+
             payload = {
                 "name": self.session_name,
-                "start": True,  # Iniciar automaticamente
+                "start": True,
                 "config": {
-                    "noweb": {
-                        "store": {
-                            "enabled": True,
-                            "fullSync": True
+                    "noweb": {"store": {"enabled": True, "fullSync": True}},
+                    "webhooks": [
+                        {
+                            "url": WEBHOOK_URL,
+                            "events": [
+                                "message",
+                                "message.any",
+                                "message.ack",
+                                "session.status",
+                            ],
                         }
-                    },
-                    # CRÍTICO: Isso faz a sessão reiniciar automaticamente após restart do container
-                    "metadata": {
-                        "autoRestart": True
-                    }
-                }
+                    ],
+                },
             }
 
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                # Usar /api/sessions/start para criar E iniciar com config
                 response = await client.post(
-                    f"{self.base_url}/api/sessions/start",
+                    f"{self.base_url}/api/sessions",
                     json=payload,
-                    headers=self._get_headers()
+                    headers=self._get_headers(),
                 )
 
                 if response.status_code in [200, 201]:
-                    logger.info(f"✅ Sessão '{self.session_name}' iniciada com NOWEB store!")
-                    # Aguardar 3 segundos para a sessão estabilizar
+                    logger.info(
+                        f"✅ Sessão '{self.session_name}' criada com NOWEB store e webhook!"
+                    )
                     await asyncio.sleep(3)
-                    # Configurar webhook APÓS a sessão estar ativa
-                    await self.configure_webhook()
                     return True
                 else:
-                    logger.warning(f"⚠️ Falha ao iniciar sessão: {response.status_code} - {response.text}")
+                    logger.warning(
+                        f"⚠️ Falha ao criar sessão: {response.status_code} - {response.text}"
+                    )
                     return False
 
         except Exception as e:
-            logger.error(f"❌ Erro ao iniciar sessão: {e}")
+            logger.error(f"❌ Erro ao criar sessão: {e}")
             return False
 
     async def configure_webhook(self) -> bool:
@@ -123,27 +133,22 @@ class WAHASessionAutoStarter:
             logger.debug(f"   Base URL: {self.base_url}")
             logger.debug(f"   Session: {self.session_name}")
 
-            # Payload correto para WAHA - usar config.webhooks (array)
-            # IMPORTANTE: Incluir NOWEB store para habilitar endpoints de chats
+            # PUT /api/sessions/{name} — apenas "config" no body (sem "name" que vai no path)
             payload = {
-                "name": self.session_name,
                 "config": {
-                    "noweb": {
-                        "store": {
-                            "enabled": True,
-                            "fullSync": True
+                    "noweb": {"store": {"enabled": True, "fullSync": True}},
+                    "webhooks": [
+                        {
+                            "url": WEBHOOK_URL,
+                            "events": [
+                                "message",
+                                "message.any",
+                                "message.ack",
+                                "session.status",
+                            ],
                         }
-                    },
-                    "webhooks": [{
-                        "url": WEBHOOK_URL,
-                        "events": [
-                            "message",           # Mensagens recebidas
-                            "message.any",       # Qualquer mensagem (incluindo suas)
-                            "message.ack",       # Status de entrega/leitura
-                            "session.status"     # Mudanças de status da sessão
-                        ]
-                    }]
-                }
+                    ],
+                },
             }
 
             logger.debug(f"   Payload: {payload}")
@@ -152,7 +157,7 @@ class WAHASessionAutoStarter:
                 response = await client.put(
                     f"{self.base_url}/api/sessions/{self.session_name}",
                     json=payload,
-                    headers=self._get_headers()
+                    headers=self._get_headers(),
                 )
 
                 logger.debug(f"   Response status: {response.status_code}")
@@ -182,8 +187,7 @@ class WAHASessionAutoStarter:
             # Obter status da sessão para verificar webhook
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.get(
-                    f"{self.base_url}/api/sessions/{self.session_name}",
-                    headers=self._get_headers()
+                    f"{self.base_url}/api/sessions/{self.session_name}", headers=self._get_headers()
                 )
 
                 if response.status_code == 200:
@@ -250,31 +254,33 @@ class WAHASessionAutoStarter:
             return await self.start_session()
 
         # CRÍTICO: Se está WORKING, apenas garantir webhook e NÃO tocar na sessão
-        if session_status == 'WORKING':
+        if session_status == "WORKING":
             logger.info("🎉 Sessão WAHA está WORKING - mantendo conexão ativa!")
             logger.info("📌 Garantindo que webhook está configurado...")
             await self.ensure_webhook_configured()
             return True
 
         # Se está esperando QR Code, também não reiniciar
-        if session_status == 'SCAN_QR_CODE':
-            logger.warning("⚠️ Aguardando scan do QR code... NÃO reiniciando para não perder o código!")
+        if session_status == "SCAN_QR_CODE":
+            logger.warning(
+                "⚠️ Aguardando scan do QR code... NÃO reiniciando para não perder o código!"
+            )
             return True
 
         # Se está iniciando, aguardar
-        if session_status == 'STARTING':
+        if session_status == "STARTING":
             logger.info("⏳ Sessão está iniciando... aguardando...")
             return True
 
         # Somente reinicia se STOPPED ou FAILED
-        if session_status in ['STOPPED', 'FAILED']:
+        if session_status in ["STOPPED", "FAILED"]:
             logger.info(f"🔄 Sessão está {session_status} - reiniciando com webhook...")
             # Parar a sessão antes de reiniciar (melhor esforço — ignora falhas de stop)
             try:
                 async with httpx.AsyncClient(timeout=self.timeout) as client:
                     await client.post(
                         f"{self.base_url}/api/sessions/{self.session_name}/stop",
-                        headers=self._get_headers()
+                        headers=self._get_headers(),
                     )
                     await asyncio.sleep(2)  # Aguardar sessão parar
             except Exception as stop_err:
@@ -312,8 +318,13 @@ class WAHASessionAutoStarter:
                 session_status = await self.get_session_status()
 
                 if session_status is None:
-                    # Sessão ainda não existe - não fazer nada
-                    consecutive_failures = 0
+                    # Sessão desapareceu (WAHA reiniciou sem persistência?)
+                    consecutive_failures += 1
+                    logger.warning(
+                        f"⚠️ Sessão '{self.session_name}' não encontrada no monitor "
+                        f"(tentativa {consecutive_failures}/{max_consecutive_failures}) — recriando..."
+                    )
+                    await self.start_session()
                     continue
 
                 elif session_status in ("FAILED", "STOPPED"):
@@ -335,7 +346,7 @@ class WAHASessionAutoStarter:
                         async with httpx.AsyncClient(timeout=self.timeout) as client:
                             await client.post(
                                 f"{self.base_url}/api/sessions/{self.session_name}/stop",
-                                headers=self._get_headers()
+                                headers=self._get_headers(),
                             )
                             await asyncio.sleep(2)
 
@@ -365,9 +376,12 @@ class WAHASessionAutoStarter:
                     # Se estiver WORKING, verificar webhook apenas periodicamente (não a cada check)
                     if session_status == "WORKING":
                         import time
+
                         current_time = time.time()
                         if current_time - last_webhook_check > webhook_check_interval:
-                            logger.debug(f"✅ Sessão '{self.session_name}' está OK (WORKING) - verificando webhook")
+                            logger.debug(
+                                f"✅ Sessão '{self.session_name}' está OK (WORKING) - verificando webhook"
+                            )
                             try:
                                 await self.ensure_webhook_configured()
                                 last_webhook_check = current_time
@@ -387,8 +401,10 @@ class WAHASessionAutoStarter:
                 logger.error(f"❌ Erro no monitor de sessão: {e}")
                 await asyncio.sleep(10)  # Aguardar antes de tentar novamente
 
+
 # Instância global para uso na aplicação
 waha_auto_starter = WAHASessionAutoStarter()
+
 
 async def start_waha_session_on_startup():
     """

@@ -72,9 +72,7 @@ class UpstashMessageCacheRepository(IMessageCacheRepository):
 
         return clean
 
-    async def save_message(
-        self, company_id: str, chat_id: str, message: Dict[str, Any]
-    ) -> bool:
+    async def save_message(self, company_id: str, chat_id: str, message: Dict[str, Any]) -> bool:
         """Salva uma mensagem no histórico do contato."""
         if not self._initialized or not self._redis:
             logger.debug(f"⚠️ Upstash não disponível, skip save para {chat_id}")
@@ -183,9 +181,7 @@ class UpstashMessageCacheRepository(IMessageCacheRepository):
         except Exception:
             return 0
 
-    async def clear_contact_history(
-        self, company_id: str, chat_id: str
-    ) -> bool:
+    async def clear_contact_history(self, company_id: str, chat_id: str) -> bool:
         """Remove histórico de um contato específico."""
         if not self._initialized or not self._redis:
             return False
@@ -212,7 +208,9 @@ class UpstashMessageCacheRepository(IMessageCacheRepository):
                 for key in keys:
                     await self._redis.delete(key)
 
-            logger.info(f"🗑️ {len(keys) if keys else 0} históricos removidos para empresa {company_id}")
+            logger.info(
+                f"🗑️ {len(keys) if keys else 0} históricos removidos para empresa {company_id}"
+            )
             return len(keys) if keys else 0
         except Exception as e:
             logger.error(f"❌ Erro ao limpar históricos da empresa: {e}")
@@ -227,11 +225,7 @@ class UpstashMessageCacheRepository(IMessageCacheRepository):
             }
 
         try:
-            pattern = (
-                f"{KEY_PREFIX}:{company_id}:*"
-                if company_id
-                else f"{KEY_PREFIX}:*"
-            )
+            pattern = f"{KEY_PREFIX}:{company_id}:*" if company_id else f"{KEY_PREFIX}:*"
 
             contact_count = 0
             total_messages = 0
@@ -266,14 +260,12 @@ def get_message_cache_repository() -> Optional[UpstashMessageCacheRepository]:
         from src.config import settings
 
         if not settings.UPSTASH_REDIS_REST_URL or not settings.UPSTASH_REDIS_REST_TOKEN:
-            logger.error(
-                "❌ UPSTASH_REDIS_REST_URL ou UPSTASH_REDIS_REST_TOKEN não configuradas"
-            )
+            logger.error("❌ UPSTASH_REDIS_REST_URL ou UPSTASH_REDIS_REST_TOKEN não configuradas")
             return None
         else:
             _instance = UpstashMessageCacheRepository(
                 rest_url=settings.UPSTASH_REDIS_REST_URL,
-                rest_token=settings.UPSTASH_REDIS_REST_TOKEN
+                rest_token=settings.UPSTASH_REDIS_REST_TOKEN,
             )
             logger.info("📦 MessageCacheRepository singleton criado (Upstash)")
 

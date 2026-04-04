@@ -1,9 +1,11 @@
 """
 Interface do serviço de autenticação
 """
+
 from abc import ABC, abstractmethod
 from typing import Optional
-from src.domain.entities.user import User, UserCreate, UserLogin, Token
+
+from src.domain.entities.user import Token, User, UserCreate, UserLogin
 
 
 class IAuthService(ABC):

@@ -1,11 +1,13 @@
+from typing import Any, Dict, List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any, List
+
 from src.application.use_cases.initialize_session import InitializeSessionUseCase
 from src.infrastructure.adapters.waha_session_initializer import WAHASessionInitializer
 from src.infrastructure.services.dependency_container import (
     get_initialize_session_usecase,
-    get_session_initializer
+    get_session_initializer,
 )
 from src.logger import get_logger
 
@@ -18,55 +20,59 @@ router = APIRouter(tags=["🔐 Session Management"])
 # REQUEST/RESPONSE DTOs
 # ============================================================================
 
+
 class InitializeSessionRequest(BaseModel):
     """Request para inicializar uma sessão"""
+
     session_name: str = Field(..., min_length=1, max_length=100, description="Nome da sessão")
-    config: Optional[Dict[str, Any]] = Field(None, description="Configuração customizada (opcional)")
+    config: Optional[Dict[str, Any]] = Field(
+        None, description="Configuração customizada (opcional)"
+    )
 
     class Config:
         json_schema_extra = {
             "example": {
                 "session_name": "default",
-                "config": {
-                    "noweb": {
-                        "store": {
-                            "enabled": True,
-                            "full_sync": True
-                        }
-                    }
-                }
+                "config": {"noweb": {"store": {"enabled": True, "full_sync": True}}},
             }
         }
 
 
 class SessionStatusRequest(BaseModel):
     """Request para obter status de sessão"""
+
     session_name: str = Field(..., min_length=1, max_length=100, description="Nome da sessão")
 
 
 class DeleteSessionRequest(BaseModel):
     """Request para deletar uma sessão"""
+
     session_name: str = Field(..., min_length=1, max_length=100, description="Nome da sessão")
 
 
 class SessionResponse(BaseModel):
     """Response padrão para operações de sessão"""
+
     status: str = Field(..., description="'success' ou 'error'")
     session_name: str = Field(..., description="Nome da sessão")
     message: str = Field(..., description="Mensagem descritiva")
-    session_status: Optional[str] = Field(None, description="Status da sessão (STOPPED, CONNECTED, etc)")
+    session_status: Optional[str] = Field(
+        None, description="Status da sessão (STOPPED, CONNECTED, etc)"
+    )
     store_enabled: Optional[bool] = Field(None, description="Se NOWEB store está habilitado")
     config: Optional[Dict[str, Any]] = Field(None, description="Configuração da sessão")
 
 
 class SessionListResponse(BaseModel):
     """Response para listar sessões"""
+
     sessions: List[Dict[str, Any]] = Field(..., description="Lista de sessões")
     count: int = Field(..., description="Total de sessões")
 
 
 class QRCodeResponse(BaseModel):
     """Response para obter QR code"""
+
     status: str = Field(..., description="'success' ou 'error'")
     session_name: str = Field(..., description="Nome da sessão")
     session_status: str = Field(..., description="Status da sessão (SCAN_QR_CODE, WORKING, etc)")
@@ -79,15 +85,16 @@ class QRCodeResponse(BaseModel):
 # ENDPOINTS
 # ============================================================================
 
+
 @router.post(
     "/api/sessions/initialize",
     response_model=SessionResponse,
     summary="Inicializar Sessão",
-    description="Garante que uma sessão existe e está configurada com NOWEB store habilitado"
+    description="Garante que uma sessão existe e está configurada com NOWEB store habilitado",
 )
 async def initialize_session(
     request: InitializeSessionRequest,
-    usecase: InitializeSessionUseCase = Depends(get_initialize_session_usecase)
+    usecase: InitializeSessionUseCase = Depends(get_initialize_session_usecase),
 ) -> SessionResponse:
     """
     Inicializa uma sessão.
@@ -102,10 +109,7 @@ async def initialize_session(
     logger.info(f"📥 POST /api/sessions/initialize - {request.session_name}")
 
     try:
-        result = await usecase.execute(
-            session_name=request.session_name,
-            config=request.config
-        )
+        result = await usecase.execute(session_name=request.session_name, config=request.config)
 
         if result.get("status") == "error":
             logger.warning(f"⚠️ Erro na inicialização: {result.get('message')}")
@@ -114,7 +118,7 @@ async def initialize_session(
                 session_name=request.session_name,
                 message=result.get("message", "Erro ao inicializar sessão"),
                 session_status=None,
-                store_enabled=None
+                store_enabled=None,
             )
 
         logger.info(f"✅ Sessão {request.session_name} inicializada")
@@ -124,14 +128,14 @@ async def initialize_session(
             message=result.get("message", "Sessão inicializada com sucesso"),
             session_status=result.get("session_status"),
             store_enabled=result.get("store_enabled"),
-            config=result.get("config")
+            config=result.get("config"),
         )
 
     except Exception as e:
         logger.error(f"❌ Erro ao inicializar: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao inicializar sessão: {str(e)}"
+            detail=f"Erro ao inicializar sessão: {str(e)}",
         )
 
 
@@ -139,10 +143,10 @@ async def initialize_session(
     "/api/sessions",
     response_model=SessionListResponse,
     summary="Listar Todas as Sessões",
-    description="Obtém a lista de todas as sessões do WAHA"
+    description="Obtém a lista de todas as sessões do WAHA",
 )
 async def list_sessions(
-    initializer: WAHASessionInitializer = Depends(get_session_initializer)
+    initializer: WAHASessionInitializer = Depends(get_session_initializer),
 ) -> SessionListResponse:
     """
     Lista todas as sessões.
@@ -161,16 +165,13 @@ async def list_sessions(
             return SessionListResponse(sessions=[], count=0)
 
         logger.info(f"✅ {len(sessions)} sessão(ões) encontrada(s)")
-        return SessionListResponse(
-            sessions=sessions,
-            count=len(sessions)
-        )
+        return SessionListResponse(sessions=sessions, count=len(sessions))
 
     except Exception as e:
         logger.error(f"❌ Erro ao listar sessões: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao listar sessões: {str(e)}"
+            detail=f"Erro ao listar sessões: {str(e)}",
         )
 
 
@@ -178,11 +179,10 @@ async def list_sessions(
     "/api/sessions/{session_name}/status",
     response_model=SessionResponse,
     summary="Obter Status de Sessão",
-    description="Verifica o status atual de uma sessão"
+    description="Verifica o status atual de uma sessão",
 )
 async def get_session_status(
-    session_name: str,
-    initializer: WAHASessionInitializer = Depends(get_session_initializer)
+    session_name: str, initializer: WAHASessionInitializer = Depends(get_session_initializer)
 ) -> SessionResponse:
     """
     Obtém o status de uma sessão.
@@ -205,7 +205,7 @@ async def get_session_status(
                 session_name=session_name,
                 message=f"Sessão {session_name} não encontrada",
                 session_status=None,
-                store_enabled=None
+                store_enabled=None,
             )
 
         # Safe nested access - handle None values
@@ -214,7 +214,6 @@ async def get_session_status(
         store = noweb.get("store") or {}
         store_enabled = store.get("enabled", False)
 
-
         logger.info(f"✅ Status de {session_name}: {status_data.get('status')}")
         return SessionResponse(
             status="success",
@@ -222,14 +221,14 @@ async def get_session_status(
             message=f"Status: {status_data.get('status')}",
             session_status=status_data.get("status"),
             store_enabled=store_enabled,
-            config=status_data.get("config")
+            config=status_data.get("config"),
         )
 
     except Exception as e:
         logger.error(f"❌ Erro ao obter status: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao obter status: {str(e)}"
+            detail=f"Erro ao obter status: {str(e)}",
         )
 
 
@@ -237,11 +236,10 @@ async def get_session_status(
     "/api/sessions/{session_name}/qr",
     response_model=QRCodeResponse,
     summary="Obter QR Code de Sessão",
-    description="Obtém o QR code em base64 para escanear e autenticar a sessão - Siga docs do WAHA"
+    description="Obtém o QR code em base64 para escanear e autenticar a sessão - Siga docs do WAHA",
 )
 async def get_session_qr(
-    session_name: str,
-    initializer: WAHASessionInitializer = Depends(get_session_initializer)
+    session_name: str, initializer: WAHASessionInitializer = Depends(get_session_initializer)
 ) -> QRCodeResponse:
     """
     Obtém o QR code de uma sessão.
@@ -275,14 +273,14 @@ async def get_session_qr(
             session_status=qr_data.get("status"),
             qrcode=qr_data.get("qrcode"),
             mimetype=qr_data.get("mimetype"),
-            message=qr_data.get("message", "QR code obtido com sucesso")
+            message=qr_data.get("message", "QR code obtido com sucesso"),
         )
 
     except Exception as e:
         logger.error(f"❌ Erro ao obter QR code: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao obter QR code: {str(e)}"
+            detail=f"Erro ao obter QR code: {str(e)}",
         )
 
 
@@ -290,11 +288,10 @@ async def get_session_qr(
     "/api/sessions/{session_name}",
     response_model=SessionResponse,
     summary="Deletar Sessão",
-    description="Remove uma sessão completamente"
+    description="Remove uma sessão completamente",
 )
 async def delete_session(
-    session_name: str,
-    initializer: WAHASessionInitializer = Depends(get_session_initializer)
+    session_name: str, initializer: WAHASessionInitializer = Depends(get_session_initializer)
 ) -> SessionResponse:
     """
     Deleta uma sessão.
@@ -317,7 +314,7 @@ async def delete_session(
                 session_name=session_name,
                 message=f"Erro ao deletar sessão {session_name}",
                 session_status=None,
-                store_enabled=None
+                store_enabled=None,
             )
 
         logger.info(f"✅ Sessão {session_name} deletada")
@@ -326,12 +323,12 @@ async def delete_session(
             session_name=session_name,
             message=f"Sessão {session_name} deletada com sucesso",
             session_status=None,
-            store_enabled=None
+            store_enabled=None,
         )
 
     except Exception as e:
         logger.error(f"❌ Erro ao deletar: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao deletar sessão: {str(e)}"
+            detail=f"Erro ao deletar sessão: {str(e)}",
         )

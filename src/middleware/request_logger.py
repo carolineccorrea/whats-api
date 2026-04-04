@@ -1,8 +1,11 @@
-from fastapi import Request
 import time
+
+from fastapi import Request
+
 from src.logger import get_logger
 
 logger = get_logger(__name__)
+
 
 async def request_logger(request: Request, call_next):
     """Log request and response details"""
@@ -17,10 +20,7 @@ async def request_logger(request: Request, call_next):
     response = await call_next(request)
     duration = time.time() - start_time
 
-    logger.info(
-        f"Request {request_id} completed: {response.status_code} "
-        f"({duration:.2f}s)"
-    )
+    logger.info(f"Request {request_id} completed: {response.status_code} " f"({duration:.2f}s)")
 
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Response-Time"] = f"{duration:.2f}s"

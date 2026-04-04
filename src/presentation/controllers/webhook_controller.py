@@ -1,12 +1,14 @@
-from fastapi import APIRouter, Request, HTTPException
-from src.infrastructure.adapters.waha_message_service import WAHAMessageService
-from src.infrastructure.websocket.websocket_manager import manager
-from src.application.use_cases.webhook_event_handler import WebhookEventHandler
-from src.infrastructure.repositories.message_cache_repository import get_message_cache_repository
 import json
-from datetime import datetime
-from collections import deque
 import uuid
+from collections import deque
+from datetime import datetime
+
+from fastapi import APIRouter, HTTPException, Request
+
+from src.application.use_cases.webhook_event_handler import WebhookEventHandler
+from src.infrastructure.adapters.waha_message_service import WAHAMessageService
+from src.infrastructure.repositories.message_cache_repository import get_message_cache_repository
+from src.infrastructure.websocket.websocket_manager import manager
 from src.logger import get_logger
 
 logger = get_logger("webhook_controller")

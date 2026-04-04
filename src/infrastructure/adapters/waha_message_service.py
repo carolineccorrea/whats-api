@@ -1,9 +1,11 @@
-from typing import Dict, Any
+import logging
+from typing import Any, Dict
+
 from src.domain.interfaces.message_service import IMessageService
 from src.infrastructure.adapters.waha_client import WAHAClient
-import logging
 
 logger = logging.getLogger(__name__)
+
 
 class WAHAMessageService(IMessageService):
     def __init__(self):
@@ -11,24 +13,30 @@ class WAHAMessageService(IMessageService):
 
     async def send_text(self, session: str, chat_id: str, text: str) -> Dict[str, Any]:
         return await self.client.request(
-            "POST",
-            "/api/sendText",
-            {"chatId": chat_id, "text": text, "session": session}
+            "POST", "/api/sendText", {"chatId": chat_id, "text": text, "session": session}
         )
 
-    async def send_image(self, session: str, chat_id: str, image_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def send_image(
+        self, session: str, chat_id: str, image_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         image_data["session"] = session
         return await self.client.request("POST", "/api/sendImage", image_data)
 
-    async def send_file(self, session: str, chat_id: str, file_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def send_file(
+        self, session: str, chat_id: str, file_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         file_data["session"] = session
         return await self.client.request("POST", "/api/sendFile", file_data)
 
-    async def send_voice(self, session: str, chat_id: str, voice_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def send_voice(
+        self, session: str, chat_id: str, voice_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         voice_data["session"] = session
         return await self.client.request("POST", "/api/sendVoice", voice_data)
 
-    async def send_video(self, session: str, chat_id: str, video_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def send_video(
+        self, session: str, chat_id: str, video_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         video_data["session"] = session
         return await self.client.request("POST", "/api/sendVideo", video_data)
 
@@ -70,9 +78,7 @@ class WAHAMessageService(IMessageService):
                         text_message += f"\n{idx + 1}. {button_text}"
 
             return await self.send_text(
-                session=session,
-                chat_id=button_data["chatId"],
-                text=text_message
+                session=session, chat_id=button_data["chatId"], text=text_message
             )
         except Exception as e:
             logger.error(f"Error processing buttons: {e}")

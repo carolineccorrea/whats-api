@@ -2,7 +2,9 @@
 Use Case: Buscar Chats com Detalhes Completos
 Responsabilidade: Orquestrar a busca de chats com informações completas e ordenação
 """
-from typing import List, Dict, Any
+
+from typing import Any, Dict, List
+
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.logger import get_logger
 
@@ -16,10 +18,7 @@ class GetChatsDetailedUseCase:
         self.whatsapp_service = whatsapp_service
 
     async def execute(
-        self,
-        session: str = "default",
-        sort_by: str = "smart",
-        order: str = "desc"
+        self, session: str = "default", sort_by: str = "smart", order: str = "desc"
     ) -> List[Dict[str, Any]]:
         """
         Busca chats com dados completos.
@@ -41,9 +40,7 @@ class GetChatsDetailedUseCase:
 
         try:
             chats = await self.whatsapp_service.get_chats_detailed(
-                session=session,
-                sort_by=sort_by,
-                order=order
+                session=session, sort_by=sort_by, order=order
             )
 
             logger.info(f"✅ GetChatsDetailedUseCase retornou {len(chats)} chats")

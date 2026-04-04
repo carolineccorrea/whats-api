@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any
+from typing import Any, Dict, List
+
 from src.domain.entities.chat import Chat
+
 
 class IWhatsAppService(ABC):
     @abstractmethod

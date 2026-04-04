@@ -1,9 +1,11 @@
-from typing import Dict, Any, List
+import logging
+from typing import Any, Dict, List
+
 from src.domain.interfaces.session_service import ISessionService
 from src.infrastructure.adapters.waha_client import WAHAClient
-import logging
 
 logger = logging.getLogger(__name__)
+
 
 class WAHASessionService(ISessionService):
     def __init__(self):
@@ -32,6 +34,7 @@ class WAHASessionService(ISessionService):
                 await self.client.request("POST", f"/api/sessions/{session_name}/start")
                 # Aguarda um pouco e verifica novamente
                 import asyncio
+
                 await asyncio.sleep(5)
                 session_info = await self.client.request("GET", f"/api/sessions/{session_name}")
                 status = session_info.get("status")
@@ -48,7 +51,7 @@ class WAHASessionService(ISessionService):
                     return {
                         "status": "SCAN_QR_CODE",
                         "qrcode": qr_response["data"],
-                        "message": "QR Code extraído com sucesso"
+                        "message": "QR Code extraído com sucesso",
                     }
             except Exception as e:
                 logger.error(f"Erro ao buscar QR code do endpoint de autenticação: {e}")
@@ -58,17 +61,17 @@ class WAHASessionService(ISessionService):
                 return {
                     "status": "SCAN_QR_CODE",
                     "qrcode": session_info["qrcode"],
-                    "message": "QR Code extraído do objeto da sessão"
+                    "message": "QR Code extraído do objeto da sessão",
                 }
 
             return {
                 "status": "SCAN_QR_CODE",
-                "message": "Sessão está em SCAN_QR_CODE mas o QR Code ainda não está disponível. Tente novamente em alguns segundos."
+                "message": "Sessão está em SCAN_QR_CODE mas o QR Code ainda não está disponível. Tente novamente em alguns segundos.",
             }
 
         return {
             "status": status,
-            "message": f"Sessão não está em estado de scan. Status atual: {status}"
+            "message": f"Sessão não está em estado de scan. Status atual: {status}",
         }
 
     async def get_status(self) -> Dict[str, Any]:
@@ -80,7 +83,9 @@ class WAHASessionService(ISessionService):
 
     async def ping(self) -> Dict[str, Any]:
         try:
-            return await self.client.request("GET", "/ping")  # Note: endpoint is /ping, not /api/ping
+            return await self.client.request(
+                "GET", "/ping"
+            )  # Note: endpoint is /ping, not /api/ping
         except Exception as e:
             logger.error(f"Error pinging WAHA: {e}")
             raise

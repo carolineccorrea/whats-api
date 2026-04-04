@@ -2,7 +2,9 @@
 Use Case: Buscar Foto de um Chat
 Responsabilidade: Orquestrar a busca de foto/avatar de um chat
 """
-from typing import Dict, Any
+
+from typing import Any, Dict
+
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.logger import get_logger
 
@@ -15,11 +17,7 @@ class GetChatPictureUseCase:
     def __init__(self, whatsapp_service: IWhatsAppService):
         self.whatsapp_service = whatsapp_service
 
-    async def execute(
-        self,
-        session: str,
-        chat_id: str
-    ) -> Dict[str, Any]:
+    async def execute(self, session: str, chat_id: str) -> Dict[str, Any]:
         """
         Busca foto de um chat.
 
@@ -41,10 +39,7 @@ class GetChatPictureUseCase:
         logger.info(f"   Chat ID: {chat_id}")
 
         try:
-            picture = await self.whatsapp_service.get_chat_picture(
-                session=session,
-                chat_id=chat_id
-            )
+            picture = await self.whatsapp_service.get_chat_picture(session=session, chat_id=chat_id)
 
             if "picture" in picture:
                 logger.info(f"✅ Foto do chat {chat_id} obtida com sucesso")

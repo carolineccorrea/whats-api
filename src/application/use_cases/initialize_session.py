@@ -2,7 +2,9 @@
 Initialize Session Use Case
 Responsabilidade: Aplicar lógica de inicialização de sessão
 """
-from typing import Dict, Any, Optional
+
+from typing import Any, Dict, Optional
+
 from src.domain.interfaces.session_initializer import ISessionInitializer
 from src.logger import get_logger
 
@@ -22,9 +24,7 @@ class InitializeSessionUseCase:
         self.session_initializer = session_initializer
 
     async def execute(
-        self,
-        session_name: str,
-        config: Optional[Dict[str, Any]] = None
+        self, session_name: str, config: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
         Executar inicialização de sessão.
@@ -45,24 +45,18 @@ class InitializeSessionUseCase:
         logger.info(f"🚀 Iniciando sessão: {session_name}")
 
         try:
-            result = await self.session_initializer.ensure_session_exists(
-                session_name,
-                config
-            )
+            result = await self.session_initializer.ensure_session_exists(session_name, config)
 
             if not result:
                 return {
                     "status": "error",
                     "session_name": session_name,
-                    "message": "Falha ao inicializar sessão"
+                    "message": "Falha ao inicializar sessão",
                 }
 
             # Verificar se store está habilitado
             store_enabled = (
-                result.get("config", {})
-                .get("noweb", {})
-                .get("store", {})
-                .get("enabled", False)
+                result.get("config", {}).get("noweb", {}).get("store", {}).get("enabled", False)
             )
 
             return {
@@ -71,13 +65,9 @@ class InitializeSessionUseCase:
                 "session_status": result.get("status", "UNKNOWN"),
                 "store_enabled": store_enabled,
                 "message": f"Sessão {session_name} inicializada com sucesso",
-                "config": result.get("config", {})
+                "config": result.get("config", {}),
             }
 
         except Exception as e:
             logger.error(f"❌ Erro na inicialização: {str(e)}", exc_info=True)
-            return {
-                "status": "error",
-                "session_name": session_name,
-                "message": f"Erro: {str(e)}"
-            }
+            return {"status": "error", "session_name": session_name, "message": f"Erro: {str(e)}"}

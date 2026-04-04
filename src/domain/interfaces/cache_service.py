@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
-from typing import Optional, Tuple, Any
+from typing import Any, Optional, Tuple
 
-#teste
+# teste
+
 
 class ICacheService(ABC):
     @abstractmethod

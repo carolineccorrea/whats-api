@@ -3,11 +3,11 @@
 import pytest
 
 from src.domain.errors import (
-    WAHAError,
-    WAHAChatError,
-    WAHAMessageError,
-    WAHAConnectionError,
     ValidationError,
+    WAHAChatError,
+    WAHAConnectionError,
+    WAHAError,
+    WAHAMessageError,
     WAHASessionError,
 )
 

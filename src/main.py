@@ -1,18 +1,19 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+
+from src.config import settings
+from src.logger import get_logger
+from src.middleware.error_handler import error_handler
+from src.middleware.request_logger import request_logger
 from src.presentation.controllers import (
+    auth_controller,
+    cache_controller,
     chat_controller,
     message_controller,
     session_controller,
     webhook_controller,
-    cache_controller,
-    auth_controller,
     websocket_controller,
 )
-from src.middleware.error_handler import error_handler
-from src.middleware.request_logger import request_logger
-from src.logger import get_logger
-from src.config import settings
 
 logger = get_logger(__name__)
 
@@ -138,6 +139,7 @@ app.include_router(webhook_controller.router)  # Rotas: /webhook (fallback)
 async def startup_event():
     """Startup event: Initialize database, log environment variables and auto-start WAHA session."""
     import os
+
     from src.infrastructure.database.mongodb import init_database
 
     logger.info("🚀 WPP API iniciando...")
@@ -157,18 +159,26 @@ async def startup_event():
     except Exception as e:
         logger.error(f"❌ Erro ao conectar MongoDB: {e}")
 
-    logger.info("📋 Registrando variáveis de ambiente...")
+    # Log de configuração relevante (sem expor segredos)
+    _SENSITIVE = {"KEY", "SECRET", "TOKEN", "PASSWORD", "URI", "URL"}
+
+    def _redact(k: str, v: str) -> str:
+        if any(s in k.upper() for s in _SENSITIVE):
+            return v[:4] + "***" if len(v) > 4 else "***"
+        return v
+
+    logger.info("📋 Configuração da aplicação:")
     for k in sorted(os.environ.keys()):
         v = os.environ.get(k, "")
-        logger.info(f"ENV {k}={v}")
+        logger.debug(f"ENV {k}={_redact(k, v)}")
 
-    # Log específico para NGROK/Webhook
-    ngrok_url = os.getenv("NGROK_PUBLIC_URL", "N/A")
-    webhook_url = os.getenv("WEBHOOK_URL", "N/A")
-    logger.info(f"🌐 NGROK_PUBLIC_URL={ngrok_url}")
-    logger.info(f"🔗 WEBHOOK_URL (env)={webhook_url}")
-    logger.info(f"🔗 WEBHOOK_URL (config)={settings.WEBHOOK_URL}")
+    logger.info(f"🌐 NGROK_PUBLIC_URL={os.getenv('NGROK_PUBLIC_URL', 'N/A')}")
+    logger.info(f"🔗 WEBHOOK_URL={settings.WEBHOOK_URL}")
     logger.info(f"🤖 WAHA_AUTO_START={settings.WAHA_AUTO_START}")
+    logger.info(f"🔧 WAHA_BASE_URL={settings.WAHA_BASE_URL}")
+    logger.info(
+        f"🔑 WAHA_API_KEY={'***' + settings.WAHA_API_KEY[-4:] if settings.WAHA_API_KEY else 'não configurada'}"
+    )
 
     # Health check do Upstash Redis para MessageCacheRepository
     logger.info("📦 Validando conexão ao Upstash Redis...")

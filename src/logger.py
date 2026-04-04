@@ -2,6 +2,7 @@ import logging
 import sys
 from typing import Optional
 
+
 def get_logger(name: Optional[str] = None) -> logging.Logger:
     """
     Get a configured logger instance
@@ -24,9 +25,7 @@ def get_logger(name: Optional[str] = None) -> logging.Logger:
         console_handler.setLevel(logging.DEBUG)
 
         # Create formatter
-        formatter = logging.Formatter(
-            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-        )
+        formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
         # Add formatter to console handler
         console_handler.setFormatter(formatter)

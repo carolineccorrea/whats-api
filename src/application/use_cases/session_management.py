@@ -1,5 +1,7 @@
-from typing import Dict, Any, List
+from typing import Any, Dict, List
+
 from src.domain.interfaces.session_service import ISessionService
+
 
 class SessionManagementUseCase:
     def __init__(self, session_service: ISessionService):

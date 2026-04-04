@@ -1,14 +1,17 @@
 """
 Implementação do serviço de autenticação
 """
+
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+
 import bcrypt
 from jose import JWTError, jwt
-from src.domain.entities.user import User, UserCreate, UserLogin, Token
+
+from src.config import settings
+from src.domain.entities.user import Token, User, UserCreate, UserLogin
 from src.domain.interfaces.auth_service import IAuthService
 from src.domain.interfaces.user_repository import IUserRepository
-from src.config import settings
 from src.logger import get_logger
 
 logger = get_logger("auth_service")
@@ -35,7 +38,7 @@ class AuthService(IAuthService):
                 name=user_data.name,
                 email=user_data.email,
                 password=hashed_password,
-                company_id=user_data.company_id
+                company_id=user_data.company_id,
             )
 
             user = await self.user_repository.create_user(user_create_data)
@@ -80,15 +83,14 @@ class AuthService(IAuthService):
                 "user_id": str(user.id),
                 "name": user.name,
                 "company_id": user.company_id,
-                "exp": datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES),
+                "exp": datetime.now(timezone.utc)
+                + timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES),
                 "iat": datetime.now(timezone.utc),
             }
 
             # Cria o token
             access_token = jwt.encode(
-                token_data,
-                settings.JWT_SECRET_KEY,
-                algorithm=settings.JWT_ALGORITHM
+                token_data, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM
             )
 
             logger.info(f"🎫 Token criado para: {user.email}")
@@ -103,9 +105,7 @@ class AuthService(IAuthService):
         """Verifica e decodifica token"""
         try:
             payload = jwt.decode(
-                token,
-                settings.JWT_SECRET_KEY,
-                algorithms=[settings.JWT_ALGORITHM]
+                token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
             )
 
             email: str = payload.get("sub")
@@ -130,8 +130,8 @@ class AuthService(IAuthService):
         """Hash da senha usando bcrypt"""
         try:
             salt = bcrypt.gensalt()
-            hashed = bcrypt.hashpw(password.encode('utf-8'), salt)
-            return hashed.decode('utf-8')
+            hashed = bcrypt.hashpw(password.encode("utf-8"), salt)
+            return hashed.decode("utf-8")
         except Exception as e:
             logger.error(f"❌ Erro ao fazer hash da senha: {e}")
             raise
@@ -139,10 +139,7 @@ class AuthService(IAuthService):
     def verify_password(self, plain_password: str, hashed_password: str) -> bool:
         """Verifica senha"""
         try:
-            return bcrypt.checkpw(
-                plain_password.encode('utf-8'),
-                hashed_password.encode('utf-8')
-            )
+            return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
         except Exception as e:
             logger.error(f"❌ Erro ao verificar senha: {e}")
             return False

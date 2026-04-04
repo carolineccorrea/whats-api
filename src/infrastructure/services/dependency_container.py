@@ -3,23 +3,26 @@ Dependency Container - Injeção de Dependências
 Responsabilidade: Gerenciar ciclo de vida de serviços e use cases
 Aplicar Dependency Inversion Principle e IoC
 """
+
 from functools import lru_cache
+
 from fastapi import Depends
-from src.infrastructure.adapters.waha_service import WAHAService
-from src.infrastructure.adapters.waha_session_initializer import WAHASessionInitializer
-from src.infrastructure.adapters.httpx_client import HttpxClient
-from src.infrastructure.adapters.session_api_client import SessionApiClient
-from src.infrastructure.adapters.waha_message_service import WAHAMessageService
-from src.infrastructure.cache.cache_factory import get_cache_service
+
+from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
+from src.application.use_cases.get_chat_messages import GetChatMessagesUseCase
+from src.application.use_cases.get_chat_picture import GetChatPictureUseCase
 from src.application.use_cases.get_chats import GetChatsUseCase
 from src.application.use_cases.get_chats_detailed import GetChatsDetailedUseCase
 from src.application.use_cases.get_chats_with_messages import GetChatsWithMessagesUseCase
-from src.application.use_cases.get_chat_messages import GetChatMessagesUseCase
-from src.application.use_cases.get_chat_picture import GetChatPictureUseCase
-from src.application.use_cases.get_all_chat_pictures import GetAllChatPicturesUseCase
-from src.application.use_cases.send_message import SendMessageUseCase
 from src.application.use_cases.initialize_session import InitializeSessionUseCase
+from src.application.use_cases.send_message import SendMessageUseCase
 from src.config import settings
+from src.infrastructure.adapters.httpx_client import HttpxClient
+from src.infrastructure.adapters.session_api_client import SessionApiClient
+from src.infrastructure.adapters.waha_message_service import WAHAMessageService
+from src.infrastructure.adapters.waha_service import WAHAService
+from src.infrastructure.adapters.waha_session_initializer import WAHASessionInitializer
+from src.infrastructure.cache.cache_factory import get_cache_service
 from src.logger import get_logger
 
 logger = get_logger("dependency_container")
@@ -28,6 +31,7 @@ logger = get_logger("dependency_container")
 # ============================================================================
 # SERVICES (Singletons)
 # ============================================================================
+
 
 @lru_cache(maxsize=1)
 def get_whatsapp_service() -> WAHAService:
@@ -64,7 +68,9 @@ def get_session_api_client() -> SessionApiClient:
     waha_url = settings.WAHA_BASE_URL
     api_key = settings.WAHA_API_KEY
     http_client = get_http_client()
-    logger.info(f"📦 SessionApiClient usando URL: {waha_url}, API Key: {'***' + api_key[-4:] if api_key else 'NÃO CONFIGURADA'}")
+    logger.info(
+        f"📦 SessionApiClient usando URL: {waha_url}, API Key: {'***' + api_key[-4:] if api_key else 'NÃO CONFIGURADA'}"
+    )
     return SessionApiClient(waha_url, api_key, http_client)
 
 
@@ -80,58 +86,56 @@ def get_session_initializer() -> WAHASessionInitializer:
 # USE CASES (Instâncias por requisição)
 # ============================================================================
 
-def get_chats_usecase(
-    service: WAHAService = Depends(get_whatsapp_service)
-) -> GetChatsUseCase:
+
+def get_chats_usecase(service: WAHAService = Depends(get_whatsapp_service)) -> GetChatsUseCase:
     """Dependency: GetChatsUseCase"""
     return GetChatsUseCase(service)
 
 
 def get_chats_detailed_usecase(
-    service: WAHAService = Depends(get_whatsapp_service)
+    service: WAHAService = Depends(get_whatsapp_service),
 ) -> GetChatsDetailedUseCase:
     """Dependency: GetChatsDetailedUseCase"""
     return GetChatsDetailedUseCase(service)
 
 
 def get_chats_with_messages_usecase(
-    service: WAHAService = Depends(get_whatsapp_service)
+    service: WAHAService = Depends(get_whatsapp_service),
 ) -> GetChatsWithMessagesUseCase:
     """Dependency: GetChatsWithMessagesUseCase"""
     return GetChatsWithMessagesUseCase(service)
 
 
 def get_chat_messages_usecase(
-    service: WAHAService = Depends(get_whatsapp_service)
+    service: WAHAService = Depends(get_whatsapp_service),
 ) -> GetChatMessagesUseCase:
     """Dependency: GetChatMessagesUseCase"""
     return GetChatMessagesUseCase(service)
 
 
 def get_chat_picture_usecase(
-    service: WAHAService = Depends(get_whatsapp_service)
+    service: WAHAService = Depends(get_whatsapp_service),
 ) -> GetChatPictureUseCase:
     """Dependency: GetChatPictureUseCase"""
     return GetChatPictureUseCase(service)
 
 
 def get_all_chat_pictures_usecase(
-    service: WAHAService = Depends(get_whatsapp_service),
-    cache: any = Depends(get_cache)
+    service: WAHAService = Depends(get_whatsapp_service), cache: any = Depends(get_cache)
 ) -> GetAllChatPicturesUseCase:
     """Dependency: GetAllChatPicturesUseCase"""
     return GetAllChatPicturesUseCase(service, cache)
 
 
 def get_send_message_usecase(
-    message_service: WAHAMessageService = Depends(get_message_service)
+    message_service: WAHAMessageService = Depends(get_message_service),
 ) -> SendMessageUseCase:
     """Dependency: SendMessageUseCase"""
     return SendMessageUseCase(message_service)
 
 
 def get_initialize_session_usecase(
-    initializer: WAHASessionInitializer = Depends(get_session_initializer)
+    initializer: WAHASessionInitializer = Depends(get_session_initializer),
 ) -> InitializeSessionUseCase:
     """Dependency: InitializeSessionUseCase"""
     return InitializeSessionUseCase(initializer)
@@ -140,6 +144,7 @@ def get_initialize_session_usecase(
 # ============================================================================
 # HELPERS
 # ============================================================================
+
 
 def reset_singletons():
     """
@@ -165,4 +170,3 @@ def get_all_services():
         "session_api_client": get_session_api_client(),
         "session_initializer": get_session_initializer(),
     }
-

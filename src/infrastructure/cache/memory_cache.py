@@ -8,13 +8,15 @@ Este módulo implementa as funcionalidades de cache em memória, integrado com o
 Atualizado em 12/10/2025 para refletir as melhorias implementadas com a integração do Redis e atualizações no Swagger.
 """
 
-import time
 import asyncio
-from typing import Dict, Any, Optional, Tuple
+import time
+from typing import Any, Dict, Optional, Tuple
+
 from src.domain.interfaces.cache_service import ICacheService
 from src.logger import get_logger
 
 logger = get_logger("memory_cache")
+
 
 class InMemoryCache(ICacheService):
     def __init__(self):
@@ -75,7 +77,7 @@ class InMemoryCache(ICacheService):
                 "deletes": self._stats["deletes"],
                 "hit_ratio": round(hit_ratio, 2),
                 "cache_size": len(self._cache),
-                "total_requests": total_requests
+                "total_requests": total_requests,
             }
 
     async def cleanup_expired(self) -> int:

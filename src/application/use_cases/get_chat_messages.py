@@ -2,7 +2,9 @@
 Use Case: Buscar Mensagens de um Chat
 Responsabilidade: Orquestrar a busca de mensagens com limite configurável
 """
-from typing import List, Dict, Any
+
+from typing import Any, Dict, List
+
 from src.domain.interfaces.whatsapp_service import IWhatsAppService
 from src.logger import get_logger
 
@@ -15,12 +17,7 @@ class GetChatMessagesUseCase:
     def __init__(self, whatsapp_service: IWhatsAppService):
         self.whatsapp_service = whatsapp_service
 
-    async def execute(
-        self,
-        session: str,
-        chat_id: str,
-        limit: int = 100
-    ) -> List[Dict[str, Any]]:
+    async def execute(self, session: str, chat_id: str, limit: int = 100) -> List[Dict[str, Any]]:
         """
         Busca mensagens de um chat.
 
@@ -42,20 +39,18 @@ class GetChatMessagesUseCase:
 
         try:
             messages = await self.whatsapp_service.get_messages(
-                session=session,
-                chat_id=chat_id,
-                limit=limit
+                session=session, chat_id=chat_id, limit=limit
             )
 
             logger.info(f"✅ GetChatMessagesUseCase retornou {len(messages)} mensagens")
-            
+
             # Log de debug para verificar ordenação
             if messages and len(messages) > 0:
                 first_msg = messages[0]
                 last_msg = messages[-1]
                 logger.debug(f"   Primeira mensagem (timestamp): {first_msg.get('timestamp', 0)}")
                 logger.debug(f"   Última mensagem (timestamp): {last_msg.get('timestamp', 0)}")
-            
+
             return messages
 
         except Exception as e:

@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any, Callable, Awaitable
+from typing import Any, Awaitable, Callable, Dict
+
 from fastapi import WebSocket
+
 
 class IWebSocketManager(ABC):
     @abstractmethod
@@ -17,6 +19,8 @@ class IWebSocketManager(ABC):
         pass
 
     @abstractmethod
-    def register_event_handler(self, event_type: str, handler: Callable[[Dict[str, Any]], Awaitable[None]]) -> None:
+    def register_event_handler(
+        self, event_type: str, handler: Callable[[Dict[str, Any]], Awaitable[None]]
+    ) -> None:
         """Register a handler for a specific event type"""
         pass

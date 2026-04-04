@@ -3,8 +3,11 @@ Adapter: Httpx Client
 Responsabilidade: Implementar IHttpClient usando httpx
 Única classe que conhece sobre httpx
 """
-from typing import Dict, Any, Optional
+
+from typing import Any, Dict, Optional
+
 import httpx
+
 from src.domain.interfaces.http_client import IHttpClient
 from src.logger import get_logger
 
@@ -27,17 +30,17 @@ class HttpxClient(IHttpClient):
         logger.info(f"📡 HttpxClient inicializado (verify={verify}, timeout={timeout})")
 
     async def get(
-        self,
-        url: str,
-        headers: Optional[Dict[str, str]] = None,
-        timeout: float = None
+        self, url: str, headers: Optional[Dict[str, str]] = None, timeout: float = None
     ) -> Dict[str, Any]:
         """Fazer requisição GET"""
         timeout = timeout or self.timeout
 
         # Log headers (sem expor API key completa)
         if headers:
-            safe_headers = {k: (v[:4] + '***' if k.lower() == 'x-api-key' and v else v) for k, v in headers.items()}
+            safe_headers = {
+                k: (v[:4] + "***" if k.lower() == "x-api-key" and v else v)
+                for k, v in headers.items()
+            }
             logger.debug(f"📤 GET {url}")
             logger.debug(f"   Headers: {safe_headers}")
 
@@ -71,7 +74,7 @@ class HttpxClient(IHttpClient):
         url: str,
         headers: Optional[Dict[str, str]] = None,
         json: Optional[Dict[str, Any]] = None,
-        timeout: float = None
+        timeout: float = None,
     ) -> Dict[str, Any]:
         """Fazer requisição POST"""
         timeout = timeout or self.timeout
@@ -99,7 +102,7 @@ class HttpxClient(IHttpClient):
         url: str,
         headers: Optional[Dict[str, str]] = None,
         json: Optional[Dict[str, Any]] = None,
-        timeout: float = None
+        timeout: float = None,
     ) -> Dict[str, Any]:
         """Fazer requisição PUT"""
         timeout = timeout or self.timeout
@@ -114,10 +117,7 @@ class HttpxClient(IHttpClient):
             raise
 
     async def delete(
-        self,
-        url: str,
-        headers: Optional[Dict[str, str]] = None,
-        timeout: float = None
+        self, url: str, headers: Optional[Dict[str, str]] = None, timeout: float = None
     ) -> bool:
         """Fazer requisição DELETE"""
         timeout = timeout or self.timeout

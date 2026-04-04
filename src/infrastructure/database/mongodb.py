@@ -1,8 +1,10 @@
 """
 Conexão e configuração do MongoDB
 """
+
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from pymongo.server_api import ServerApi
+
 from src.config import settings
 from src.logger import get_logger
 
@@ -23,7 +25,7 @@ class MongoDB:
 
             cls.client = AsyncIOMotorClient(
                 settings.MONGODB_URI,
-                server_api=ServerApi('1'),
+                server_api=ServerApi("1"),
                 maxPoolSize=10,
                 minPoolSize=1,
                 maxIdleTimeMS=30000,
@@ -33,7 +35,7 @@ class MongoDB:
             cls.database = cls.client[settings.MONGODB_DATABASE]
 
             # Testa a conexão
-            await cls.client.admin.command('ping')
+            await cls.client.admin.command("ping")
             logger.info(f"✅ Conectado ao MongoDB - Database: {settings.MONGODB_DATABASE}")
 
             # Cria índices

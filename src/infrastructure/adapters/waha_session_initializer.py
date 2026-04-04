@@ -4,10 +4,12 @@ Responsabilidade: Orquestrar inicialização de sessões com NOWEB store
 Depende de: SessionApiClient (sabe falar com WAHA)
 Não conhece: httpx, detalhes HTTP, ou como fazer requisições
 """
-from typing import Dict, Any, Optional, List
-from src.infrastructure.adapters.session_api_client import SessionApiClient
-from src.domain.interfaces.session_initializer import ISessionInitializer
+
+from typing import Any, Dict, List, Optional
+
 from src.config import settings
+from src.domain.interfaces.session_initializer import ISessionInitializer
+from src.infrastructure.adapters.session_api_client import SessionApiClient
 from src.logger import get_logger
 
 logger = get_logger("waha_session_initializer")
@@ -32,9 +34,7 @@ class WAHASessionInitializer(ISessionInitializer):
         logger.info("📦 WAHASessionInitializer inicializado")
 
     async def ensure_session_exists(
-        self,
-        session_name: str,
-        config: Optional[Dict[str, Any]] = None
+        self, session_name: str, config: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
         Garantir que sessão existe com NOWEB store habilitado.
@@ -55,19 +55,15 @@ class WAHASessionInitializer(ISessionInitializer):
         logger.info(f"🔄 Garantindo existência de sessão: {session_name}")
 
         # Configuração padrão com NOWEB store
+        # WAHA usa camelCase: "fullSync", não "full_sync"
         default_config = {
-            "noweb": {
-                "store": {
-                    "enabled": True,
-                    "full_sync": True
-                }
-            },
+            "noweb": {"store": {"enabled": True, "fullSync": True}},
             "webhooks": [
                 {
                     "url": settings.WEBHOOK_URL,
-                    "events": ["message", "message.any", "message.ack", "session.status"]
+                    "events": ["message", "message.any", "message.ack", "session.status"],
                 }
-            ]
+            ],
         }
 
         # Mergear com config customizada se fornecida
@@ -134,10 +130,7 @@ class WAHASessionInitializer(ISessionInitializer):
         session_info = await self.api_client.get_session(session_name)
         if not session_info:
             logger.error(f"❌ Sessão {session_name} não encontrada")
-            return {
-                "status": "error",
-                "message": f"Sessão {session_name} não encontrada"
-            }
+            return {"status": "error", "message": f"Sessão {session_name} não encontrada"}
 
         status = session_info.get("status", "UNKNOWN")
         logger.info(f"Session {session_name} status: {status}")
@@ -149,6 +142,7 @@ class WAHASessionInitializer(ISessionInitializer):
                 await self.api_client.start_session(session_name)
                 # Aguardar um pouco e verificar novamente
                 import asyncio
+
                 await asyncio.sleep(5)
                 session_info = await self.api_client.get_session(session_name)
                 status = session_info.get("status", "UNKNOWN")
@@ -171,7 +165,7 @@ class WAHASessionInitializer(ISessionInitializer):
                             "status": "SCAN_QR_CODE",
                             "qrcode": qr_response["data"],
                             "mimetype": qr_response.get("mimetype", "image/png"),
-                            "message": "QR Code obtido com sucesso - escaneie com seu celular"
+                            "message": "QR Code obtido com sucesso - escaneie com seu celular",
                         }
                     else:
                         logger.warning(f"⚠️ Resposta do QR code não contém 'data': {qr_response}")
@@ -183,7 +177,7 @@ class WAHASessionInitializer(ISessionInitializer):
             return {
                 "status": "SCAN_QR_CODE",
                 "qrcode": None,
-                "message": "Sessão em SCAN_QR_CODE - QR code será gerado em breve. Tente novamente em alguns segundos."
+                "message": "Sessão em SCAN_QR_CODE - QR code será gerado em breve. Tente novamente em alguns segundos.",
             }
 
         # Se não está em SCAN_QR_CODE
@@ -191,7 +185,7 @@ class WAHASessionInitializer(ISessionInitializer):
         return {
             "status": status,
             "qrcode": None,
-            "message": f"Sessão não está em estado de scan. Status atual: {status}"
+            "message": f"Sessão não está em estado de scan. Status atual: {status}",
         }
 
     async def delete_session(self, session_name: str) -> bool:

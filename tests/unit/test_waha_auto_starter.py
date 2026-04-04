@@ -7,13 +7,15 @@ sem fazer chamadas HTTP reais (mocks).
 
 from __future__ import annotations
 
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
 
 from src.infrastructure.services.waha_auto_starter import WAHASessionAutoStarter
 
-
 # ── fixtures ───────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def starter() -> WAHASessionAutoStarter:
@@ -27,6 +29,7 @@ def starter() -> WAHASessionAutoStarter:
 
 
 # ── check_waha_health ───────────────────────────────────────────────────────
+
 
 class TestCheckWahaHealth:
     @pytest.mark.asyncio
@@ -69,6 +72,7 @@ class TestCheckWahaHealth:
 
 
 # ── auto_start_session (lógica de decisão) ─────────────────────────────────
+
 
 class TestAutoStartSession:
     @pytest.mark.asyncio
@@ -153,6 +157,7 @@ class TestAutoStartSession:
 
 # ── configure_webhook ───────────────────────────────────────────────────────
 
+
 class TestConfigureWebhook:
     @pytest.mark.asyncio
     async def test_should_return_true_when_webhook_configured_successfully(self, starter):
@@ -178,5 +183,90 @@ class TestConfigureWebhook:
             mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
 
             result = await starter.configure_webhook()
+
+        assert result is False
+
+    @pytest.mark.asyncio
+    async def test_should_not_include_name_in_put_body(self, starter):
+        """PUT /api/sessions/{name} não deve incluir 'name' no body (vai no path)."""
+        captured_payload: dict = {}
+
+        async def fake_put(url, json=None, headers=None):
+            captured_payload.update(json or {})
+            return MagicMock(status_code=200)
+
+        with patch("httpx.AsyncClient") as mock_client_cls:
+            mock_client = AsyncMock()
+            mock_client.put = AsyncMock(side_effect=fake_put)
+            mock_client_cls.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            await starter.configure_webhook()
+
+        assert "name" not in captured_payload, "PUT body não deve conter 'name'"
+        assert "config" in captured_payload
+
+
+# ── start_session — endpoint correto ───────────────────────────────────────
+
+
+class TestStartSession:
+    @pytest.mark.asyncio
+    async def test_should_use_post_sessions_endpoint(self, starter):
+        """Deve usar POST /api/sessions (não /api/sessions/start)."""
+        called_url: list[str] = []
+
+        async def fake_post(url, json=None, headers=None):
+            called_url.append(url)
+            return MagicMock(status_code=201)
+
+        with patch("httpx.AsyncClient") as mock_client_cls:
+            mock_client = AsyncMock()
+            mock_client.post = AsyncMock(side_effect=fake_post)
+            mock_client_cls.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            with patch("asyncio.sleep", new_callable=AsyncMock):
+                await starter.start_session()
+
+        assert called_url, "POST deve ter sido chamado"
+        assert called_url[0].endswith(
+            "/api/sessions"
+        ), f"Endpoint errado: {called_url[0]} — deve terminar em /api/sessions"
+
+    @pytest.mark.asyncio
+    async def test_should_include_start_true_and_webhook_in_payload(self, starter):
+        """Payload deve incluir start:true e webhooks embutidos."""
+        captured_payload: dict = {}
+
+        async def fake_post(url, json=None, headers=None):
+            captured_payload.update(json or {})
+            return MagicMock(status_code=201)
+
+        with patch("httpx.AsyncClient") as mock_client_cls:
+            mock_client = AsyncMock()
+            mock_client.post = AsyncMock(side_effect=fake_post)
+            mock_client_cls.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            with patch("asyncio.sleep", new_callable=AsyncMock):
+                await starter.start_session()
+
+        assert captured_payload.get("start") is True
+        config = captured_payload.get("config", {})
+        assert config.get("noweb", {}).get("store", {}).get("fullSync") is True
+        webhooks = config.get("webhooks", [])
+        assert len(webhooks) > 0, "Webhook deve estar embutido na criação"
+
+    @pytest.mark.asyncio
+    async def test_should_return_false_when_creation_fails(self, starter):
+        mock_resp = MagicMock(status_code=422, text="unprocessable")
+        with patch("httpx.AsyncClient") as mock_client_cls:
+            mock_client = AsyncMock()
+            mock_client.post = AsyncMock(return_value=mock_resp)
+            mock_client_cls.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            result = await starter.start_session()
 
         assert result is False

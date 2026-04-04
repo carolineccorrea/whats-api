@@ -1,11 +1,14 @@
 """
 Implementação do repositório de usuários para MongoDB
 """
-from typing import Optional, List
+
 from datetime import datetime, timezone
+from typing import List, Optional
+
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo.errors import DuplicateKeyError
+
 from src.domain.entities.user import User, UserCreate, UserUpdate
 from src.domain.interfaces.user_repository import IUserRepository
 from src.infrastructure.database.mongodb import get_database
@@ -91,8 +94,7 @@ class MongoUserRepository(IUserRepository):
             update_data["updated_at"] = datetime.now(timezone.utc)
 
             result = await self.collection.update_one(
-                {"_id": ObjectId(user_id)},
-                {"$set": update_data}
+                {"_id": ObjectId(user_id)}, {"$set": update_data}
             )
 
             if result.modified_count:
@@ -113,7 +115,7 @@ class MongoUserRepository(IUserRepository):
 
             result = await self.collection.update_one(
                 {"_id": ObjectId(user_id)},
-                {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc)}}
+                {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc)}},
             )
 
             success = result.modified_count > 0
@@ -126,7 +128,9 @@ class MongoUserRepository(IUserRepository):
             logger.error(f"❌ Erro ao deletar usuário: {e}")
             return False
 
-    async def list_users(self, skip: int = 0, limit: int = 100, company_id: Optional[str] = None) -> List[User]:
+    async def list_users(
+        self, skip: int = 0, limit: int = 100, company_id: Optional[str] = None
+    ) -> List[User]:
         """Lista usuários com paginação e filtro por empresa"""
         try:
             filter_query = {"is_active": True}

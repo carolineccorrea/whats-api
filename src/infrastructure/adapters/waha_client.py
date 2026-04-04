@@ -1,9 +1,12 @@
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
+
 import httpx
+
 from src.config import settings
 from src.logger import get_logger
 
 logger = get_logger("waha_client")
+
 
 class WAHAClient:
     def __init__(self):
@@ -21,7 +24,7 @@ class WAHAClient:
         endpoint: str,
         data: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
-        raw_response: bool = False
+        raw_response: bool = False,
     ) -> Any:
         """Generic method to make requests to WAHA API"""
         try:
@@ -30,10 +33,12 @@ class WAHAClient:
                 data = {}
 
             # Para endpoints de API (exceto sessions), adicionar session se não estiver presente
-            if (endpoint.startswith("/api/") and
-                not endpoint.startswith("/api/sessions") and
-                "session" not in data and
-                "?" not in endpoint):  # Não adicionar se já tem query params na URL
+            if (
+                endpoint.startswith("/api/")
+                and not endpoint.startswith("/api/sessions")
+                and "session" not in data
+                and "?" not in endpoint
+            ):  # Não adicionar se já tem query params na URL
                 data["session"] = "default"
                 logger.info("Added session=default to payload")
 
@@ -42,10 +47,12 @@ class WAHAClient:
 
             # Para GET requests, adicionar session nos params apenas se necessário
             if method.upper() == "GET" and params is not None and "session" not in params:
-                if (not endpoint.startswith("/api/sessions") and
-                    not endpoint == "/api/ping" and
-                    not endpoint.startswith("/api/messages") and  # NÃO adicionar para /api/messages
-                    "?" not in endpoint):  # Não adicionar se já tem query params na URL
+                if (
+                    not endpoint.startswith("/api/sessions")
+                    and not endpoint == "/api/ping"
+                    and not endpoint.startswith("/api/messages")  # NÃO adicionar para /api/messages
+                    and "?" not in endpoint
+                ):  # Não adicionar se já tem query params na URL
                     params["session"] = "default"
                     logger.info("Added session=default to query params")
 
@@ -63,19 +70,21 @@ class WAHAClient:
                 "headers": headers,
                 "timeout": httpx.Timeout(30.0, connect=10.0),  # Aumentado timeout
                 "verify": False,  # Desabilita verificação SSL para desenvolvimento
-                "follow_redirects": True  # Segue redirecionamentos automaticamente
+                "follow_redirects": True,  # Segue redirecionamentos automaticamente
             }
 
             # Para requisições de imagem, configurações específicas
             if endpoint and ("/picture" in endpoint or "/pic" in endpoint):
-                client_config.update({
-                    "timeout": httpx.Timeout(60.0, connect=15.0),  # Timeout maior para imagens
-                    "headers": {
-                        **headers,
-                        "Accept": "image/*, */*",  # Aceita qualquer tipo de imagem
-                        "Cache-Control": "no-cache"  # Evita cache
+                client_config.update(
+                    {
+                        "timeout": httpx.Timeout(60.0, connect=15.0),  # Timeout maior para imagens
+                        "headers": {
+                            **headers,
+                            "Accept": "image/*, */*",  # Aceita qualquer tipo de imagem
+                            "Cache-Control": "no-cache",  # Evita cache
+                        },
                     }
-                })
+                )
 
             async with httpx.AsyncClient(**client_config) as client:
                 logger.info(f"Making {method} request to: {url}")
@@ -94,17 +103,17 @@ class WAHAClient:
                         logger.info(f"[WAHA] Headers: {dict(response.headers)}")
 
                         # Análise do conteúdo da resposta
-                        content_type = response.headers.get('content-type', '').lower()
+                        content_type = response.headers.get("content-type", "").lower()
                         content_length = len(response.content) if response.content else 0
 
                         logger.info(f"[WAHA] Content-Type: {content_type}")
                         logger.info(f"[WAHA] Content-Length: {content_length} bytes")
 
                         if content_length > 0:
-                            if 'image/' in content_type:
-                                preview = ' '.join(f'{b:02x}' for b in response.content[:16])
+                            if "image/" in content_type:
+                                preview = " ".join(f"{b:02x}" for b in response.content[:16])
                                 logger.info(f"[WAHA] Primeiros bytes da imagem: {preview}")
-                            elif 'json' in content_type:
+                            elif "json" in content_type:
                                 logger.info(f"[WAHA] JSON: {response.text[:500]}")
                             else:
                                 logger.info(f"[WAHA] Preview: {response.text[:200]}")
@@ -119,7 +128,7 @@ class WAHAClient:
                         return {
                             "error": True,
                             "status_code": 405,
-                            "response": "Método não suportado"
+                            "response": "Método não suportado",
                         }
 
                 except httpx.RequestError as e:
@@ -127,7 +136,7 @@ class WAHAClient:
                     return {
                         "error": True,
                         "status_code": 502,
-                        "response": "Erro ao conectar com o serviço WhatsApp. Verifique se o serviço está ativo."
+                        "response": "Erro ao conectar com o serviço WhatsApp. Verifique se o serviço está ativo.",
                     }
 
                 if response is None:
@@ -135,7 +144,7 @@ class WAHAClient:
                     return {
                         "error": True,
                         "status_code": 502,
-                        "response": "Não foi possível obter resposta do serviço WhatsApp."
+                        "response": "Não foi possível obter resposta do serviço WhatsApp.",
                     }
 
                 # Log request info
@@ -169,19 +178,19 @@ class WAHAClient:
                         return {
                             "error": True,
                             "status_code": response.status_code,
-                            "response": error_data
+                            "response": error_data,
                         }
                     except:
                         return {
                             "error": True,
                             "status_code": response.status_code,
-                            "response": response.text[:500]
+                            "response": response.text[:500],
                         }
 
-                content_type = response.headers.get('content-type', '')
+                content_type = response.headers.get("content-type", "")
                 logger.debug(f"Processing response with content type: {content_type}")
 
-                if 'application/json' in content_type:
+                if "application/json" in content_type:
                     try:
                         json_response = response.json()
                         logger.debug(f"Parsed JSON response: {str(json_response)[:200]}...")
@@ -189,10 +198,11 @@ class WAHAClient:
                     except Exception as e:
                         logger.error(f"Failed to parse JSON response: {e}")
                         return {"error": f"Invalid JSON response: {str(e)}"}
-                elif 'image' in content_type:
+                elif "image" in content_type:
                     try:
                         import base64
-                        image_base64 = base64.b64encode(response.content).decode('utf-8')
+
+                        image_base64 = base64.b64encode(response.content).decode("utf-8")
                         logger.debug("Successfully converted image to base64")
                         return {"data": image_base64}
                     except Exception as e:
@@ -209,12 +219,14 @@ class WAHAClient:
                         return {"error": f"Failed to get response text: {str(e)}"}
 
         except httpx.HTTPStatusError as e:
-            logger.error(f"HTTP error in {method} {endpoint}: {e.response.status_code} - {e.response.text[:200]}")
+            logger.error(
+                f"HTTP error in {method} {endpoint}: {e.response.status_code} - {e.response.text[:200]}"
+            )
             # Retorna dict de erro ao invés de lançar HTTPException
             return {
                 "error": True,
                 "status_code": e.response.status_code,
-                "response": "Erro ao comunicar com o serviço WhatsApp"
+                "response": "Erro ao comunicar com o serviço WhatsApp",
             }
         except Exception as e:
             logger.error(f"Error in proxy {method} {endpoint}: {e}")
@@ -222,5 +234,5 @@ class WAHAClient:
             return {
                 "error": True,
                 "status_code": 500,
-                "response": "Erro interno ao processar a requisição"
+                "response": "Erro interno ao processar a requisição",
             }

@@ -1,12 +1,15 @@
 """
 Middleware e dependências de autenticação
 """
+
 from typing import Optional
+
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from src.domain.entities.user import User
-from src.infrastructure.services.auth_service import AuthService
 from src.infrastructure.repositories.user_repository import get_user_repository
+from src.infrastructure.services.auth_service import AuthService
 from src.logger import get_logger
 
 logger = get_logger("auth_middleware")
@@ -23,7 +26,7 @@ async def get_auth_service() -> AuthService:
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
-    auth_service: AuthService = Depends(get_auth_service)
+    auth_service: AuthService = Depends(get_auth_service),
 ) -> User:
     """
     Dependência para obter o usuário atual autenticado
@@ -56,10 +59,7 @@ async def get_current_active_user(current_user: User = Depends(get_current_user)
     Dependência para obter usuário ativo atual
     """
     if not current_user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Inactive user"
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")
     return current_user
 
 
@@ -67,9 +67,10 @@ def get_optional_current_user():
     """
     Dependência opcional para obter usuário atual (pode ser None)
     """
+
     async def _get_optional_current_user(
         credentials: Optional[HTTPAuthorizationCredentials] = Depends(HTTPBearer(auto_error=False)),
-        auth_service: AuthService = Depends(get_auth_service)
+        auth_service: AuthService = Depends(get_auth_service),
     ) -> Optional[User]:
         if not credentials:
             return None
