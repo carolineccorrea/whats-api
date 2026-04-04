@@ -161,8 +161,9 @@
         <h1>🔌 Teste WebSocket</h1>
         <p class="subtitle">WPP API - Receba mensagens em tempo real</p>
         
-        <div class="control-panel">
-            <input type="text" id="clientId" placeholder="ID do Cliente (opcional)" value="test-client">
+        <div class="control-panel" style="flex-wrap: wrap;">
+            <input type="text" id="brokerHost" placeholder="Host da API (ex: localhost:8000)" style="min-width: 200px;" title="Deixe vazio para usar o mesmo host desta página">
+            <input type="text" id="clientId" placeholder="client_id (opcional)" value="test-client">
             <button id="connectBtn" onclick="connect()">Conectar</button>
             <button id="disconnectBtn" onclick="disconnect()" disabled>Desconectar</button>
         </div>
@@ -174,7 +175,9 @@
         <div class="messages" id="messages"></div>
         
         <div class="info-box">
-            💡 Envie uma mensagem pelo WhatsApp para testá-lo. As mensagens aparecerão em tempo real aqui.
+            💡 Conecta em <strong>/api/ws</strong> (mesmo caminho do FastAPI). Se abrir este ficheiro em <code>file://</code>
+            ou noutra porta, preencha <strong>Host da API</strong> (ex: <code>localhost:8000</code>).
+            Eventos seguem o payload do webhook WAHA (<code>event</code>, <code>session</code>, <code>payload</code>).
         </div>
     </div>
 
@@ -183,10 +186,22 @@
         let reconnectAttempts = 0;
         const maxReconnectAttempts = 5;
         
+        function resolveBrokerHost() {
+            const custom = document.getElementById('brokerHost').value.trim();
+            if (custom) {
+                return custom.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+            }
+            if (window.location.host) {
+                return window.location.host;
+            }
+            return 'localhost:8000';
+        }
+
         function connect() {
             const clientId = document.getElementById('clientId').value || 'anonymous';
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsUrl = `${protocol}//${window.location.host}/ws?client_id=${encodeURIComponent(clientId)}`;
+            const host = resolveBrokerHost();
+            const wsUrl = `${protocol}//${host}/api/ws?client_id=${encodeURIComponent(clientId)}`;
             
             addMessage(`Conectando a ${wsUrl}...`, 'system');
             updateStatus('connecting', '⟳ Conectando...');

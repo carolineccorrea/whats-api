@@ -190,18 +190,18 @@ Lista todos os contatos.
 
 ### WebSocket
 
-#### WS `/ws`
-Conecta-se para receber eventos em tempo real.
+#### WS `/api/ws`
+Conecta-se para receber eventos em tempo real **repassados pelo broker** após o processamento do webhook WAHA (payload alinhado ao que a WAHA envia em `POST /webhook`).
 
 **Query Parameters**:
-- `client_id` (str, opcional): Identificador do cliente
+- `client_id` (str, opcional): Identificador do cliente (apenas metadado local; não confundir com o WebSocket nativo da WAHA em `ws://<waha-host>:3000/ws`).
 
-**Eventos Recebidos**:
+**Eventos Recebidos** (exemplo):
 
 ```json
 {
   "event": "message",
-  "session_id": "default",
+  "session": "default",
   "payload": {
     "id": "msg_789",
     "body": "Nova mensagem",
@@ -211,12 +211,11 @@ Conecta-se para receber eventos em tempo real.
 }
 ```
 
-**Tipos de Eventos**:
-- `message`: Nova mensagem recebida
-- `message.sent`: Mensagem enviada
-- `message.ack`: Confirmação de entrega
-- `session.status`: Mudança de status da sessão
-- `qr`: QR code atualizado
+**Tipos de Eventos** (conforme configuración WAHA / webhook):
+- `message`: Nova mensagem
+- `message.status`: Estado de entrega/leitura
+- `session.status`: Estado da sessão
+- Outros eventos repassados transparentemente
 
 ---
 

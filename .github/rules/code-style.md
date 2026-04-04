@@ -10,6 +10,7 @@
 - Use type hints para todos os parâmetros de função e valores de retorno
 - Prefira código explícito ao invés de implícito
 - Mantenha funções pequenas e focadas em uma única responsabilidade
+- → Para princípios SOLID e organização por camadas, ver **architecture**
 
 ## Específico do Python
 - Use recursos do Python 3.11+ quando apropriado

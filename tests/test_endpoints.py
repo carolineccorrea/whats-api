@@ -24,8 +24,8 @@ class TestWebhookEndpoint:
     def test_webhook_with_invalid_json(self, client):
         """Teste webhook com JSON inválido"""
         response = client.post("/webhook", content=b"invalid json")
-        # Deve rejeitar JSON inválido
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        # Corpo malformado: API responde 400 (tratamento explícito no webhook / middleware)
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
 
     def test_webhook_returns_json(self, client, webhook_event):
         """Teste se webhook retorna JSON"""

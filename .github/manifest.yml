@@ -10,7 +10,7 @@
 # =============================================================================
 
 version: "1.0"
-updated_at: "2026-02-22"
+updated_at: "2026-04-04"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # DEFINIÇÃO DE DOMÍNIOS
@@ -26,6 +26,7 @@ domains:
       - repository-pattern
       - layer-responsibilities
       - dto-pattern
+      - solid-principles
 
   code-style:
     description: "Estilo de código, formatação, convenções de nomenclatura, organização de imports"
@@ -74,6 +75,13 @@ domains:
       - test-quality
       - test-naming
       - test-patterns
+      - coverage-enforcement
+      - quality-gate
+
+  tooling:
+    description: "Ferramentas de desenvolvimento: CI, cobertura, automação de qualidade"
+    topics:
+      - ci-quality-patterns
 
   whatsapp-integration:
     description: "Integração com WAHA, sessões, webhooks, mensagens, real-time"
@@ -135,6 +143,7 @@ rules:
       - repository-pattern
       - layer-responsibilities
       - dto-pattern
+      - solid-principles
     priority: 10
     globs: ["src/**/*.py", "tests/**/*.py"]
 
@@ -208,6 +217,8 @@ rules:
       - test-quality
       - test-naming
       - test-patterns
+      - coverage-enforcement
+      - quality-gate
     priority: 10
     globs: ["tests/**/*.py"]
 
@@ -252,6 +263,15 @@ skills:
       - http-error-responses
       - edge-cases
       - error-recovery
+    priority: 20
+
+  ci-quality-gate:
+    file: "skills/ci-quality-gate.mdc"
+    type: "skill"
+    description: "Quality gate, cobertura e GitHub Actions"
+    domains: [tooling]
+    topics:
+      - ci-quality-patterns
     priority: 20
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -305,3 +325,17 @@ ownership:
     references:
       - rule: "code-style"
         note: "Apenas menciona 'use Pydantic para estruturas de dados'"
+
+  coverage-enforcement:
+    owner: "testing"
+    description: "Meta de cobertura, fail_under e política de exclusões"
+    references:
+      - skill: "ci-quality-gate"
+        note: "Comandos, relatórios, CI e ratchet incremental"
+
+  solid-principles:
+    owner: "architecture"
+    description: "SOLID aplicado à organização de camadas e módulos"
+    references:
+      - rule: "code-style"
+        note: "SRP em funções; detalhamento SOLID na rule architecture"

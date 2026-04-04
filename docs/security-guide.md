@@ -155,7 +155,7 @@ async def receive_webhook(
 # Cliente
 const token = "Bearer your-jwt-token";
 const ws = new WebSocket(
-    'wss://api.example.com/ws',
+    'wss://api.example.com/api/ws',
     { headers: { Authorization: token } }
 );
 ```

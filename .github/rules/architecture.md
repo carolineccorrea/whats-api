@@ -1,7 +1,7 @@
 # Diretrizes de Arquitetura
 
 > **Domínio**: architecture
-> **Owner de**: clean-architecture-layers, dependency-flow, repository-pattern, layer-responsibilities, dto-pattern
+> **Owner de**: clean-architecture-layers, dependency-flow, repository-pattern, layer-responsibilities, dto-pattern, solid-principles
 > **Manifesto**: .cursor/manifest.yml
 
 ## Princípios de Clean Architecture
@@ -10,6 +10,14 @@
 - Use interfaces (protocols) para abstração de dependências
 - Implemente o padrão repository para acesso a dados
 - Use DTOs para transferência de dados entre camadas
+
+## Princípios SOLID (OWNER: solid-principles)
+- **S — Single Responsibility**: cada módulo/classe com um motivo para mudar; separar orquestração, domínio e adaptadores
+- **O — Open/Closed**: estenda comportamento via interfaces e composição, não editando núcleo estável sem necessidade
+- **L — Liskov Substitution**: implementações devem honrar contratos (protocols); não estreite comportamento esperado pelo cliente
+- **I — Interface Segregation**: protocols pequenos e coesos; clientes não dependem de métodos que não usam
+- **D — Dependency Inversion**: camadas internas dependem de abstrações; detalhes (HTTP, DB, filas) ficam na periferia
+- → Para validação e modelos HTTP na borda da API, ver **fastapi-best-practices**
 
 ## Gerenciamento de Dependências
 - Siga padrões de injeção de dependência

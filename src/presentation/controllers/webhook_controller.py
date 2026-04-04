@@ -1,4 +1,4 @@
-﻿from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, Request, HTTPException
 from src.infrastructure.adapters.waha_message_service import WAHAMessageService
 from src.infrastructure.websocket.websocket_manager import manager
 from src.application.use_cases.webhook_event_handler import WebhookEventHandler
@@ -16,9 +16,7 @@ router = APIRouter(tags=["🔔 Webhook & Messages"])
 message_service = WAHAMessageService()
 message_cache = get_message_cache_repository()  # Repository pattern
 webhook_handler = WebhookEventHandler(
-    message_service=message_service,
-    websocket_manager=manager,
-    message_cache=message_cache
+    message_service=message_service, websocket_manager=manager, message_cache=message_cache
 )
 
 # Cache para eventos webhook em tempo real (debug utility)
@@ -37,7 +35,7 @@ async def receive_webhook(request: Request):
     logger.info("🔔 Webhook received")
     try:
         body = await request.body()
-        if not body or body.strip() == b'':
+        if not body or body.strip() == b"":
             logger.warning("Empty webhook body")
             raise HTTPException(status_code=400, detail="Request body is empty")
 
@@ -67,17 +65,59 @@ async def receive_webhook(request: Request):
             "session": session_name,
             "handler_result": result,
             "websocket_clients": ws_count,
-            "timestamp": datetime.now().isoformat()
+            "timestamp": datetime.now().isoformat(),
         }
 
     except json.JSONDecodeError as e:
         logger.warning(f"Invalid JSON: {str(e)}")
         raise HTTPException(status_code=400, detail="Invalid JSON")
 
+    except HTTPException:
+        raise
+
     except Exception as e:
         logger.error(f"Error processing webhook: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Webhook processing error")
 
+
+@router.get(
+    "/get-messages",
+    summary="Compat: lista eventos recentes do cache (debug)",
+    description="Mantido para testes e clientes legados; dados vêm do deque interno de eventos.",
+)
+async def legacy_get_messages(limit: int = 100):
+    events = list(webhook_events_cache)
+    events.sort(key=lambda e: e.get("timestamp", 0), reverse=True)
+    chunk = events[:limit]
+    return {"status": "ok", "count": len(chunk), "messages": chunk}
+
+
+@router.post(
+    "/simulate-message",
+    summary="Compat: simula mensagem e incrementa cache de debug",
+)
+async def legacy_simulate_message():
+    test_id = f"test_{uuid.uuid4().hex[:12]}"
+    webhook_events_cache.append(
+        {
+            "id": test_id,
+            "timestamp": int(datetime.now().timestamp() * 1000),
+            "event": "message",
+            "session": "default",
+            "payload": {
+                "id": test_id,
+                "body": "Mensagem simulada para testes",
+                "fromMe": False,
+                "hasMedia": False,
+                "type": "chat",
+            },
+        }
+    )
+    return {
+        "status": "ok",
+        "test_message_id": test_id,
+        "cache_size": len(webhook_events_cache),
+    }
 
 
 @router.get("/webhook-events")
@@ -89,7 +129,7 @@ async def get_webhook_events(limit: int = 10):
         "status": "ok",
         "count": len(events[:limit]),
         "total": len(webhook_events_cache),
-        "events": events[:limit]
+        "events": events[:limit],
     }
 
 
@@ -99,7 +139,7 @@ async def websocket_status():
     return {
         "status": "ok",
         "active_connections": manager.get_connection_count(),
-        "stats": manager.get_stats()
+        "stats": manager.get_stats(),
     }
 
 
@@ -156,21 +196,16 @@ async def redis_chat_history(chat_id: str, company_id: str = "default", limit: i
 
     try:
         messages = await message_cache.get_history(
-            company_id=company_id,
-            chat_id=chat_id,
-            limit=limit
+            company_id=company_id, chat_id=chat_id, limit=limit
         )
-        count = await message_cache.get_message_count(
-            company_id=company_id,
-            chat_id=chat_id
-        )
+        count = await message_cache.get_message_count(company_id=company_id, chat_id=chat_id)
         return {
             "chat_id": chat_id,
             "company_id": company_id,
             "total_in_cache": count,
             "messages_returned": len(messages) if messages else 0,
             "messages": messages,
-            "cache_hit": messages is not None
+            "cache_hit": messages is not None,
         }
     except Exception as e:
         return {"error": str(e), "chat_id": chat_id}
@@ -191,8 +226,8 @@ async def test_websocket_broadcast():
             "from": "5521999999999@c.us",
             "body": f"🧪 Test event - {datetime.now().strftime('%H:%M:%S')}",
             "fromMe": False,
-            "hasMedia": False
-        }
+            "hasMedia": False,
+        },
     }
 
     try:
@@ -200,9 +235,8 @@ async def test_websocket_broadcast():
         return {
             "status": "success",
             "message": "Test event sent to WebSocket clients",
-            "connections": manager.get_connection_count()
+            "connections": manager.get_connection_count(),
         }
     except Exception as e:
         logger.error(f"Test WebSocket error: {e}")
         return {"status": "error", "message": str(e)}
-

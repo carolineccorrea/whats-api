@@ -5,28 +5,41 @@ from typing import Dict, Any
 
 load_dotenv()
 
+
 class Settings:
     # WAHA_BASE_URL com fallback automático
     _waha_base_url = os.getenv("WAHA_BASE_URL")
     WAHA_BASE_URL: str = (
-        _waha_base_url if _waha_base_url and _waha_base_url.startswith(('http://', 'https://'))
+        _waha_base_url
+        if _waha_base_url and _waha_base_url.startswith(("http://", "https://"))
         else "https://waha-dev-5rg74alv5a-uc.a.run.app"  # Fallback para DEV
     )
     # WAHA API Key - Hardcoded
     WAHA_API_KEY: str = "fdeed84e8b604aaa844878abd9983878"
     BROKER_PORT: int = int(os.getenv("BROKER_PORT", "8000"))
-    BROKER_HOST: str = os.getenv("BROKER_HOST", "0.0.0.0")
+    BROKER_HOST: str = os.getenv("BROKER_HOST", "127.0.0.1")  # dev seguro; produção via env
     CORS_ORIGINS: list = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
-    CORS_ALLOW_CREDENTIALS: bool = os.getenv("CORS_ALLOW_CREDENTIALS", "false").lower() in ("true", "1", "yes", "on")
+    CORS_ALLOW_CREDENTIALS: bool = os.getenv("CORS_ALLOW_CREDENTIALS", "false").lower() in (
+        "true",
+        "1",
+        "yes",
+        "on",
+    )
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    WAHA_AUTO_START: bool = os.getenv("WAHA_AUTO_START", "true").lower() in ("true", "1", "yes", "on")
+    WAHA_AUTO_START: bool = os.getenv("WAHA_AUTO_START", "true").lower() in (
+        "true",
+        "1",
+        "yes",
+        "on",
+    )
     WAHA_AUTO_START_SESSION: str = os.getenv("WAHA_AUTO_START_SESSION", "default")
     # WEBHOOK_URL: prioriza env, depois fallback em Cloud Run, depois localhost
     # IMPORTANTE: rota do webhook é /api/webhook (router montado com prefix="/api")
     _webhook_url_env = os.getenv("WEBHOOK_URL")
     WEBHOOK_URL: str = (
-        _webhook_url_env if _webhook_url_env
+        _webhook_url_env
+        if _webhook_url_env
         else "https://wpp-api-dev-904720679240.us-central1.run.app/api/webhook"  # Fallback para Cloud Run DEV
     )
     WEBHOOK_SECRET: str = os.getenv("WEBHOOK_SECRET", "")  # Opcional: para autenticação de webhook
@@ -71,5 +84,6 @@ class Settings:
             "JWT_ALGORITHM": self.JWT_ALGORITHM,
             "JWT_ACCESS_TOKEN_EXPIRE_MINUTES": self.JWT_ACCESS_TOKEN_EXPIRE_MINUTES,
         }
+
 
 settings = Settings()

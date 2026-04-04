@@ -566,8 +566,8 @@ class WAHAService(IWhatsAppService):
                                 import httpx
                                 async with httpx.AsyncClient(
                                     timeout=httpx.Timeout(30.0, connect=10.0),
-                                    verify=False,
-                                    follow_redirects=True
+                                    verify=True,
+                                    follow_redirects=True,
                                 ) as img_client:
                                     logger.info("📥 Fazendo download da imagem...")
                                     img_response = await img_client.get(image_url)

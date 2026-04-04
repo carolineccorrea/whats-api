@@ -2,13 +2,11 @@
 Chat Controller - Refatorado com Injeção de Dependências
 Responsabilidade: Definir endpoints HTTP para gerenciamento de chats
 """
+
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, Query, Depends
+from fastapi import APIRouter, Query, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
-from src.application.dtos import (
-    ChatResponse,
-    ChatWithMessagesResponse
-)
+from src.application.dtos import ChatResponse, ChatWithMessagesResponse
 from src.application.use_cases.get_chats import GetChatsUseCase
 from src.application.use_cases.get_chats_detailed import GetChatsDetailedUseCase
 from src.application.use_cases.get_chats_with_messages import GetChatsWithMessagesUseCase
@@ -19,9 +17,10 @@ from src.infrastructure.services.dependency_container import (
     get_chats_detailed_usecase,
     get_chats_with_messages_usecase,
     get_chat_messages_usecase,
-    get_chat_picture_usecase
+    get_chat_picture_usecase,
 )
 from src.logger import get_logger
+from src.domain.utils.waha_chat_id import normalize_waha_chat_id
 
 logger = get_logger("chat_controller")
 
@@ -32,7 +31,9 @@ router = APIRouter(tags=["💬 Gestão de Chats"])
 # ENDPOINTS - GET CHATS
 # ============================================================================
 
-@router.get("/chats",
+
+@router.get(
+    "/chats",
     summary="📱 Listar Todos os Chats com Ordenação",
     description="""
     Obtém a lista completa de chats abertos na sessão padrão do WhatsApp.
@@ -45,31 +46,27 @@ router = APIRouter(tags=["💬 Gestão de Chats"])
     - **`pinned`** - Fixados primeiro
     """,
     response_model=ChatResponse,
-    tags=["💬 Chats"])
+    tags=["💬 Chats"],
+)
 async def get_chats_endpoint(
     session: str = Query("default", description="Sessão WhatsApp"),
     sort_by: Optional[str] = Query(
-        None,
-        description="Critério: smart, timestamp, unread, name, pinned"
+        None, description="Critério: smart, timestamp, unread, name, pinned"
     ),
     order: str = Query("desc", description="asc ou desc"),
     # Injeção de dependência - usa container
-    usecase: GetChatsUseCase = Depends(get_chats_usecase)
+    usecase: GetChatsUseCase = Depends(get_chats_usecase),
 ) -> Dict[str, Any]:
     """Buscar chats com opções de ordenação"""
     try:
         logger.info(f"📥 GET /chats - sort_by={sort_by}, order={order}")
 
-        chats = await usecase.execute(
-            session=session,
-            sort_by=sort_by,
-            order=order
-        )
+        chats = await usecase.execute(session=session, sort_by=sort_by, order=order)
 
         # Converter para dicts se necessário
         chats_data = []
         for chat in chats:
-            if hasattr(chat, '__dict__'):
+            if hasattr(chat, "__dict__"):
                 chats_data.append(chat.__dict__)
             elif isinstance(chat, dict):
                 chats_data.append(chat)
@@ -82,7 +79,7 @@ async def get_chats_endpoint(
             "data": chats_data,
             "count": len(chats_data),
             "sort_by": sort_by or "default",
-            "order": order
+            "order": order,
         }
     except Exception as e:
         logger.error(f"❌ Erro em get_chats_endpoint: {str(e)}", exc_info=True)
@@ -92,12 +89,13 @@ async def get_chats_endpoint(
                 "status": "error",
                 "data": [],
                 "count": 0,
-                "warning": f"Lista de chats indisponível: {str(e)[:100]}"
-            }
+                "warning": f"Lista de chats indisponível: {str(e)[:100]}",
+            },
         )
 
 
-@router.get("/chats/with-messages",
+@router.get(
+    "/chats/with-messages",
     summary="💬 Listar Chats com Últimas Mensagens (Paginado)",
     description="""
     Obtém lista de chats com suas últimas mensagens, totalmente paginado e otimizado.
@@ -108,7 +106,8 @@ async def get_chats_endpoint(
     - Paginação eficiente
     """,
     response_model=ChatWithMessagesResponse,
-    tags=["💬 Chats", "🆕 Novos"])
+    tags=["💬 Chats", "🆕 Novos"],
+)
 async def get_chats_with_messages_endpoint(
     page: int = Query(0, ge=0, description="Página (0-based)"),
     page_size: int = Query(20, ge=1, le=100, description="Chats/página"),
@@ -117,7 +116,7 @@ async def get_chats_with_messages_endpoint(
     message_count: int = Query(5, ge=1, le=50, description="Mensagens/chat"),
     session: str = Query("default", description="Sessão WhatsApp"),
     # Injeção de dependência
-    usecase: GetChatsWithMessagesUseCase = Depends(get_chats_with_messages_usecase)
+    usecase: GetChatsWithMessagesUseCase = Depends(get_chats_with_messages_usecase),
 ) -> Dict[str, Any]:
     """Buscar chats com mensagens paginado"""
     try:
@@ -129,7 +128,7 @@ async def get_chats_with_messages_endpoint(
             page_size=page_size,
             sort_by=sort_by,
             order=order,
-            message_count=message_count
+            message_count=message_count,
         )
 
         if result.get("status") == "error":
@@ -153,9 +152,87 @@ async def get_chats_with_messages_endpoint(
                     "total_chats": 0,
                     "total_pages": 0,
                     "has_next": False,
-                    "has_previous": False
-                }
-            }
+                    "has_previous": False,
+                },
+            },
+        )
+
+
+# ============================================================================
+# ENDPOINTS - MENSAGENS (ATALHO COMPATÍVEL COM DOCUMENTAÇÃO DA API)
+# ============================================================================
+# Na WAHA, mensagens vêm de GET /api/{session}/chats/{chatId}/messages
+# (https://waha.devlike.pro/docs/how-to/chats/). Este atalho aceita apenas
+# dígitos ou chatId completo e delega ao mesmo caso de uso.
+
+
+@router.get(
+    "/{session}/messages/{phone_number}",
+    summary="💬 Mensagens por telefone ou chatId (atalho)",
+    description="""
+Compatível com a rota documentada na API: **GET** `/api/{session}/messages/{phone_number}`.
+
+Converte **telefone** (somente dígitos, DDI+número, sem `+`) em `chatId` WAHA (`{digits}@c.us`),
+conforme [Send messages / chatId](https://waha.devlike.pro/docs/how-to/send-messages/).
+
+Também aceita `chatId` já qualificado (`...@c.us`, `...@g.us`, etc.). O sufixo interno
+`@s.whatsapp.net` é normalizado para `@c.us`, como recomendado pela WAHA.
+
+A busca efetiva usa o mesmo fluxo que
+`GET /api/{session}/chats/{chatId}/messages` → WAHA
+`GET /api/{session}/chats/{chatId}/messages` ([Read messages](https://waha.devlike.pro/docs/how-to/chats/)).
+""",
+    tags=["💬 Chats", "💭 Mensagens"],
+)
+async def get_messages_by_phone_endpoint(
+    session: str,
+    phone_number: str,
+    limit: int = Query(100, ge=1, le=500, description="Limite de mensagens (WAHA: query limit)"),
+    usecase: GetChatMessagesUseCase = Depends(get_chat_messages_usecase),
+) -> Dict[str, Any]:
+    """Lista mensagens usando telefone simplificado ou chatId completo."""
+    try:
+        chat_id = normalize_waha_chat_id(phone_number)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+    try:
+        logger.info(
+            "📥 GET /%s/messages/%s → chat_id=%s limit=%s",
+            session,
+            phone_number,
+            chat_id,
+            limit,
+        )
+        messages = await usecase.execute(
+            session=session,
+            chat_id=chat_id,
+            limit=limit,
+        )
+        return {
+            "status": "success",
+            "data": messages,
+            "count": len(messages),
+            "chat_id": chat_id,
+            "session": session,
+        }
+    except Exception as e:
+        logger.error(
+            "❌ Erro em get_messages_by_phone_endpoint: %s",
+            str(e),
+            exc_info=True,
+        )
+        return JSONResponse(
+            status_code=200,
+            content={
+                "status": "error",
+                "error": str(e)[:100],
+                "data": [],
+                "chat_id": chat_id,
+            },
         )
 
 
@@ -163,51 +240,41 @@ async def get_chats_with_messages_endpoint(
 # ENDPOINTS - GET CHAT DETAILS
 # ============================================================================
 
-@router.get("/{session}/chats",
+
+@router.get(
+    "/{session}/chats",
     summary="📱 Listar Chats por Sessão com Detalhes",
     description="Obtém todos os chats ativos de uma sessão específica",
     response_model=ChatResponse,
-    tags=["💬 Chats"])
+    tags=["💬 Chats"],
+)
 async def get_session_chats_endpoint(
     session: str,
     sort_by: Optional[str] = Query(None, description="smart, timestamp, unread, name, pinned"),
     order: str = Query("desc", description="asc ou desc"),
     # Injeção de dependência
-    usecase: GetChatsDetailedUseCase = Depends(get_chats_detailed_usecase)
+    usecase: GetChatsDetailedUseCase = Depends(get_chats_detailed_usecase),
 ) -> Dict[str, Any]:
     """Buscar chats de sessão específica"""
     try:
         logger.info(f"📥 GET /{session}/chats")
 
         if sort_by:
-            chats = await usecase.execute(
-                session=session,
-                sort_by=sort_by,
-                order=order
-            )
+            chats = await usecase.execute(session=session, sort_by=sort_by, order=order)
             return {
                 "status": "success",
                 "data": chats,
                 "count": len(chats),
                 "sort_by": sort_by,
-                "order": order
+                "order": order,
             }
         else:
             chats = await usecase.execute(session=session)
-            return {
-                "status": "success",
-                "data": chats,
-                "count": len(chats)
-            }
+            return {"status": "success", "data": chats, "count": len(chats)}
     except Exception as e:
         logger.error(f"❌ Erro em get_session_chats_endpoint: {str(e)}", exc_info=True)
         return JSONResponse(
-            status_code=200,
-            content={
-                "status": "error",
-                "error": str(e)[:100],
-                "data": []
-            }
+            status_code=200, content={"status": "error", "error": str(e)[:100], "data": []}
         )
 
 
@@ -215,42 +282,31 @@ async def get_session_chats_endpoint(
 # ENDPOINTS - GET CHAT MESSAGES
 # ============================================================================
 
-@router.get("/{session}/chats/{chat_id}/messages",
+
+@router.get(
+    "/{session}/chats/{chat_id}/messages",
     summary="💬 Obter Mensagens de um Chat",
     description="Retorna as mensagens de um chat específico",
-    tags=["💬 Chats", "💭 Mensagens"])
+    tags=["💬 Chats", "💭 Mensagens"],
+)
 async def get_chat_messages_endpoint(
     session: str,
     chat_id: str,
     limit: int = Query(100, ge=1, le=500, description="Limite de mensagens"),
     # Injeção de dependência
-    usecase: GetChatMessagesUseCase = Depends(get_chat_messages_usecase)
+    usecase: GetChatMessagesUseCase = Depends(get_chat_messages_usecase),
 ) -> Dict[str, Any]:
     """Buscar mensagens de um chat"""
     try:
         logger.info(f"📥 GET /{session}/chats/{chat_id}/messages - limit={limit}")
 
-        messages = await usecase.execute(
-            session=session,
-            chat_id=chat_id,
-            limit=limit
-        )
+        messages = await usecase.execute(session=session, chat_id=chat_id, limit=limit)
 
-        return {
-            "status": "success",
-            "data": messages,
-            "count": len(messages),
-            "chat_id": chat_id
-        }
+        return {"status": "success", "data": messages, "count": len(messages), "chat_id": chat_id}
     except Exception as e:
         logger.error(f"❌ Erro em get_chat_messages_endpoint: {str(e)}", exc_info=True)
         return JSONResponse(
-            status_code=200,
-            content={
-                "status": "error",
-                "error": str(e)[:100],
-                "data": []
-            }
+            status_code=200, content={"status": "error", "error": str(e)[:100], "data": []}
         )
 
 
@@ -258,7 +314,9 @@ async def get_chat_messages_endpoint(
 # ENDPOINTS - CONTATOS PERSISTENTES (MongoDB)
 # ============================================================================
 
-@router.get("/contacts",
+
+@router.get(
+    "/contacts",
     summary="📇 Listar Contatos (MongoDB)",
     description="""
     Obtém lista de contatos com **dados persistentes no MongoDB**.
@@ -273,18 +331,21 @@ async def get_chat_messages_endpoint(
     - **include_pictures**: Se deve incluir fotos de perfil
     - **force_refresh**: Ignora dados salvos e busca do WhatsApp
     """,
-    tags=["💬 Chats", "📇 Contatos"])
+    tags=["💬 Chats", "📇 Contatos"],
+)
 async def get_contacts_endpoint(
     company_id: str = Query(..., description="ID da empresa (obrigatório)"),
     session: str = Query("default", description="Sessão WhatsApp"),
     include_pictures: bool = Query(False, description="Incluir fotos de perfil"),
-    force_refresh: bool = Query(False, description="Forçar busca do WhatsApp")
+    force_refresh: bool = Query(False, description="Forçar busca do WhatsApp"),
 ) -> Dict[str, Any]:
     """Buscar contatos com dados persistentes"""
     try:
         logger.info(f"📥 GET /contacts - company={company_id}, session={session}")
 
-        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        from src.infrastructure.repositories.whatsapp_data_repository import (
+            get_whatsapp_data_repository,
+        )
         from src.infrastructure.services.dependency_container import get_whatsapp_service
         from src.application.use_cases.get_contacts_data import GetContactsWithDataUseCase
 
@@ -292,96 +353,80 @@ async def get_contacts_endpoint(
         whatsapp_service = get_whatsapp_service()
 
         usecase = GetContactsWithDataUseCase(
-            whatsapp_service=whatsapp_service,
-            data_repository=data_repo
+            whatsapp_service=whatsapp_service, data_repository=data_repo
         )
 
         result = await usecase.execute(
             company_id=company_id,
             session=session,
             include_pictures=include_pictures,
-            force_refresh=force_refresh
+            force_refresh=force_refresh,
         )
 
-        return {
-            "status": "success",
-            **result
-        }
+        return {"status": "success", **result}
 
     except Exception as e:
         logger.error(f"❌ Erro em get_contacts: {str(e)}", exc_info=True)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "status": "error",
-                "error": str(e)[:100]
-            }
-        )
+        return JSONResponse(status_code=500, content={"status": "error", "error": str(e)[:100]})
 
 
-@router.post("/contacts/sync",
+@router.post(
+    "/contacts/sync",
     summary="🔄 Sincronizar Contatos",
     description="""
     Força sincronização de contatos do WhatsApp para o MongoDB.
     Use quando precisar atualizar os dados.
     """,
-    tags=["💬 Chats", "📇 Contatos"])
+    tags=["💬 Chats", "📇 Contatos"],
+)
 async def sync_contacts_endpoint(
     company_id: str = Query(..., description="ID da empresa"),
     session: str = Query("default", description="Sessão WhatsApp"),
-    sync_pictures: bool = Query(True, description="Sincronizar fotos também")
+    sync_pictures: bool = Query(True, description="Sincronizar fotos também"),
 ) -> Dict[str, Any]:
     """Sincronizar contatos do WhatsApp para MongoDB"""
     try:
         logger.info(f"🔄 POST /contacts/sync - company={company_id}")
 
-        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        from src.infrastructure.repositories.whatsapp_data_repository import (
+            get_whatsapp_data_repository,
+        )
         from src.infrastructure.services.dependency_container import get_whatsapp_service
         from src.application.use_cases.get_contacts_data import SyncContactsUseCase
 
         data_repo = await get_whatsapp_data_repository()
         whatsapp_service = get_whatsapp_service()
 
-        usecase = SyncContactsUseCase(
-            whatsapp_service=whatsapp_service,
-            data_repository=data_repo
-        )
+        usecase = SyncContactsUseCase(whatsapp_service=whatsapp_service, data_repository=data_repo)
 
         result = await usecase.execute(
-            company_id=company_id,
-            session=session,
-            sync_pictures=sync_pictures
+            company_id=company_id, session=session, sync_pictures=sync_pictures
         )
 
-        return {
-            "status": "success",
-            **result
-        }
+        return {"status": "success", **result}
 
     except Exception as e:
         logger.error(f"❌ Erro em sync_contacts: {str(e)}", exc_info=True)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "status": "error",
-                "error": str(e)[:100]
-            }
-        )
+        return JSONResponse(status_code=500, content={"status": "error", "error": str(e)[:100]})
 
 
-@router.get("/contacts/pictures",
+@router.get(
+    "/contacts/pictures",
     summary="📸 Fotos de Contatos",
     description="Obtém fotos de perfil salvas no MongoDB",
-    tags=["💬 Chats", "📇 Contatos", "🖼️ Mídias"])
+    tags=["💬 Chats", "📇 Contatos", "🖼️ Mídias"],
+)
 async def get_contacts_pictures_endpoint(
     company_id: str = Query(..., description="ID da empresa"),
-    chat_ids: str = Query(None, description="IDs dos chats separados por vírgula (opcional)")
+    chat_ids: str = Query(None, description="IDs dos chats separados por vírgula (opcional)"),
 ) -> Dict[str, Any]:
     """Buscar fotos de contatos salvas"""
     try:
         logger.info(f"📥 GET /contacts/pictures - company={company_id}")
 
-        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        from src.infrastructure.repositories.whatsapp_data_repository import (
+            get_whatsapp_data_repository,
+        )
 
         data_repo = await get_whatsapp_data_repository()
 
@@ -391,90 +436,70 @@ async def get_contacts_pictures_endpoint(
         else:
             pictures = await data_repo.get_all_pictures(company_id)
 
-        return {
-            "status": "success",
-            "pictures": pictures,
-            "count": len(pictures)
-        }
+        return {"status": "success", "pictures": pictures, "count": len(pictures)}
 
     except Exception as e:
         logger.error(f"❌ Erro em get_contacts_pictures: {str(e)}", exc_info=True)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "status": "error",
-                "error": str(e)[:100]
-            }
-        )
+        return JSONResponse(status_code=500, content={"status": "error", "error": str(e)[:100]})
 
 
-@router.get("/contacts/stats",
+@router.get(
+    "/contacts/stats",
     summary="📊 Estatísticas de Dados",
     description="Retorna estatísticas dos dados salvos no MongoDB",
-    tags=["💬 Chats", "📇 Contatos"])
+    tags=["💬 Chats", "📇 Contatos"],
+)
 async def get_contacts_stats_endpoint(
     company_id: str = Query(None, description="ID da empresa (opcional)")
 ) -> Dict[str, Any]:
     """Ver estatísticas dos dados salvos"""
     try:
-        from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+        from src.infrastructure.repositories.whatsapp_data_repository import (
+            get_whatsapp_data_repository,
+        )
 
         data_repo = await get_whatsapp_data_repository()
         stats = await data_repo.get_stats(company_id)
 
-        return {
-            "status": "success",
-            **stats
-        }
+        return {"status": "success", **stats}
 
     except Exception as e:
         logger.error(f"❌ Erro em get_contacts_stats: {str(e)}", exc_info=True)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "status": "error",
-                "error": str(e)[:100]
-            }
-        )
+        return JSONResponse(status_code=500, content={"status": "error", "error": str(e)[:100]})
 
 
 # ============================================================================
 # ENDPOINTS - GET CHAT PICTURE
 # ============================================================================
 
-@router.get("/{session}/chats/{chat_id}/picture",
+
+@router.get(
+    "/{session}/chats/{chat_id}/picture",
     summary="🖼️ Obter Foto do Chat",
     description="Retorna a foto/avatar de um chat (base64 ou URL)",
-    tags=["💬 Chats", "🖼️ Mídias"])
+    tags=["💬 Chats", "🖼️ Mídias"],
+)
 async def get_chat_picture_endpoint(
     session: str,
     chat_id: str,
     # Injeção de dependência
-    usecase: GetChatPictureUseCase = Depends(get_chat_picture_usecase)
+    usecase: GetChatPictureUseCase = Depends(get_chat_picture_usecase),
 ) -> Dict[str, Any]:
     """Buscar foto de um chat"""
     try:
         logger.info(f"📥 GET /{session}/chats/{chat_id}/picture")
 
-        picture_data = await usecase.execute(
-            session=session,
-            chat_id=chat_id
-        )
+        picture_data = await usecase.execute(session=session, chat_id=chat_id)
 
         return {
             "status": "success" if "picture" in picture_data else "error",
             "data": [picture_data] if "picture" in picture_data else [],
-            **picture_data
+            **picture_data,
         }
     except Exception as e:
         logger.error(f"❌ Erro em get_chat_picture_endpoint: {str(e)}", exc_info=True)
         return JSONResponse(
-            status_code=200,
-            content={
-                "status": "error",
-                "error": str(e)[:100],
-                "data": []
-            }
+            status_code=200, content={"status": "error", "error": str(e)[:100], "data": []}
         )
 
 
@@ -482,7 +507,9 @@ async def get_chat_picture_endpoint(
 # ENDPOINTS - CONTACT HISTORY (Redis Sorted Sets)
 # ============================================================================
 
-@router.get("/contacts/{chat_id}/history",
+
+@router.get(
+    "/contacts/{chat_id}/history",
     summary="💬 Histórico de Mensagens por Contato",
     description="""
     Obtém histórico de mensagens com cache Redis (Sorted Sets).
@@ -492,17 +519,20 @@ async def get_chat_picture_endpoint(
     - **Slow path**: Fallback WAHA (~500-2000ms) com auto-caching
     - **TTL 24h**: Auto-renovação a cada acesso
     """,
-    tags=["💬 Chats", "💭 Histórico"])
+    tags=["💬 Chats", "💭 Histórico"],
+)
 async def get_contact_history_endpoint(
     chat_id: str,
     company_id: str = Query(..., description="ID da empresa"),
     session: str = Query("default", description="Sessão WhatsApp"),
     limit: int = Query(30, ge=1, le=50, description="Max mensagens (1-50)"),
-    force_refresh: bool = Query(False, description="Forçar refresh do WAHA")
+    force_refresh: bool = Query(False, description="Forçar refresh do WAHA"),
 ) -> Dict[str, Any]:
     """Buscar histórico com cache Redis"""
     try:
-        from src.infrastructure.repositories.message_cache_repository import get_message_cache_repository
+        from src.infrastructure.repositories.message_cache_repository import (
+            get_message_cache_repository,
+        )
         from src.infrastructure.services.dependency_container import get_whatsapp_service
         from src.application.use_cases.get_contact_history import GetContactHistoryUseCase
 
@@ -515,7 +545,7 @@ async def get_contact_history_endpoint(
             chat_id=chat_id,
             session=session,
             limit=limit,
-            force_refresh=force_refresh
+            force_refresh=force_refresh,
         )
 
         return result
@@ -524,75 +554,57 @@ async def get_contact_history_endpoint(
         logger.error(f"❌ Erro em get_contact_history_endpoint: {str(e)}", exc_info=True)
         return JSONResponse(
             status_code=500,
-            content={
-                "status": "error",
-                "error": str(e)[:200],
-                "chat_id": chat_id,
-                "messages": []
-            }
+            content={"status": "error", "error": str(e)[:200], "chat_id": chat_id, "messages": []},
         )
 
 
-@router.delete("/contacts/{chat_id}/history",
+@router.delete(
+    "/contacts/{chat_id}/history",
     summary="🗑️ Limpar Histórico",
     description="Remove histórico cacheado em Redis para um contato",
-    tags=["💬 Chats", "💭 Histórico"])
+    tags=["💬 Chats", "💭 Histórico"],
+)
 async def delete_contact_history_endpoint(
-    chat_id: str,
-    company_id: str = Query(..., description="ID da empresa")
+    chat_id: str, company_id: str = Query(..., description="ID da empresa")
 ) -> Dict[str, Any]:
     """Limpar histórico de um contato"""
     try:
-        from src.infrastructure.repositories.message_cache_repository import get_message_cache_repository
+        from src.infrastructure.repositories.message_cache_repository import (
+            get_message_cache_repository,
+        )
 
         message_cache = get_message_cache_repository()
         success = await message_cache.clear_contact_history(company_id, chat_id)
 
-        return {
-            "status": "success" if success else "error",
-            "chat_id": chat_id,
-            "cleared": success
-        }
+        return {"status": "success" if success else "error", "chat_id": chat_id, "cleared": success}
 
     except Exception as e:
         logger.error(f"❌ Erro em delete_contact_history_endpoint: {str(e)}", exc_info=True)
         return JSONResponse(
-            status_code=500,
-            content={
-                "status": "error",
-                "error": str(e)[:200],
-                "chat_id": chat_id
-            }
+            status_code=500, content={"status": "error", "error": str(e)[:200], "chat_id": chat_id}
         )
 
 
-@router.get("/contacts/history/stats",
+@router.get(
+    "/contacts/history/stats",
     summary="📊 Estatísticas do Cache de Histórico",
     description="Retorna estatísticas do Redis de histórico de mensagens",
-    tags=["💬 Chats", "💭 Histórico"])
+    tags=["💬 Chats", "💭 Histórico"],
+)
 async def get_history_stats_endpoint(
     company_id: str = Query(None, description="ID da empresa (opcional)")
 ) -> Dict[str, Any]:
     """Estatísticas do cache de histórico"""
     try:
-        from src.infrastructure.repositories.message_cache_repository import get_message_cache_repository
+        from src.infrastructure.repositories.message_cache_repository import (
+            get_message_cache_repository,
+        )
 
         message_cache = get_message_cache_repository()
         stats = await message_cache.get_stats(company_id)
 
-        return {
-            "status": "success",
-            **stats
-        }
+        return {"status": "success", **stats}
 
     except Exception as e:
         logger.error(f"❌ Erro em get_history_stats_endpoint: {str(e)}", exc_info=True)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "status": "error",
-                "error": str(e)[:200]
-            }
-        )
-
-
+        return JSONResponse(status_code=500, content={"status": "error", "error": str(e)[:200]})

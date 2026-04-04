@@ -50,13 +50,13 @@ Escaneie com seu WhatsApp mobile para autenticar.
 
 Conecte-se para receber eventos em tempo real (mensagens, status, etc.).
 
-- **URL:** `ws://localhost:8000/ws`
+- **URL:** `ws://localhost:8000/api/ws` (rota montada com prefixo `/api`)
 - **Query Params (opcional):** `?client_id=seu_id`
 
 ### Exemplo de código (JavaScript):
 
 ```javascript
-const ws = new WebSocket('ws://localhost:8000/ws?client_id=dashboard_1');
+const ws = new WebSocket('ws://localhost:8000/api/ws?client_id=dashboard_1');
 
 ws.onopen = () => {
     console.log('Conectado ao WebSocket!');

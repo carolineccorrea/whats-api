@@ -7,7 +7,7 @@ from src.presentation.controllers import (
     webhook_controller,
     cache_controller,
     auth_controller,
-    websocket_controller
+    websocket_controller,
 )
 from src.middleware.error_handler import error_handler
 from src.middleware.request_logger import request_logger
@@ -22,11 +22,11 @@ app = FastAPI(
     description="""
 🚀 **API Proxy para WhatsApp** com suporte completo a caching, WebSocket em tempo real e endpoints simplificados.
 
-## 📩 **NOVO! Endpoint de Mensagens Simplificado**
-- **GET** `/api/{session}/messages/{phone_number}` - Obtém mensagens de um chat
-- **Formato simplificado:** Use apenas o número (ex: `5521990760676`)
-- **Compatível:** Ainda aceita o formato antigo com `@c.us`
-- **Parâmetros:** `?limit=100` (padrão: 100 mensagens)
+## 📩 **Endpoint de Mensagens Simplificado**
+- **GET** `/api/{session}/messages/{phone_number}` — atalho que normaliza o id e chama a mesma origem que a WAHA: `GET /api/{session}/chats/{chatId}/messages` ([documentação Chats](https://waha.devlike.pro/docs/how-to/chats/))
+- **Formato:** só dígitos (ex: `5521990760676`) ou `chatId` completo (`...@c.us`, `...@g.us`)
+- **Normalização:** `...@s.whatsapp.net` → `...@c.us`, como na [documentação de chatId](https://waha.devlike.pro/docs/how-to/send-messages/)
+- **Query:** `limit` (1–500, padrão 100), equivalente ao `limit` da WAHA
 
 ### Exemplo de Uso:
 ```bash
@@ -50,10 +50,10 @@ GET /api/default/messages/5521990760676@c.us?limit=50
 - **GET** `/api/{session}/chats/{chat_id}/picture` - Foto de um chat específico
 
 ## 📡 **WebSocket Tempo Real**
-- **WebSocket** `/ws` - Conexão para eventos em tempo real (use `?client_id=` opcional)
-- **Eventos:** Nova mensagem, status de entrega, mudanças de sessão
+- **WebSocket** `/api/ws` - Conexão para eventos em tempo real (use `?client_id=` opcional)
+- **Eventos:** Nova mensagem, status de entrega, mudanças de sessão (payload alinhado aos webhooks WAHA)
 ```javascript
-const ws = new WebSocket('ws://localhost:8000/ws?client_id=dashboard');
+const ws = new WebSocket('ws://localhost:8000/api/ws?client_id=dashboard');
 ws.onmessage = (event) => {
     const data = JSON.parse(event.data);
     console.log('Evento recebido:', data.event, data.payload);
@@ -83,30 +83,27 @@ ws.onmessage = (event) => {
     """,
     docs_url="/docs",
     redoc_url="/redoc",
-    contact={
-        "name": "API Support",
-        "email": "support@wpp-api.com"
-    },
-    license_info={
-        "name": "MIT",
-        "url": "https://opensource.org/licenses/MIT"
-    }
+    contact={"name": "API Support", "email": "support@wpp-api.com"},
+    license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
 )
-
 
 
 @app.middleware("http")
 async def add_error_handler(request: Request, call_next):
     return await error_handler(request, call_next)
 
+
 @app.middleware("http")
 async def add_request_logger(request: Request, call_next):
     return await request_logger(request, call_next)
 
+
 # Configuração dinâmica de CORS
 # - Se CORS_ORIGINS contiver "*", usa wildcard sem credenciais
 # - Caso contrário, usa a lista configurada e permite credentials conforme setting
-_cors_all = (len(settings.CORS_ORIGINS) == 1 and settings.CORS_ORIGINS[0] == "*") or ("*" in settings.CORS_ORIGINS)
+_cors_all = (len(settings.CORS_ORIGINS) == 1 and settings.CORS_ORIGINS[0] == "*") or (
+    "*" in settings.CORS_ORIGINS
+)
 _allow_origins = ["*"] if _cors_all else settings.CORS_ORIGINS
 _allow_credentials = False if _cors_all else settings.CORS_ALLOW_CREDENTIALS
 
@@ -126,8 +123,8 @@ app.include_router(message_controller.router, prefix="/api")
 
 # Routers que JÁ têm /api nas rotas (sem prefixo adicional)
 app.include_router(session_controller.router)  # Rotas: /api/sessions/...
-app.include_router(cache_controller.router)    # Rotas: /api/cache/...
-app.include_router(auth_controller.router)     # Prefix: /api/auth
+app.include_router(cache_controller.router)  # Rotas: /api/cache/...
+app.include_router(auth_controller.router)  # Prefix: /api/auth
 
 # Routers de webhook e websocket (com /api)
 app.include_router(webhook_controller.router, prefix="/api")  # Rotas: /api/webhook
@@ -135,6 +132,7 @@ app.include_router(websocket_controller.router, prefix="/api")  # Rotas: /api/ws
 
 # Webhook também na raiz para compatibilidade com WAHA que envia para /webhook
 app.include_router(webhook_controller.router)  # Rotas: /webhook (fallback)
+
 
 @app.on_event("startup")
 async def startup_event():
@@ -150,7 +148,10 @@ async def startup_event():
         logger.info("✅ MongoDB conectado com sucesso")
 
         # Inicializar repositório de dados do WhatsApp
-        from src.infrastructure.repositories.whatsapp_data_repository import init_whatsapp_data_repository
+        from src.infrastructure.repositories.whatsapp_data_repository import (
+            init_whatsapp_data_repository,
+        )
+
         await init_whatsapp_data_repository()
         logger.info("✅ WhatsApp Data Repository inicializado")
     except Exception as e:
@@ -173,12 +174,14 @@ async def startup_event():
     logger.info("📦 Validando conexão ao Upstash Redis...")
     if settings.UPSTASH_REDIS_REST_URL and settings.UPSTASH_REDIS_REST_TOKEN:
         try:
-            from src.infrastructure.repositories.message_cache_repository import get_message_cache_repository
+            from src.infrastructure.repositories.message_cache_repository import (
+                get_message_cache_repository,
+            )
+
             cache = get_message_cache_repository()
             if cache and cache._initialized and cache._redis:
-                # Teste simples: PING via REST API (ASYNC)
-                import asyncio
-                asyncio.run(cache._redis.ping())
+                # PING na mesma thread do event loop (nunca asyncio.run dentro de startup async)
+                await cache._redis.ping()
                 logger.info(f"✅ Upstash Redis conectado: {settings.UPSTASH_REDIS_REST_URL}")
             else:
                 logger.warning("⚠️ Upstash Redis não inicializado corretamente")
@@ -194,6 +197,7 @@ async def startup_event():
     # O auto_starter já faz tudo: verifica, cria, inicia e monitora a sessão
     logger.info("🤖 Iniciando auto-start da sessão WAHA...")
     from src.infrastructure.services.waha_auto_starter import start_waha_session_on_startup
+
     await start_waha_session_on_startup()
 
 
@@ -210,6 +214,7 @@ async def shutdown_event():
     except Exception as e:
         logger.error(f"❌ Erro ao desconectar MongoDB: {e}")
 
+
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy"}# Force all
+    return {"status": "healthy"}

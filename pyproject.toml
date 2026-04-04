@@ -22,6 +22,14 @@ dependencies = [
 ]
 requires-python = ">=3.11"
 
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
 [project.optional-dependencies]
 test = [
     "pytest>=7.0.0",
@@ -37,6 +45,22 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = "test_*.py"
+pythonpath = ["."]
+addopts = [
+    "--cov=src",
+    "--cov-report=term-missing",
+    "--cov-report=xml",
+    "--cov-fail-under=32",
+]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.coverage.report]
+# Linha de base do repositório; subir apenas junto com PRs que aumentem cobertura (meta: 100%).
+fail_under = 32
+show_missing = true
 
 [tool.ruff]
 line-length = 100
