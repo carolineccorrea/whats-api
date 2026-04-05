@@ -76,13 +76,26 @@ async def get_chats_endpoint(
                 chats_data.append({"id": str(chat)})
 
         logger.info(f"✅ {len(chats_data)} chats retornados")
-        return {
+        response: dict = {
             "status": "success",
             "data": chats_data,
             "count": len(chats_data),
             "sort_by": sort_by or "default",
             "order": order,
+            "error": None,
+            "error_type": None,
+            "suggestion": None,
+            "message": None,
         }
+        # Store NOWEB vazio após conexão: sinaliza estado de sincronização
+        if len(chats_data) == 0:
+            response["syncing"] = True
+            response["suggestion"] = (
+                "O WhatsApp está conectado mas o histórico ainda não sincronizou. "
+                "Novas mensagens aparecerão automaticamente. "
+                "Aguarde alguns minutos após escanear o QR code."
+            )
+        return response
     except Exception as e:
         logger.error(f"❌ Erro em get_chats_endpoint: {str(e)}", exc_info=True)
         return JSONResponse(
