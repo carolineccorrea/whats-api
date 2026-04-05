@@ -117,16 +117,40 @@ class WAHASessionAutoStarter:
                     await asyncio.sleep(3)
                     return True
                 elif response.status_code == 422:
-                    # Sessão já existe — apenas iniciar
+                    # Sessão já existe — garantir config correta e iniciar
                     logger.info(
-                        f"ℹ️ Sessão '{self.session_name}' já existe, iniciando..."
+                        f"ℹ️ Sessão '{self.session_name}' já existe — aplicando config (fullSync+webhook) e iniciando..."
                     )
+                    # Garantir fullSync + webhook mesmo na sessão já existente
+                    put_payload = {
+                        "config": {
+                            "noweb": {"store": {"enabled": True, "fullSync": True}},
+                            "webhooks": [
+                                {
+                                    "url": WEBHOOK_URL,
+                                    "events": ["message", "message.any", "message.ack", "session.status"],
+                                }
+                            ],
+                        }
+                    }
+                    put_response = await client.put(
+                        f"{self.base_url}/api/sessions/{self.session_name}",
+                        json=put_payload,
+                        headers=self._get_headers(),
+                    )
+                    if put_response.status_code in [200, 201]:
+                        logger.info("✅ Config aplicada (fullSync+webhook) via PUT")
+                    else:
+                        logger.warning(
+                            f"⚠️ PUT config falhou: {put_response.status_code} — tentando start mesmo assim"
+                        )
+
                     start_response = await client.post(
                         f"{self.base_url}/api/sessions/{self.session_name}/start",
                         headers=self._get_headers(),
                     )
                     if start_response.status_code in [200, 201]:
-                        logger.info(f"✅ Sessão '{self.session_name}' iniciada!")
+                        logger.info(f"✅ Sessão '{self.session_name}' iniciada com fullSync e webhook!")
                         await asyncio.sleep(3)
                         return True
                     else:
@@ -199,10 +223,9 @@ class WAHASessionAutoStarter:
             return False
 
     async def ensure_webhook_configured(self) -> bool:
-        """Garante que o webhook está configurado (verifica e reaplica se necessário)"""
+        """Garante que o webhook está configurado E fullSync=True (verifica e reaplica se necessário)"""
         try:
-            logger.info(f"🔍 Verificando webhook da sessão '{self.session_name}'...")
-            # Obter status da sessão para verificar webhook
+            logger.info(f"🔍 Verificando config da sessão '{self.session_name}'...")
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.get(
                     f"{self.base_url}/api/sessions/{self.session_name}", headers=self._get_headers()
@@ -210,23 +233,29 @@ class WAHASessionAutoStarter:
 
                 if response.status_code == 200:
                     session_data = response.json()
-                    # Safe nested access - handle None values
                     config = session_data.get("config") or {}
                     webhooks = config.get("webhooks") or []
+                    noweb_store = config.get("noweb", {}).get("store", {})
+                    full_sync_ok = noweb_store.get("enabled", False) and noweb_store.get("fullSync", False)
+                    webhook_ok = len(webhooks) > 0
 
-                    if webhooks and len(webhooks) > 0:
-                        logger.info(f"✅ Webhook já está configurado: {webhooks[0].get('url')}")
+                    if webhook_ok and full_sync_ok:
+                        logger.info(f"✅ Config OK — webhook: {webhooks[0].get('url')} | fullSync: True")
                         return True
+
+                    if not webhook_ok:
+                        logger.warning("⚠️ Webhook não configurado — reaplicando...")
+                    if not full_sync_ok:
+                        logger.warning("⚠️ fullSync não está True — reaplicando config...")
+
+                    result = await self.configure_webhook()
+                    if result:
+                        logger.info("✅ Config reaplicada com sucesso (fullSync+webhook)!")
                     else:
-                        logger.warning("⚠️ Webhook não está configurado - reconfigurando agora...")
-                        result = await self.configure_webhook()
-                        if result:
-                            logger.info("✅ Webhook reconfigurado com sucesso!")
-                        else:
-                            logger.error("❌ Falha ao reconfigurar webhook")
-                        return result
+                        logger.error("❌ Falha ao reaplicar config")
+                    return result
                 else:
-                    logger.warning(f"⚠️ Não consegui verificar webhook: {response.status_code}")
+                    logger.warning(f"⚠️ Não consegui verificar sessão: {response.status_code}")
                     return False
 
         except Exception as e:

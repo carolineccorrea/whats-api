@@ -77,22 +77,27 @@ class WAHASessionInitializer(ISessionInitializer):
             if existing_session:
                 logger.info(f"✅ Sessão {session_name} já existe")
 
-                # Verificar se store está habilitado
-                is_store_enabled = (
+                # Verificar se store está habilitado, fullSync=True e webhook configurado
+                noweb_store = (
                     existing_session.get("config", {})
                     .get("noweb", {})
                     .get("store", {})
-                    .get("enabled", False)
                 )
+                is_store_enabled = noweb_store.get("enabled", False)
+                is_full_sync = noweb_store.get("fullSync", False)
+                webhooks = (existing_session.get("config", {}).get("webhooks") or [])
+                config_ok = is_store_enabled and is_full_sync and len(webhooks) > 0
 
-                if not is_store_enabled:
-                    logger.warning(f"⚠️ Store não habilitado em {session_name}, atualizando...")
+                if not config_ok:
+                    if not is_store_enabled:
+                        logger.warning(f"⚠️ store.enabled=False em {session_name} — atualizando...")
+                    if not is_full_sync:
+                        logger.warning(f"⚠️ fullSync=False em {session_name} — atualizando...")
+                    if not webhooks:
+                        logger.warning(f"⚠️ Webhook não configurado em {session_name} — atualizando...")
                     return await self.api_client.update_session(session_name, default_config)
 
-                logger.info(f"✅ Sessão {session_name} com store habilitado")
-                return existing_session
-
-        except Exception as e:
+                logger.info(f"✅ Sessão {session_name}: store=True, fullSync=True, webhook OK")
             # Re-lançar erros de autenticação imediatamente — não tentar criar se autenticação falhou
             import httpx as _httpx
             if isinstance(e, _httpx.HTTPStatusError) and e.response.status_code in (401, 403):
