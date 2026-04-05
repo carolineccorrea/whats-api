@@ -80,6 +80,11 @@ yarn-error.log*
 *.backup
 *~
 
+# Terraform - nunca commitar credenciais
+terraform.tfvars
+*.tfvars
+!*.tfvars.example
+
 # Arquivos compilados
 *.pyc
 *.pyo

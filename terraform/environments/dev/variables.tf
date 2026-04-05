@@ -78,6 +78,18 @@ variable "webhook_url_dev" {
   type        = string
   default     = ""
 }
+
+variable "waha_base_url_dev" {
+  description = "URL do WAHA (usado pelo wpp-api como WAHA_BASE_URL)"
+  type        = string
+  default     = ""
+}
+
+variable "api_base_url_dev" {
+  description = "URL da API (usado para montar WEBHOOK_URL)"
+  type        = string
+  default     = ""
+}
 # ==========================================
 # Redis/Cache Configuration
 # ==========================================

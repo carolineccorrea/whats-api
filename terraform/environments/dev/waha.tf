@@ -19,7 +19,8 @@ module "waha_dev" {
   waha_dashboard_password = var.waha_dashboard_password
   waha_swagger_password   = var.waha_swagger_password
   mongodb_uri             = var.mongodb_uri_dev
-  webhook_url             = var.webhook_url_dev != "" ? var.webhook_url_dev : "${module.api_dev.service_url}/api/webhook"
+  # webhook_url deve sempre ser explícito no tfvars para evitar ciclo com api_dev
+  webhook_url             = var.webhook_url_dev
 
   allow_unauthenticated = true
 }
