@@ -65,17 +65,20 @@ async def get_chats_endpoint(
 
         chats = await usecase.execute(session=session, sort_by=sort_by, order=order)
 
-        # Converter para dicts se necessário
+        # Converter para dicts e filtrar status@broadcast
         chats_data = []
         for chat in chats:
             if hasattr(chat, "__dict__"):
-                chats_data.append(chat.__dict__)
+                c = chat.__dict__
             elif isinstance(chat, dict):
-                chats_data.append(chat)
+                c = chat
             else:
-                chats_data.append({"id": str(chat)})
+                c = {"id": str(chat)}
+            if c.get("id") != "status@broadcast":
+                chats_data.append(c)
 
-        logger.info(f"✅ {len(chats_data)} chats retornados")
+        logger.info(f"✅ {len(chats_data)} chats reais retornados (status@broadcast filtrado)")
+
         response: dict = {
             "status": "success",
             "data": chats_data,
@@ -87,14 +90,48 @@ async def get_chats_endpoint(
             "suggestion": None,
             "message": None,
         }
-        # Store NOWEB vazio após conexão: sinaliza estado de sincronização
-        if len(chats_data) == 0:
-            response["syncing"] = True
-            response["suggestion"] = (
-                "O WhatsApp está conectado mas o histórico ainda não sincronizou. "
-                "Novas mensagens aparecerão automaticamente. "
-                "Aguarde alguns minutos após escanear o QR code."
-            )
+
+        # Tentar MongoDB como fallback quando WAHA store vazio
+        try:
+            import asyncio as _asyncio
+            from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+            data_repo = await get_whatsapp_data_repository()
+
+            if len(chats_data) > 0:
+                # WAHA tem dados → persistir em background
+                async def _save_bg(repo, sess, chats):
+                    for c in chats:
+                        await repo.upsert_single_chat(sess, c)
+                    logger.info(f"💾 {len(chats)} chats persistidos no MongoDB via /chats")
+                _asyncio.create_task(_save_bg(data_repo, session, chats_data))
+            else:
+                # WAHA vazio → fallback MongoDB
+                cached = await data_repo.get_indexed_chats(session, limit=200)
+                if cached:
+                    logger.info(f"📦 Usando {len(cached)} chats do cache MongoDB")
+                    response["data"] = cached
+                    response["count"] = len(cached)
+                    response["_fromCache"] = True
+                    response["suggestion"] = (
+                        "Exibindo conversas salvas. "
+                        "O WhatsApp ainda está sincronizando — novas mensagens aparecerão em breve."
+                    )
+                else:
+                    response["syncing"] = True
+                    response["suggestion"] = (
+                        "O WhatsApp está conectado mas o histórico ainda não sincronizou. "
+                        "Novas mensagens aparecerão automaticamente. "
+                        "Aguarde alguns minutos após escanear o QR code."
+                    )
+        except Exception as repo_err:
+            logger.warning(f"⚠️ MongoDB indisponível para /chats: {repo_err}")
+            if len(chats_data) == 0:
+                response["syncing"] = True
+                response["suggestion"] = (
+                    "O WhatsApp está conectado mas o histórico ainda não sincronizou. "
+                    "Novas mensagens aparecerão automaticamente."
+                )
+
         return response
     except Exception as e:
         logger.error(f"❌ Erro em get_chats_endpoint: {str(e)}", exc_info=True)
