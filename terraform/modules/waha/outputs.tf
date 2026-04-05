@@ -13,7 +13,3 @@ output "service_id" {
   value       = google_cloud_run_v2_service.waha.id
 }
 
-output "store_bucket" {
-  description = "GCS bucket used for WAHA NOWEB store persistence"
-  value       = google_storage_bucket.waha_store.name
-}

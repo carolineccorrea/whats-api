@@ -1,30 +1,7 @@
-# Bucket GCS para persistir o store NOWEB do WAHA entre reinicializações
-resource "google_storage_bucket" "waha_store" {
-  name          = "${var.project_id}-${var.service_name}-sessions"
-  location      = var.region
-  project       = var.project_id
-  force_destroy = true
-
-  uniform_bucket_level_access = true
-
-  lifecycle_rule {
-    condition { age = 90 }
-    action { type = "Delete" }
-  }
-}
-
-# Permissão para a Service Account padrão do Compute acessar o bucket
-data "google_project" "project" {
-  project_id = var.project_id
-}
-
-resource "google_storage_bucket_iam_member" "waha_store_sa" {
-  bucket = google_storage_bucket.waha_store.name
-  role   = "roles/storage.objectAdmin"
-  member = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
-}
-
-# Cloud Run v2: suporta volume mounts (GCS FUSE)
+# Cloud Run v2 para o WAHA
+# NOTA: GCS FUSE removido pois bloqueia o WAHA ao gerar pre-keys no startup
+# (concurrent streaming write limit do GCS FUSE é atingido com ~200 pre-keys)
+# Persistência de sessão = re-scan QR após restart do container
 resource "google_cloud_run_v2_service" "waha" {
   name     = var.service_name
   location = var.region
@@ -75,21 +52,6 @@ resource "google_cloud_run_v2_service" "waha" {
         value = "*"
       }
 
-      # Volume mount para persistir sessões NOWEB entre restarts
-      # CRÍTICO: /app/.sessions é o diretório padrão do WAHA para auth state
-      volume_mounts {
-        name       = "waha-sessions"
-        mount_path = "/app/.sessions"
-      }
-    }
-
-    # Volume GCS para persistir /app/.sessions entre restarts do container
-    volumes {
-      name = "waha-sessions"
-      gcs {
-        bucket    = google_storage_bucket.waha_store.name
-        read_only = false
-      }
     }
 
     scaling {
@@ -107,7 +69,6 @@ resource "google_cloud_run_v2_service" "waha" {
     type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
   }
 
-  depends_on = [google_storage_bucket_iam_member.waha_store_sa]
 }
 
 resource "google_cloud_run_v2_service_iam_member" "public" {
