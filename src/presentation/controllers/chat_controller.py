@@ -149,16 +149,88 @@ async def get_chats_with_messages_endpoint(
         if result.get("status") == "error":
             logger.warning(f"⚠️ Erro: {result.get('error')}")
         else:
-            data_count = len(result['data'])
-            logger.info(f"✅ {data_count} chats retornados")
-            # Store NOWEB vazio => sessão sincronizando
-            if data_count == 0 and not result.get("suggestion"):
-                result["syncing"] = True
-                result["suggestion"] = (
-                    "O WhatsApp está conectado mas o histórico ainda não sincronizou. "
-                    "Novas mensagens aparecerão automaticamente. "
-                    "Aguarde alguns minutos após escanear o QR code."
-                )
+            # Filtrar status@broadcast (canal interno do WhatsApp, não é chat real)
+            real_data = [
+                item for item in result.get("data", [])
+                if (item.get("chat", {}).get("id") or "") != "status@broadcast"
+            ]
+            result["data"] = real_data
+            data_count = len(real_data)
+            logger.info(f"✅ {data_count} chats reais retornados (status@broadcast filtrado)")
+
+            # Tentar MongoDB como fallback ou persistir dados do WAHA
+            try:
+                import asyncio as _asyncio
+                from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+                data_repo = await get_whatsapp_data_repository()
+
+                if data_count > 0:
+                    # WAHA tem dados reais → persistir no índice MongoDB em background
+                    async def _save_chats_background(repo, sess, chats):
+                        for item in chats:
+                            chat = item.get("chat", {})
+                            last_msgs = item.get("lastMessages", [])
+                            last_msg = last_msgs[-1] if last_msgs else None
+                            await repo.upsert_single_chat(sess, {
+                                "id": chat.get("id"),
+                                "name": chat.get("name"),
+                                "isGroup": chat.get("isGroup", False),
+                                "timestamp": chat.get("timestamp", 0),
+                                "unreadCount": chat.get("unreadCount", 0),
+                                "lastMessage": {
+                                    "body": last_msg.get("body", "") if last_msg else "",
+                                    "timestamp": last_msg.get("timestamp", 0) if last_msg else 0,
+                                    "fromMe": last_msg.get("fromMe", False) if last_msg else False,
+                                    "hasMedia": last_msg.get("hasMedia", False) if last_msg else False,
+                                    "type": "chat",
+                                } if last_msg else None,
+                            })
+                        logger.info(f"💾 {len(chats)} chats persistidos no MongoDB")
+                    _asyncio.create_task(_save_chats_background(data_repo, session, real_data))
+
+                else:
+                    # WAHA está vazio → tentar fallback do MongoDB
+                    cached_chats = await data_repo.get_indexed_chats(session, limit=page_size)
+                    if cached_chats:
+                        logger.info(f"📦 Usando {len(cached_chats)} chats do cache MongoDB")
+                        # Converter formato indexado para formato esperado pelo frontend
+                        result["data"] = [
+                            {
+                                "chat": c,
+                                "lastMessages": ([{
+                                    "body": c["lastMessage"]["body"] if c.get("lastMessage") else "",
+                                    "timestamp": c["lastMessage"]["timestamp"] if c.get("lastMessage") else 0,
+                                    "fromMe": c["lastMessage"]["fromMe"] if c.get("lastMessage") else False,
+                                    "hasMedia": False,
+                                }] if c.get("lastMessage") else []),
+                                "lastReceivedMessage": None,
+                                "messageStats": {"total": 0, "receivedCount": 0, "sentCount": 0},
+                                "_fromCache": True,
+                            }
+                            for c in cached_chats
+                        ]
+                        result["count"] = len(cached_chats)
+                        result["_fromCache"] = True
+                        result["suggestion"] = (
+                            "Exibindo conversas salvas. "
+                            "O WhatsApp ainda está sincronizando — novas mensagens aparecerão em breve."
+                        )
+                    else:
+                        # Nenhum dado em nenhum lugar
+                        result["syncing"] = True
+                        result["suggestion"] = (
+                            "O WhatsApp está conectado mas o histórico ainda não sincronizou. "
+                            "Novas mensagens aparecerão automaticamente. "
+                            "Aguarde alguns minutos após escanear o QR code."
+                        )
+            except Exception as repo_err:
+                logger.warning(f"⚠️ MongoDB não disponível para fallback: {repo_err}")
+                if data_count == 0 and not result.get("suggestion"):
+                    result["syncing"] = True
+                    result["suggestion"] = (
+                        "O WhatsApp está conectado mas o histórico ainda não sincronizou. "
+                        "Novas mensagens aparecerão automaticamente."
+                    )
 
         return result
 

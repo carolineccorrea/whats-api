@@ -16,10 +16,35 @@ logger = get_logger("webhook_controller")
 router = APIRouter(tags=["🔔 Webhook & Messages"])
 
 message_service = WAHAMessageService()
-message_cache = get_message_cache_repository()  # Repository pattern
+message_cache = get_message_cache_repository()
+
+# Inicializar data_repository async (tenta; falha silenciosa se MongoDB indisponível)
+_data_repository = None
+try:
+    import asyncio
+    from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+except Exception:
+    pass
+
 webhook_handler = WebhookEventHandler(
-    message_service=message_service, websocket_manager=manager, message_cache=message_cache
+    message_service=message_service,
+    websocket_manager=manager,
+    message_cache=message_cache,
+    data_repository=None,  # Será atualizado no primeiro evento
 )
+
+async def _ensure_data_repository():
+    """Garante que o data_repository seja inicializado antes de usar."""
+    global _data_repository
+    if _data_repository is None:
+        try:
+            from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
+            _data_repository = await get_whatsapp_data_repository()
+            webhook_handler.data_repository = _data_repository
+            logger.info("✅ data_repository injetado no webhook_handler")
+        except Exception as e:
+            logger.warning(f"⚠️ MongoDB não disponível para webhook: {e}")
+    return _data_repository
 
 # Cache para eventos webhook em tempo real (debug utility)
 webhook_events_cache = deque(maxlen=100)
@@ -47,7 +72,10 @@ async def receive_webhook(request: Request):
 
         logger.info(f"Processing: event={event_type}, session={session_name}")
 
-        # Use WebhookEventHandler para processar (Redis + WebSocket)
+        # Garantir que o data_repository está disponível
+        await _ensure_data_repository()
+
+        # Use WebhookEventHandler para processar (Redis + WebSocket + MongoDB)
         result = await webhook_handler.handle_event(event_data)
         logger.info(f"📋 HANDLER RESULT: {result}")
 

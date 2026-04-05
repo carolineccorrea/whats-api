@@ -29,6 +29,7 @@ class WhatsAppDataRepository:
     COLLECTION_CONTACTS = "whatsapp_contacts"
     COLLECTION_PICTURES = "whatsapp_pictures"
     COLLECTION_CHATS = "whatsapp_chats"
+    COLLECTION_CHATS_INDEX = "whatsapp_chats_index"  # Um documento por chat (upsert por webhook)
 
     def __init__(self, database: AsyncIOMotorDatabase):
         self.db = database
@@ -48,9 +49,17 @@ class WhatsAppDataRepository:
             )
             await self.db[self.COLLECTION_PICTURES].create_index("company_id")
 
-            # Índices para chats
+            # Índices para chats (bulk)
             await self.db[self.COLLECTION_CHATS].create_index(
                 [("company_id", 1), ("session", 1)], unique=True
+            )
+
+            # Índices para chats indexados por chat_id (upsert individual)
+            await self.db[self.COLLECTION_CHATS_INDEX].create_index(
+                [("session", 1), ("chat_id", 1)], unique=True
+            )
+            await self.db[self.COLLECTION_CHATS_INDEX].create_index(
+                [("session", 1), ("timestamp", -1)]
             )
 
             logger.info("✅ Índices WhatsAppDataRepository criados")
@@ -318,6 +327,75 @@ class WhatsAppDataRepository:
         except Exception as e:
             logger.error(f"❌ Erro ao salvar chats: {e}")
             return False
+
+    async def upsert_single_chat(
+        self, session: str, chat: Dict[str, Any]
+    ) -> bool:
+        """
+        Faz upsert de um único chat no índice persistente.
+        Usado pelo webhook para salvar chats conforme mensagens chegam.
+        """
+        try:
+            chat_id = chat.get("id") or chat.get("chatId")
+            if not chat_id:
+                return False
+
+            await self.db[self.COLLECTION_CHATS_INDEX].update_one(
+                {"session": session, "chat_id": chat_id},
+                {
+                    "$set": {
+                        "session": session,
+                        "chat_id": chat_id,
+                        "name": chat.get("name") or chat.get("notifyName") or "Unknown",
+                        "isGroup": chat.get("isGroup", "@g.us" in str(chat_id)),
+                        "timestamp": chat.get("timestamp", 0),
+                        "unreadCount": chat.get("unreadCount", 0),
+                        "lastMessage": chat.get("lastMessage"),
+                        "updated_at": datetime.utcnow(),
+                    }
+                },
+                upsert=True,
+            )
+            logger.debug(f"✅ Chat indexado: {session}/{chat_id}")
+            return True
+
+        except Exception as e:
+            logger.error(f"❌ Erro ao upsert chat: {e}")
+            return False
+
+    async def get_indexed_chats(
+        self, session: str, limit: int = 200
+    ) -> List[Dict[str, Any]]:
+        """
+        Retorna chats do índice persistente (populado via webhook).
+        Ordenados por timestamp desc (mais recentes primeiro).
+        """
+        try:
+            cursor = (
+                self.db[self.COLLECTION_CHATS_INDEX]
+                .find({"session": session}, {"_id": 0})
+                .sort("timestamp", -1)
+                .limit(limit)
+            )
+
+            chats = []
+            async for doc in cursor:
+                chats.append({
+                    "id": doc["chat_id"],
+                    "name": doc.get("name", "Unknown"),
+                    "isGroup": doc.get("isGroup", False),
+                    "timestamp": doc.get("timestamp", 0),
+                    "unreadCount": doc.get("unreadCount", 0),
+                    "lastMessage": doc.get("lastMessage"),
+                    "_fromCache": True,
+                })
+
+            logger.info(f"📦 {len(chats)} chats do índice MongoDB para sessão '{session}'")
+            return chats
+
+        except Exception as e:
+            logger.error(f"❌ Erro ao buscar chats indexados: {e}")
+            return []
 
     # ==========================================
     # Utilitários
