@@ -98,6 +98,9 @@ class WAHASessionInitializer(ISessionInitializer):
                     return await self.api_client.update_session(session_name, default_config)
 
                 logger.info(f"✅ Sessão {session_name}: store=True, fullSync=True, webhook OK")
+                return existing_session
+
+        except Exception as e:
             # Re-lançar erros de autenticação imediatamente — não tentar criar se autenticação falhou
             import httpx as _httpx
             if isinstance(e, _httpx.HTTPStatusError) and e.response.status_code in (401, 403):
