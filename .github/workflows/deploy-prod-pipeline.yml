@@ -12,102 +12,102 @@ on:
   schedule:
     - cron: '0 3 * * *'  # Diário às 3AM UTC
 
-jobs:
-  deploy-waha:
-    name: Deploy WAHA PROD
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Configure Docker
-        run: gcloud auth configure-docker us-central1-docker.pkg.dev
-
-      - name: Build and Push WAHA
-        run: |
-          docker build -f docker/Dockerfile.waha \
-            -t us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:prod \
-            -t us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:${{ github.sha }} \
-            .
-          docker push us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:prod
-          docker push us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:${{ github.sha }}
-
-      - name: Deploy WAHA to Cloud Run
-        run: |
-          gcloud run deploy waha-prod \
-            --image us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:prod \
-            --region us-central1 \
-            --platform managed \
-            --allow-unauthenticated \
-            --memory 4Gi \
-            --cpu 4 \
-            --timeout 300
-            
-      - name: Get WAHA URL
-        id: waha_url
-        run: |
-          URL=$(gcloud run services describe waha-prod --region us-central1 --format 'value(status.url)')
-          echo "url=$URL" >> $GITHUB_OUTPUT
-          echo "✅ WAHA PROD deployed: $URL"
-
-  deploy-api:
-    name: Deploy API PROD
-    needs: deploy-waha
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Configure Docker
-        run: gcloud auth configure-docker us-central1-docker.pkg.dev
-
-      - name: Build and Push API
-        run: |
-          docker build -f docker/Dockerfile.api \
-            -t us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:prod \
-            -t us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:${{ github.sha }} \
-            .
-          docker push us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:prod
-          docker push us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:${{ github.sha }}
-
-      - name: Deploy API to Cloud Run
-        run: |
-          WAHA_URL=$(gcloud run services describe waha-prod --region us-central1 --format 'value(status.url)')
-          gcloud run deploy wpp-api-prod \
-            --image us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:prod \
-            --region us-central1 \
-            --platform managed \
-            --allow-unauthenticated \
-            --set-env-vars="WAHA_BASE_URL=$WAHA_URL" \
-            --set-env-vars="WAHA_API_KEY=${{ secrets.WAHA_API_KEY }}" \
-            --set-env-vars="MONGODB_URI=${{ secrets.MONGODB_URI_PROD }}" \
-            --set-env-vars="JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }}" \
-            --set-env-vars="UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }}" \
-            --set-env-vars="UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
-            --set-env-vars="ENVIRONMENT=prod"
-
-
-      - name: Get Service URL
-        run: |
-          URL=$(gcloud run services describe wpp-api-prod --region us-central1 --format 'value(status.url)')
-          echo "✅ API PROD deployed: $URL"
+# jobs:
+#   deploy-waha:
+#     name: Deploy WAHA PROD
+#     runs-on: ubuntu-latest
+#     permissions:
+#       contents: read
+#       id-token: write
+#
+#     steps:
+#       - uses: actions/checkout@v4
+#
+#       - uses: google-github-actions/auth@v2
+#         with:
+#           credentials_json: ${{ secrets.GCP_SA_KEY }}
+#
+#       - name: Set up Cloud SDK
+#         uses: google-github-actions/setup-gcloud@v2
+#
+#       - name: Configure Docker
+#         run: gcloud auth configure-docker us-central1-docker.pkg.dev
+#
+#       - name: Build and Push WAHA
+#         run: |
+#           docker build -f docker/Dockerfile.waha \
+#             -t us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:prod \
+#             -t us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:${{ github.sha }} \
+#             .
+#           docker push us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:prod
+#           docker push us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:${{ github.sha }}
+#
+#       - name: Deploy WAHA to Cloud Run
+#         run: |
+#           gcloud run deploy waha-prod \
+#             --image us-central1-docker.pkg.dev/ia-project-462816/wpp-api/waha:prod \
+#             --region us-central1 \
+#             --platform managed \
+#             --allow-unauthenticated \
+#             --memory 4Gi \
+#             --cpu 4 \
+#             --timeout 300
+#             
+#       - name: Get WAHA URL
+#         id: waha_url
+#         run: |
+#           URL=$(gcloud run services describe waha-prod --region us-central1 --format 'value(status.url)')
+#           echo "url=$URL" >> $GITHUB_OUTPUT
+#           echo "✅ WAHA PROD deployed: $URL"
+#
+#   deploy-api:
+#     name: Deploy API PROD
+#     needs: deploy-waha
+#     runs-on: ubuntu-latest
+#     permissions:
+#       contents: read
+#       id-token: write
+#
+#     steps:
+#       - uses: actions/checkout@v4
+#
+#       - uses: google-github-actions/auth@v2
+#         with:
+#           credentials_json: ${{ secrets.GCP_SA_KEY }}
+#
+#       - name: Set up Cloud SDK
+#         uses: google-github-actions/setup-gcloud@v2
+#
+#       - name: Configure Docker
+#         run: gcloud auth configure-docker us-central1-docker.pkg.dev
+#
+#       - name: Build and Push API
+#         run: |
+#           docker build -f docker/Dockerfile.api \
+#             -t us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:prod \
+#             -t us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:${{ github.sha }} \
+#             .
+#           docker push us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:prod
+#           docker push us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:${{ github.sha }}
+#
+#       - name: Deploy API to Cloud Run
+#         run: |
+#           WAHA_URL=$(gcloud run services describe waha-prod --region us-central1 --format 'value(status.url)')
+#           gcloud run deploy wpp-api-prod \
+#             --image us-central1-docker.pkg.dev/ia-project-462816/wpp-api/api:prod \
+#             --region us-central1 \
+#             --platform managed \
+#             --allow-unauthenticated \
+#             --set-env-vars="WAHA_BASE_URL=$WAHA_URL" \
+#             --set-env-vars="WAHA_API_KEY=${{ secrets.WAHA_API_KEY }}" \
+#             --set-env-vars="MONGODB_URI=${{ secrets.MONGODB_URI_PROD }}" \
+#             --set-env-vars="JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }}" \
+#             --set-env-vars="UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }}" \
+#             --set-env-vars="UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
+#             --set-env-vars="ENVIRONMENT=prod"
+#
+#
+#       - name: Get Service URL
+#         run: |
+#           URL=$(gcloud run services describe wpp-api-prod --region us-central1 --format 'value(status.url)')
+#           echo "✅ API PROD deployed: $URL"

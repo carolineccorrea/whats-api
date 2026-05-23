@@ -10,67 +10,67 @@ on:
       - 'src/**'
       - '.github/workflows/terraform-deploy-prod.yml'
 
-jobs:
-  terraform:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
-
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.6.0
-          terraform_wrapper: false
-
-      - name: Terraform Format Check
-        working-directory: terraform/environments/prod
-        run: terraform fmt -check || true
-        continue-on-error: true
-
-      - name: Terraform Init
-        working-directory: terraform/environments/prod
-        run: terraform init -input=false -upgrade
-
-      - name: Terraform Validate
-        working-directory: terraform/environments/prod
-        run: terraform validate
-
-      - name: Terraform Plan
-        working-directory: terraform/environments/prod
-        env:
-          TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
-          TF_VAR_region: us-central1
-          TF_VAR_waha_api_key: ${{ secrets.WAHA_API_KEY }}
-          TF_VAR_waha_dashboard_password: ${{ secrets.WAHA_DASHBOARD_PASSWORD }}
-          TF_VAR_waha_swagger_password: ${{ secrets.WAHA_SWAGGER_PASSWORD }}
-          TF_VAR_jwt_secret_key: ${{ secrets.JWT_SECRET_KEY }}
-          TF_VAR_mongodb_uri_prod: ${{ secrets.MONGODB_URI_PROD }}
-          TF_VAR_webhook_url_prod: ${{ secrets.WEBHOOK_URL_PROD }}
-        run: terraform plan -out=tfplan -input=false
-
-      - name: Terraform Apply
-        working-directory: terraform/environments/prod
-        env:
-          TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
-          TF_VAR_region: us-central1
-          TF_VAR_waha_api_key: ${{ secrets.WAHA_API_KEY }}
-          TF_VAR_waha_dashboard_password: ${{ secrets.WAHA_DASHBOARD_PASSWORD }}
-          TF_VAR_waha_swagger_password: ${{ secrets.WAHA_SWAGGER_PASSWORD }}
-          TF_VAR_jwt_secret_key: ${{ secrets.JWT_SECRET_KEY }}
-          TF_VAR_mongodb_uri_prod: ${{ secrets.MONGODB_URI_PROD }}
-          TF_VAR_webhook_url_prod: ${{ secrets.WEBHOOK_URL_PROD }}
-        run: terraform apply -auto-approve tfplan
-
-      - name: Output URLs
-        working-directory: terraform/environments/prod
-        run: |
-          echo "🚀 Deployment completed!"
-          echo "WAHA URL: $(terraform output -raw waha_prod_url)"
-          echo "FastAPI URL: $(terraform output -raw fastapi_prod_url)"
+# jobs:
+#   terraform:
+#     runs-on: ubuntu-latest
+#     permissions:
+#       contents: read
+#       id-token: write
+#
+#     steps:
+#       - uses: actions/checkout@v4
+#
+#       - uses: google-github-actions/auth@v2
+#         with:
+#           credentials_json: ${{ secrets.GCP_SA_KEY }}
+#
+#       - uses: hashicorp/setup-terraform@v3
+#         with:
+#           terraform_version: 1.6.0
+#           terraform_wrapper: false
+#
+#       - name: Terraform Format Check
+#         working-directory: terraform/environments/prod
+#         run: terraform fmt -check || true
+#         continue-on-error: true
+#
+#       - name: Terraform Init
+#         working-directory: terraform/environments/prod
+#         run: terraform init -input=false -upgrade
+#
+#       - name: Terraform Validate
+#         working-directory: terraform/environments/prod
+#         run: terraform validate
+#
+#       - name: Terraform Plan
+#         working-directory: terraform/environments/prod
+#         env:
+#           TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
+#           TF_VAR_region: us-central1
+#           TF_VAR_waha_api_key: ${{ secrets.WAHA_API_KEY }}
+#           TF_VAR_waha_dashboard_password: ${{ secrets.WAHA_DASHBOARD_PASSWORD }}
+#           TF_VAR_waha_swagger_password: ${{ secrets.WAHA_SWAGGER_PASSWORD }}
+#           TF_VAR_jwt_secret_key: ${{ secrets.JWT_SECRET_KEY }}
+#           TF_VAR_mongodb_uri_prod: ${{ secrets.MONGODB_URI_PROD }}
+#           TF_VAR_webhook_url_prod: ${{ secrets.WEBHOOK_URL_PROD }}
+#         run: terraform plan -out=tfplan -input=false
+#
+#       - name: Terraform Apply
+#         working-directory: terraform/environments/prod
+#         env:
+#           TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
+#           TF_VAR_region: us-central1
+#           TF_VAR_waha_api_key: ${{ secrets.WAHA_API_KEY }}
+#           TF_VAR_waha_dashboard_password: ${{ secrets.WAHA_DASHBOARD_PASSWORD }}
+#           TF_VAR_waha_swagger_password: ${{ secrets.WAHA_SWAGGER_PASSWORD }}
+#           TF_VAR_jwt_secret_key: ${{ secrets.JWT_SECRET_KEY }}
+#           TF_VAR_mongodb_uri_prod: ${{ secrets.MONGODB_URI_PROD }}
+#           TF_VAR_webhook_url_prod: ${{ secrets.WEBHOOK_URL_PROD }}
+#         run: terraform apply -auto-approve tfplan
+#
+#       - name: Output URLs
+#         working-directory: terraform/environments/prod
+#         run: |
+#           echo "🚀 Deployment completed!"
+#           echo "WAHA URL: $(terraform output -raw waha_prod_url)"
+#           echo "FastAPI URL: $(terraform output -raw fastapi_prod_url)"
