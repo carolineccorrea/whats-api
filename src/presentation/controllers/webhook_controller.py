@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from collections import deque
@@ -18,25 +19,29 @@ router = APIRouter(tags=["🔔 Webhook & Messages"])
 message_service = WAHAMessageService()
 message_cache = get_message_cache_repository()
 
-# Inicializar data_repository async (tenta; falha silenciosa se MongoDB indisponível)
+# Inicialização thread-safe do data_repository (lazy, com lock para evitar race condition)
 _data_repository = None
-try:
-    import asyncio
-    from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
-except Exception:
-    pass
+_data_repository_lock = asyncio.Lock()
 
 webhook_handler = WebhookEventHandler(
     message_service=message_service,
     websocket_manager=manager,
     message_cache=message_cache,
-    data_repository=None,  # Será atualizado no primeiro evento
+    data_repository=None,  # Injetado na primeira chamada via _ensure_data_repository
 )
 
 async def _ensure_data_repository():
-    """Garante que o data_repository seja inicializado antes de usar."""
+    """
+    Garante que data_repository seja inicializado uma única vez.
+    asyncio.Lock previne que múltiplas coroutines concorrentes inicializem
+    o repository simultaneamente (double-checked locking pattern).
+    """
     global _data_repository
-    if _data_repository is None:
+    if _data_repository is not None:
+        return _data_repository
+    async with _data_repository_lock:
+        if _data_repository is not None:  # segunda verificação após adquirir o lock
+            return _data_repository
         try:
             from src.infrastructure.repositories.whatsapp_data_repository import get_whatsapp_data_repository
             _data_repository = await get_whatsapp_data_repository()
@@ -45,6 +50,19 @@ async def _ensure_data_repository():
         except Exception as e:
             logger.warning(f"⚠️ MongoDB não disponível para webhook: {e}")
     return _data_repository
+
+
+async def _process_webhook_background(event_data: dict) -> None:
+    """
+    Processa o evento em background — chamado via asyncio.create_task().
+    Erros são logados e não propagados para não afetar outras tasks.
+    """
+    try:
+        await _ensure_data_repository()
+        await webhook_handler.handle_event(event_data)
+    except Exception as e:
+        logger.error(f"❌ Erro ao processar webhook em background: {e}", exc_info=True)
+
 
 # Cache para eventos webhook em tempo real (debug utility)
 webhook_events_cache = deque(maxlen=100)
@@ -55,59 +73,43 @@ async def receive_webhook(request: Request):
     """
     Webhook endpoint para receber eventos do WAHA em tempo real.
 
-    Processa:
-    - Mensagens: salva no Redis + broadcast WebSocket
-    - Status: valida sessão + broadcast WebSocket
+    Retorna 200 imediatamente e processa o evento em background,
+    evitando timeouts e retries desnecessários do WAHA.
     """
-    logger.info("🔔 Webhook received")
     try:
         body = await request.body()
         if not body or body.strip() == b"":
             logger.warning("Empty webhook body")
             raise HTTPException(status_code=400, detail="Request body is empty")
 
-        event_data = await request.json()
+        try:
+            event_data = json.loads(body)
+        except json.JSONDecodeError as e:
+            logger.warning(f"Invalid JSON: {str(e)}")
+            raise HTTPException(status_code=400, detail="Invalid JSON")
+
         event_type = event_data.get("event", "unknown")
         session_name = event_data.get("session", "default")
 
-        logger.info(f"Processing: event={event_type}, session={session_name}")
-
-        # Garantir que o data_repository está disponível
-        await _ensure_data_repository()
-
-        # Use WebhookEventHandler para processar (Redis + WebSocket + MongoDB)
-        result = await webhook_handler.handle_event(event_data)
-        logger.info(f"📋 HANDLER RESULT: {result}")
-
-        # Cache para debug
+        # Cache de debug — operação rápida, feita antes do background task
         if event_type == "message":
             payload = event_data.get("payload", {})
             if not payload.get("fromMe", False):
                 webhook_events_cache.append(event_data)
 
-        # Info de WebSocket
-        ws_count = manager.get_connection_count()
-        logger.info(f"📡 WebSocket broadcast: {ws_count} clients conectados")
+        # Dispara processamento em background e retorna 200 imediatamente.
+        # O WAHA não precisa aguardar Redis + MongoDB + WebSocket broadcast.
+        asyncio.create_task(_process_webhook_background(event_data))
 
-        return {
-            "status": "received",
-            "event": event_type,
-            "session": session_name,
-            "handler_result": result,
-            "websocket_clients": ws_count,
-            "timestamp": datetime.now().isoformat(),
-        }
-
-    except json.JSONDecodeError as e:
-        logger.warning(f"Invalid JSON: {str(e)}")
-        raise HTTPException(status_code=400, detail="Invalid JSON")
+        logger.info(f"✅ Webhook queued: event={event_type}, session={session_name}")
+        return {"status": "queued", "event": event_type, "session": session_name}
 
     except HTTPException:
         raise
-
     except Exception as e:
-        logger.error(f"Error processing webhook: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Webhook processing error")
+        logger.error(f"Erro crítico no webhook: {e}", exc_info=True)
+        # Retorna 200 mesmo em erro crítico para não gerar retries em cascata do WAHA
+        return {"status": "error", "message": str(e)}
 
 
 @router.get(

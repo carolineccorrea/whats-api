@@ -29,7 +29,7 @@ class IHttpClient(ABC):
         Raises:
             HttpError: Em caso de erro HTTP
         """
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def post(
@@ -40,7 +40,7 @@ class IHttpClient(ABC):
         timeout: float = 10.0,
     ) -> Dict[str, Any]:
         """Fazer requisição POST"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def put(
@@ -51,11 +51,11 @@ class IHttpClient(ABC):
         timeout: float = 10.0,
     ) -> Dict[str, Any]:
         """Fazer requisição PUT"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def delete(
         self, url: str, headers: Optional[Dict[str, str]] = None, timeout: float = 10.0
     ) -> bool:
         """Fazer requisição DELETE"""
-        pass
+        pass  # pragma: no cover

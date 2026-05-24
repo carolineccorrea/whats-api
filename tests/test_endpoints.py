@@ -34,11 +34,11 @@ class TestWebhookEndpoint:
 
 
 class TestGetMessagesEndpoint:
-    """Testes para o endpoint /get-messages"""
+    """Testes para o endpoint /api/get-messages"""
 
     def test_get_messages_default_limit(self, client):
-        """Teste /get-messages com limite padrão"""
-        response = client.get("/get-messages")
+        """Teste /api/get-messages com limite padrão"""
+        response = client.get("/api/get-messages")
 
         if response.status_code == status.HTTP_200_OK:
             data = response.json()
@@ -48,22 +48,22 @@ class TestGetMessagesEndpoint:
             assert isinstance(data["messages"], list)
 
     def test_get_messages_with_limit(self, client):
-        """Teste /get-messages com limite específico"""
-        response = client.get("/get-messages?limit=5")
+        """Teste /api/get-messages com limite específico"""
+        response = client.get("/api/get-messages?limit=5")
 
         if response.status_code == status.HTTP_200_OK:
             data = response.json()
             assert data["count"] <= 5
 
     def test_get_messages_invalid_limit(self, client):
-        """Teste /get-messages com limite inválido"""
-        response = client.get("/get-messages?limit=invalid")
+        """Teste /api/get-messages com limite inválido"""
+        response = client.get("/api/get-messages?limit=invalid")
         # Deve rejeitar limite inválido
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
     def test_get_messages_returns_json(self, client):
-        """Teste se /get-messages retorna JSON"""
-        response = client.get("/get-messages")
+        """Teste se /api/get-messages retorna JSON"""
+        response = client.get("/api/get-messages")
         try:
             response.json()
         except Exception:
@@ -71,11 +71,11 @@ class TestGetMessagesEndpoint:
 
 
 class TestSimulateMessageEndpoint:
-    """Testes para o endpoint /simulate-message"""
+    """Testes para o endpoint /api/simulate-message"""
 
     def test_simulate_message_creates_message(self, client):
-        """Teste se /simulate-message cria mensagem"""
-        response = client.post("/simulate-message")
+        """Teste se /api/simulate-message cria mensagem"""
+        response = client.post("/api/simulate-message")
 
         if response.status_code == status.HTTP_200_OK:
             data = response.json()
@@ -83,8 +83,8 @@ class TestSimulateMessageEndpoint:
             assert data["status"] == "ok"
 
     def test_simulate_message_returns_message_id(self, client):
-        """Teste se /simulate-message retorna ID da mensagem"""
-        response = client.post("/simulate-message")
+        """Teste se /api/simulate-message retorna ID da mensagem"""
+        response = client.post("/api/simulate-message")
 
         if response.status_code == status.HTTP_200_OK:
             data = response.json()
@@ -94,13 +94,13 @@ class TestSimulateMessageEndpoint:
     def test_simulate_message_increments_cache(self, client):
         """Teste se cache aumenta após simular mensagem"""
         # Primeira chamada
-        response1 = client.post("/simulate-message")
+        response1 = client.post("/api/simulate-message")
         cache_size_1 = 0
         if response1.status_code == status.HTTP_200_OK:
             cache_size_1 = response1.json().get("cache_size", 0)
 
         # Segunda chamada
-        response2 = client.post("/simulate-message")
+        response2 = client.post("/api/simulate-message")
         cache_size_2 = 0
         if response2.status_code == status.HTTP_200_OK:
             cache_size_2 = response2.json().get("cache_size", 0)
@@ -109,8 +109,8 @@ class TestSimulateMessageEndpoint:
         assert cache_size_2 >= cache_size_1
 
     def test_simulate_message_returns_json(self, client):
-        """Teste se /simulate-message retorna JSON"""
-        response = client.post("/simulate-message")
+        """Teste se /api/simulate-message retorna JSON"""
+        response = client.post("/api/simulate-message")
         try:
             response.json()
         except Exception:

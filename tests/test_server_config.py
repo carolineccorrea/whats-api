@@ -27,8 +27,8 @@ class TestServerHealth:
         ]
 
     def test_get_messages_endpoint_exists(self, client):
-        """Teste se endpoint /get-messages existe"""
-        response = client.get("/get-messages?limit=10")
+        """Teste se endpoint /api/get-messages existe"""
+        response = client.get("/api/get-messages?limit=10")
         # Deve retornar 200 ou erro, mas endpoint deve existir
         assert response.status_code in [
             status.HTTP_200_OK,
@@ -37,8 +37,8 @@ class TestServerHealth:
         ]
 
     def test_simulate_message_endpoint_exists(self, client):
-        """Teste se endpoint /simulate-message existe"""
-        response = client.post("/simulate-message")
+        """Teste se endpoint /api/simulate-message existe"""
+        response = client.post("/api/simulate-message")
         # Deve aceitar POST
         assert response.status_code in [
             status.HTTP_200_OK,

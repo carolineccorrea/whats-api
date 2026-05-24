@@ -14,29 +14,29 @@ class IAuthService(ABC):
     @abstractmethod
     async def register_user(self, user_data: UserCreate) -> User:
         """Registra um novo usuário"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def authenticate_user(self, login_data: UserLogin) -> Optional[User]:
         """Autentica usuário"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def create_access_token(self, user: User) -> Token:
         """Cria token de acesso"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def verify_token(self, token: str) -> Optional[User]:
         """Verifica e decodifica token"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     def hash_password(self, password: str) -> str:
         """Hash da senha"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     def verify_password(self, plain_password: str, hashed_password: str) -> bool:
         """Verifica senha"""
-        pass
+        pass  # pragma: no cover

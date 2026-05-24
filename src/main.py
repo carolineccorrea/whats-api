@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -17,9 +19,82 @@ from src.presentation.controllers import (
 
 logger = get_logger(__name__)
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifespan handler: startup e shutdown da aplicação."""
+    # ── STARTUP ──────────────────────────────────────────────────────────────
+    import os
+
+    from src.infrastructure.database.mongodb import init_database
+
+    logger.info("🚀 WPP API iniciando...")
+
+    try:
+        await init_database()
+        logger.info("✅ MongoDB conectado com sucesso")
+        from src.infrastructure.repositories.whatsapp_data_repository import (
+            init_whatsapp_data_repository,
+        )
+        await init_whatsapp_data_repository()
+        logger.info("✅ WhatsApp Data Repository inicializado")
+    except Exception as e:
+        logger.error(f"❌ Erro ao conectar MongoDB: {e}")
+
+    logger.info(f"🌐 NGROK_PUBLIC_URL={os.getenv('NGROK_PUBLIC_URL', 'N/A')}")
+    logger.info(f"🔗 WEBHOOK_URL={settings.WEBHOOK_URL}")
+    logger.info(f"🤖 WAHA_AUTO_START={settings.WAHA_AUTO_START}")
+    logger.info(f"🔧 WAHA_BASE_URL={settings.WAHA_BASE_URL}")
+    logger.info(
+        f"🔑 WAHA_API_KEY={'***' + settings.WAHA_API_KEY[-4:] if settings.WAHA_API_KEY else 'não configurada'}"
+    )
+
+    logger.info("📦 Validando conexão ao Upstash Redis...")
+    if settings.UPSTASH_REDIS_REST_URL and settings.UPSTASH_REDIS_REST_TOKEN:
+        try:
+            from src.infrastructure.repositories.message_cache_repository import (
+                get_message_cache_repository,
+            )
+            cache = get_message_cache_repository()
+            if cache and cache._initialized and cache._redis:
+                await cache._redis.ping()
+                logger.info(f"✅ Upstash Redis conectado: {settings.UPSTASH_REDIS_REST_URL}")
+            else:
+                logger.warning("⚠️ Upstash Redis não inicializado corretamente")
+        except Exception as e:
+            logger.warning(f"⚠️ Upstash Redis offline: {e}")
+    else:
+        logger.warning("⚠️ UPSTASH_REDIS_REST_URL ou TOKEN não configurados")
+
+    from src.infrastructure.websocket.websocket_manager import manager as _ws_manager
+    await _ws_manager.start_subscriber()
+    logger.info("✅ WebSocket subscriber iniciado")
+
+    logger.info("🤖 Iniciando auto-start da sessão WAHA...")
+    from src.infrastructure.services.waha_auto_starter import start_waha_session_on_startup
+    await start_waha_session_on_startup()
+
+    yield  # ── aplicação em execução ──────────────────────────────────────
+
+    # ── SHUTDOWN ─────────────────────────────────────────────────────────────
+    from src.infrastructure.database.mongodb import close_database
+
+    logger.info("🛑 WPP API encerrando...")
+    try:
+        await _ws_manager.stop_subscriber()
+        logger.info("📡 WebSocket subscriber encerrado")
+    except Exception as e:
+        logger.error(f"❌ Erro ao encerrar WebSocket subscriber: {e}")
+    try:
+        await close_database()
+        logger.info("📦 MongoDB desconectado")
+    except Exception as e:
+        logger.error(f"❌ Erro ao desconectar MongoDB: {e}")
+
+
 app = FastAPI(
     title="WPP API - WhatsApp Proxy",
     version="2.2.0",
+    lifespan=lifespan,
     description="""
 🚀 **API Proxy para WhatsApp** com suporte completo a caching, WebSocket em tempo real e endpoints simplificados.
 
@@ -131,98 +206,9 @@ app.include_router(auth_controller.router)  # Prefix: /api/auth
 app.include_router(webhook_controller.router, prefix="/api")  # Rotas: /api/webhook
 app.include_router(websocket_controller.router, prefix="/api")  # Rotas: /api/ws
 
-# Webhook também na raiz para compatibilidade com WAHA que envia para /webhook
-app.include_router(webhook_controller.router)  # Rotas: /webhook (fallback)
-
-
-@app.on_event("startup")
-async def startup_event():
-    """Startup event: Initialize database, log environment variables and auto-start WAHA session."""
-    import os
-
-    from src.infrastructure.database.mongodb import init_database
-
-    logger.info("🚀 WPP API iniciando...")
-
-    # Inicializar conexão com MongoDB
-    try:
-        await init_database()
-        logger.info("✅ MongoDB conectado com sucesso")
-
-        # Inicializar repositório de dados do WhatsApp
-        from src.infrastructure.repositories.whatsapp_data_repository import (
-            init_whatsapp_data_repository,
-        )
-
-        await init_whatsapp_data_repository()
-        logger.info("✅ WhatsApp Data Repository inicializado")
-    except Exception as e:
-        logger.error(f"❌ Erro ao conectar MongoDB: {e}")
-
-    # Log de configuração relevante (sem expor segredos)
-    _SENSITIVE = {"KEY", "SECRET", "TOKEN", "PASSWORD", "URI", "URL"}
-
-    def _redact(k: str, v: str) -> str:
-        if any(s in k.upper() for s in _SENSITIVE):
-            return v[:4] + "***" if len(v) > 4 else "***"
-        return v
-
-    logger.info("📋 Configuração da aplicação:")
-    for k in sorted(os.environ.keys()):
-        v = os.environ.get(k, "")
-        logger.debug(f"ENV {k}={_redact(k, v)}")
-
-    logger.info(f"🌐 NGROK_PUBLIC_URL={os.getenv('NGROK_PUBLIC_URL', 'N/A')}")
-    logger.info(f"🔗 WEBHOOK_URL={settings.WEBHOOK_URL}")
-    logger.info(f"🤖 WAHA_AUTO_START={settings.WAHA_AUTO_START}")
-    logger.info(f"🔧 WAHA_BASE_URL={settings.WAHA_BASE_URL}")
-    logger.info(
-        f"🔑 WAHA_API_KEY={'***' + settings.WAHA_API_KEY[-4:] if settings.WAHA_API_KEY else 'não configurada'}"
-    )
-
-    # Health check do Upstash Redis para MessageCacheRepository
-    logger.info("📦 Validando conexão ao Upstash Redis...")
-    if settings.UPSTASH_REDIS_REST_URL and settings.UPSTASH_REDIS_REST_TOKEN:
-        try:
-            from src.infrastructure.repositories.message_cache_repository import (
-                get_message_cache_repository,
-            )
-
-            cache = get_message_cache_repository()
-            if cache and cache._initialized and cache._redis:
-                # PING na mesma thread do event loop (nunca asyncio.run dentro de startup async)
-                await cache._redis.ping()
-                logger.info(f"✅ Upstash Redis conectado: {settings.UPSTASH_REDIS_REST_URL}")
-            else:
-                logger.warning("⚠️ Upstash Redis não inicializado corretamente")
-        except Exception as e:
-            logger.warning(f"⚠️ Upstash Redis offline: {e}")
-            logger.warning("   Cache de histórico não estará disponível")
-    else:
-        logger.warning("⚠️ UPSTASH_REDIS_REST_URL ou TOKEN não configurados")
-        logger.warning("   MessageCacheRepository desabilitado - configure Upstash para ativar")
-
-    # 🆕 Usar APENAS o auto-starter para gerenciar sessões
-    # REMOVIDO: Inicialização duplicada via session_initializer causava conflitos
-    # O auto_starter já faz tudo: verifica, cria, inicia e monitora a sessão
-    logger.info("🤖 Iniciando auto-start da sessão WAHA...")
-    from src.infrastructure.services.waha_auto_starter import start_waha_session_on_startup
-
-    await start_waha_session_on_startup()
-
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Shutdown event: Close database connections"""
-    from src.infrastructure.database.mongodb import close_database
-
-    logger.info("🛑 WPP API encerrando...")
-
-    try:
-        await close_database()
-        logger.info("📦 MongoDB desconectado")
-    except Exception as e:
-        logger.error(f"❌ Erro ao desconectar MongoDB: {e}")
+# Alias /webhook → mesmo handler, sem duplicar no schema OpenAPI
+from src.presentation.controllers.webhook_controller import receive_webhook as _receive_webhook_fn  # noqa: E402
+app.add_api_route("/webhook", _receive_webhook_fn, methods=["POST"], include_in_schema=False)
 
 
 @app.get("/health")

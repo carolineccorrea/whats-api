@@ -5,6 +5,7 @@ Módulo responsável por inicializar automaticamente a sessão WAHA quando a API
 
 import asyncio
 import logging
+import os
 from typing import Optional
 
 import httpx
@@ -280,16 +281,48 @@ class WAHASessionAutoStarter:
         logger.error("❌ WAHA não ficou disponível dentro do tempo limite")
         return False
 
+    async def _try_acquire_startup_lock(self) -> bool:
+        """
+        Tenta adquirir lock distribuído via Redis (SETNX + TTL) para evitar
+        race condition quando múltiplas instâncias Cloud Run sobem simultaneamente.
+
+        Retorna True se este processo pode prosseguir com a inicialização WAHA.
+        Retorna False se outra instância já está gerenciando a inicialização.
+        Retorna True se Redis estiver indisponível (assume instância única, seguro prosseguir).
+        """
+        redis_url = os.getenv("REDIS_URL", "")
+        if not redis_url:
+            return True  # Sem Redis: assume instância única
+        try:
+            import redis.asyncio as aioredis
+            r = aioredis.from_url(redis_url, decode_responses=True, socket_connect_timeout=3)
+            # TTL de 90s: suficiente para a inicialização do WAHA completar
+            acquired = await r.set("waha:startup_lock", "1", nx=True, ex=90)
+            await r.aclose()
+            if acquired:
+                logger.info("🔒 Lock de startup adquirido — prosseguindo com inicialização WAHA")
+            else:
+                logger.info("⏭️ Lock de startup já detido por outra instância — pulando inicialização WAHA")
+            return bool(acquired)
+        except Exception as exc:
+            logger.warning(f"⚠️ Redis indisponível para lock de startup ({exc}) — prosseguindo sem lock")
+            return True  # Redis offline: assume seguro prosseguir
+
     async def auto_start_session(self) -> bool:
         """
         Processo completo de auto-start da sessão:
-        1. Aguarda WAHA ficar disponível
-        2. Verifica status da sessão
-        3. Inicia sessão se necessário (sempre com webhook configurado)
+        1. Adquire lock distribuído (evita race condition em multi-instância)
+        2. Aguarda WAHA ficar disponível
+        3. Verifica status da sessão
+        4. Inicia sessão se necessário (sempre com webhook configurado)
 
         IMPORTANTE: Nunca reinicia sessão que já está autenticada!
         """
         logger.info("🤖 Iniciando processo de auto-start da sessão WAHA...")
+
+        # Lock distribuído: apenas uma instância gerencia a inicialização por vez
+        if not await self._try_acquire_startup_lock():
+            return True  # Outra instância está gerenciando — nada a fazer aqui
 
         if not await self.wait_for_waha_availability():
             return False

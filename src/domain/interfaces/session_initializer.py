@@ -24,14 +24,14 @@ class ISessionInitializer(ABC):
         Returns:
             Dict com status da sessão
         """
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def get_session_status(self, session_name: str) -> Dict[str, Any]:
         """Obter status da sessão"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def delete_session(self, session_name: str) -> bool:
         """Deletar sessão"""
-        pass
+        pass  # pragma: no cover

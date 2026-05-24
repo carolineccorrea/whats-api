@@ -8,14 +8,14 @@ class ICacheService(ABC):
     @abstractmethod
     async def get(self, key: str) -> Optional[Tuple[float, Any]]:
         """Get value from cache"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def set(self, key: str, value: Any, ttl: int) -> None:
         """Set value in cache with TTL"""
-        pass
+        pass  # pragma: no cover
 
     @abstractmethod
     async def delete(self, key: str) -> None:
         """Delete value from cache"""
-        pass
+        pass  # pragma: no cover

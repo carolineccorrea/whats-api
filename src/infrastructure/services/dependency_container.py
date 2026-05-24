@@ -50,8 +50,10 @@ def get_cache() -> any:
 @lru_cache(maxsize=1)
 def get_http_client() -> HttpxClient:
     """Obtém instância singleton de HTTP Client"""
-    logger.info("📦 Inicializando HttpxClient (singleton)")
-    return HttpxClient(verify=False, timeout=10.0)
+    import os
+    verify_ssl = os.getenv("SSL_VERIFY", "true").lower() not in ("false", "0", "no")
+    logger.info(f"📦 Inicializando HttpxClient (verify_ssl={verify_ssl})")
+    return HttpxClient(verify=verify_ssl, timeout=10.0)
 
 
 @lru_cache(maxsize=1)

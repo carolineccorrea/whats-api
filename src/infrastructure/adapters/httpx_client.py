@@ -17,12 +17,12 @@ logger = get_logger("httpx_client")
 class HttpxClient(IHttpClient):
     """Implementação de IHttpClient usando httpx"""
 
-    def __init__(self, verify: bool = False, timeout: float = 10.0):
+    def __init__(self, verify: bool = True, timeout: float = 10.0):
         """
         Inicializar cliente HTTP.
 
         Args:
-            verify: Se deve verificar SSL (False para dev)
+            verify: Se deve verificar SSL (True por padrão; False apenas para dev sem TLS)
             timeout: Timeout padrão para requisições
         """
         self.verify = verify
